@@ -1,18 +1,18 @@
 # ACTE — Current System Status
 
-> Last updated after Phase 1 completion.
+> Last updated after all phases + agentic loop completion.
 
 ## What's Working
 
+All four implementation phases are complete, plus the agentic loop enhancement.
+
 ### Phase 1: CLI & Templating ✅
 
-The foundational pipeline is fully operational:
+The foundational pipeline:
 
 ```
 YAML files → Pydantic validation → Jinja2 template → Typst compilation → PDF
 ```
-
-**Running it:**
 
 ```bash
 uv run python -m src.entrypoints.cli \
@@ -21,93 +21,125 @@ uv run python -m src.entrypoints.cli \
   --output output/resume.pdf
 ```
 
-This loads 6 experiences, sorts them by priority (highest first), renders them through the Jinja2+Typst template, and writes a PDF to disk.
+### Phase 2: Constraint Engine ✅
 
-### Implemented Components
+The **HeuristicLoop** fits content to page limits via iterative adjustments:
+
+1. **Step A (Spacing)** — reduce margins + gutters (up to 3 iterations, stall detection)
+2. **Step B (Font)** — binary search from current size down to `min_font_size_pt` (monotone guard with linear fallback)
+3. **Step C (Section Pruning)** — removes skills → projects → education sections
+4. **Step C-item (Experience Pruning)** — removes lowest-scored experiences (`alpha * match_score + (1-alpha) * priority`)
+5. **Step D** — emits oversized warning if still over
+
+### Phase 3: AI Integration ✅
+
+```bash
+uv run python -m src.entrypoints.cli \
+  --master data/master_example.yaml \
+  --config data/config_example.yaml \
+  --jd data/job_description.txt \
+  --output output/resume.pdf
+```
+
+- **SelectionAgent** — scores experiences by JD relevance via LLM, optional bullet rephrasing
+- **GroundingGuard** — validates no hallucinated entities (regex fast-path + LLM fallback)
+- **LiteLLMClient** — wraps litellm with exponential backoff retries
+- **Pipeline** — orchestrates: cache check → AI selection → heuristic loop → PDF
+
+### Phase 4: API & Persistence ✅
+
+```bash
+uvicorn src.entrypoints.api:app --reload
+```
+
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/generate` | POST | Synchronous PDF generation |
+| `/tailor` | POST | Async background generation |
+| `/status/{job_id}` | GET | Check job status |
+| `/history` | GET | Paginated generation history |
+| `/preview` | GET | 501 (deferred) |
+
+- **ContentCache** — file-based JSON cache keyed by `SHA256(master + jd + allow_rephrasing)`
+- **History layer** — saves master, config, JD, PDF, action log, and warnings per run
+
+### Agentic Loop ✅
+
+```bash
+uv run python -m src.entrypoints.cli \
+  --master data/master_example.yaml \
+  --config data/config_example.yaml \
+  --jd data/job_description.txt \
+  --agentic \
+  --output output/resume.pdf
+```
+
+Alternative to the fixed HeuristicLoop — an LLM advisor chooses the best adjustment per iteration:
+
+| Strategy | Description |
+|----------|-------------|
+| `spacing` | Reduce margins/gutters |
+| `font` | Reduce font size by 0.5pt |
+| `rephrase_bullet` | AI shortens the longest bullet |
+| `prune_section` | Remove skills/projects/education |
+| `prune_experience` | Remove lowest-scored experience |
+
+Falls back to deterministic pruning if the advisor fails. Max 15 iterations.
+
+## Implemented Components
 
 | Component | File | Status |
 |-----------|------|--------|
-| `ExperienceItem` | `src/domain/models.py` | ✅ With `priority`, `match_score`, field constraints |
+| `ExperienceItem` | `src/domain/models.py` | ✅ |
 | `MasterExperience` | `src/domain/models.py` | ✅ With `unique_ids` validator |
-| `LayoutParams` | `src/domain/models.py` | ✅ Fields: `margin_pt`, `gutter_pt`, `font_size_pt`, `item_spacing_pt` |
-| `TailoredConfig` | `src/domain/models.py` | ✅ Fields: `max_pages`, `min_font_size_pt`, `alpha`, `allow_rephrasing` |
-| `ResolvedContent` | `src/domain/models.py` | ✅ Boundary object between AI and layout layers |
-| `GenerationArtifact` | `src/domain/models.py` | ✅ Output container for PDF + audit log |
-| `GenerationState` | `src/domain/state.py` | ✅ Immutable, with `apply_action`, `add_warning`, `pruning_score` |
-| Action types | `src/domain/actions.py` | ✅ `SpacingAction`, `FontAction`, `PruneAction`, `NoOpAction` |
-| Exception hierarchy | `src/domain/exceptions.py` | ✅ All exceptions inherit `ACTEError` |
-| Port protocols | `src/application/ports.py` | ✅ `RendererPort`, `LLMClientPort`, `CachePort` |
-| Typst escape filter | `src/infra/renderer.py` | ✅ Escapes `\`, `"`, `#` in Typst string literals |
-| Renderer | `src/infra/renderer.py` | ✅ `render()`, `_render_template()`, `_compile_typst()`, `_count_pages()` |
-| YAML/JSON loader | `src/infra/loader.py` | ✅ `load_master()`, `load_config()` |
-| CLI generate | `src/entrypoints/cli.py` | ✅ Loads, sorts, renders, writes PDF |
-| Jinja2+Typst template | `templates/resume.typ.j2` | ✅ `experience_block` helper, `| te` filter |
+| `LayoutParams` | `src/domain/models.py` | ✅ With min/max bounds |
+| `TailoredConfig` | `src/domain/models.py` | ✅ Includes `agentic_loop` flag |
+| `ResolvedContent` | `src/domain/models.py` | ✅ AI↔layout boundary |
+| `GenerationArtifact` | `src/domain/models.py` | ✅ Output container |
+| `GenerationState` | `src/domain/state.py` | ✅ Immutable with `apply_action`, `pruning_score` |
+| Action types | `src/domain/actions.py` | ✅ Spacing, Font, Prune, PruneSection, PruneBullet, RephraseBullet, NoOp |
+| Exception hierarchy | `src/domain/exceptions.py` | ✅ All inherit `ACTEError` |
+| Port protocols | `src/application/ports.py` | ✅ Renderer, LLMClient, Cache, LoopAdvisor |
+| HeuristicLoop | `src/application/loop.py` | ✅ Deterministic A→B→C→D |
+| AgenticLoop | `src/application/agentic_loop.py` | ✅ AI-guided adjustments |
+| Pipeline | `src/application/pipeline.py` | ✅ Full orchestration |
+| Renderer | `src/infra/renderer.py` | ✅ Jinja2 + Typst + `\| te` filter |
+| Loader | `src/infra/loader.py` | ✅ YAML/JSON with Pydantic validation |
+| LiteLLMClient | `src/infra/llm.py` | ✅ With retries + injectable sleep |
+| SelectionAgent | `src/infra/selection.py` | ✅ Scoring + rephrasing + grounding |
+| GroundingGuard | `src/infra/grounding.py` | ✅ Regex + LLM entity extraction |
+| LoopAdvisor | `src/infra/loop_advisor.py` | ✅ LLM-backed with deterministic fallback |
+| ContentCache | `src/infra/cache.py` | ✅ File-based JSON |
+| CLI | `src/entrypoints/cli.py` | ✅ `--jd`, `--model`, `--agentic` flags |
+| API | `src/entrypoints/api.py` | ✅ 5 endpoints + history layer |
 
-### Test Suite
+## Test Suite
 
 ```
-69 passed, 8 skipped
+140 passed, 0 skipped
 ```
 
-The 8 skipped tests belong to Phases 2–4 (gated behind `pytest.skip` or `NotImplementedError`).
-
-**Phase 1 gate tests (all 5 pass):**
-
-| # | Test | What it verifies |
-|---|------|-----------------|
-| 1 | `test_typst_escape_special_chars` | `#`, `\`, `"` are escaped in rendered `.typ` |
-| 2 | `test_renderer_returns_pdf_bytes` | `Renderer.render()` returns non-empty bytes, page_count ≥ 1 |
-| 3 | `test_renderer_template_isolation` | `_render_template()` works without Typst (pure string test) |
-| 4 | `test_cli_produces_output_file` | CLI writes a valid PDF to disk |
-| 5 | `test_pdf_contains_all_experiences` | All experience roles/companies appear in PDF text |
-
-## What's Stubbed (NotImplementedError)
-
-These components have their interfaces defined, imports wired, and tests scaffolded, but the implementation raises `NotImplementedError`:
-
-| Component | File | Phase |
-|-----------|------|-------|
-| `HeuristicLoop.run()` | `src/application/loop.py` | Phase 2 |
-| `Pipeline.run()` | `src/application/pipeline.py` | Phase 2+ |
-| `LiteLLMClient.complete()` | `src/infra/llm.py` | Phase 3 |
-| `SelectionAgent.select()` | `src/infra/selection.py` | Phase 3 |
-| `GroundingGuard.verify()` | `src/infra/grounding.py` | Phase 3 |
-| `ContentCache.get()` / `.set()` | `src/infra/cache.py` | Phase 4 |
-| API endpoints | `src/entrypoints/api.py` | Phase 4 |
-
-## Data Files
-
-**`data/master_example.yaml`** — 6 experiences with:
-- Priorities ranging from 0.20 to 0.95
-- Special characters in bullets: `#`, `\`, `"` (to test the escape filter)
-- Varied keyword sets for future AI scoring
-
-**`data/config_example.yaml`** — Default configuration:
-- `max_pages: 1`
-- `min_font_size_pt: 8.5`
-- `allow_rephrasing: false`
-- `alpha: 0.5`
+| Test group | Count | Description |
+|------------|-------|-------------|
+| `tests/domain/` | 29 | Pure unit tests (zero I/O) |
+| `tests/application/` | 31 | Loop + agentic loop + pipeline (mocked ports) |
+| `tests/infra/` | 34 | Renderer, cache, selection, grounding, advisor |
+| `tests/e2e/` | 46 | Phase 1-4 gate tests |
 
 ## Architecture Invariants
 
-These rules are enforced and must not be violated in future phases:
+1. **HeuristicLoop/AgenticLoop import nothing from `infra/`** — they consume `ResolvedContent` via port protocols
+2. **Typst escape filter is mandatory** — every user string in `.typ` templates passes through `| te`
+3. **GenerationState is immutable** — `apply_action()` and `add_warning()` return new instances
+4. **Cache key includes `allow_rephrasing`** — prevents serving stale rephrased/unrephrased content
+5. **No circular imports** — strict acyclic: `domain/ ← application/ ← infra/ ← entrypoints/`
 
-1. **HeuristicLoop imports nothing from `infra/`** — it consumes `ResolvedContent` via the `RendererPort` protocol, never concrete classes.
-2. **Typst escape filter is mandatory** — every user string in `.typ` templates passes through `| te`.
-3. **GenerationState is immutable** — `apply_action()` and `add_warning()` return new instances.
-4. **`match_score` is always `None` in Phases 1 & 2** — `pruning_score()` forces `alpha=0.0` when `match_score is None`, falling back to priority-only ranking.
-5. **No circular imports** — the dependency graph is strictly acyclic: `domain/ ← application/ ← infra/ ← entrypoints/`.
+## Environment Variables
 
-## Next Up: Phase 2
-
-The heuristic loop implementation. The goal: given a large master experience list and `max_pages: 1`, produce a PDF that fits by systematically adjusting spacing, font size, and pruning items. All intermediate states are recorded in an action log.
-
-Key tests to pass (from spec):
-1. Loop fits 8 experiences into 1 page
-2. Spacing actions precede font actions in the log
-3. Font actions precede prune actions
-4. Lowest-priority items are pruned first
-5. Stall detection fast-forwards to the next step
-6. Oversized PDF emits a warning (doesn't crash)
-7. Action log is a complete reproducible audit trail
-8. Non-monotone page counts trigger fallback (no crash)
+| Variable | Required | Default | Purpose |
+|----------|----------|---------|---------|
+| `OPENAI_API_KEY` | For AI features | — | LLM provider key |
+| `ACTE_CACHE_DIR` | No | `output/cache` | Content cache directory |
+| `ACTE_HISTORY_DIR` | No | `output/history` | History storage |
+| `ACTE_TEMPLATES_DIR` | No | `templates` | Templates directory |
+| `ACTE_TEMPLATE_NAME` | No | `resume.typ.j2` | Template filename |

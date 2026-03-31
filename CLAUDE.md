@@ -26,6 +26,21 @@ uv run python -m src.entrypoints.cli \
   --master data/master_example.yaml \
   --config data/config_example.yaml \
   --output output/resume.pdf
+
+# Run CLI with AI selection
+uv run python -m src.entrypoints.cli \
+  --master data/master_example.yaml \
+  --config data/config_example.yaml \
+  --jd data/job_description.txt \
+  --output output/resume.pdf
+
+# Run CLI with agentic loop
+uv run python -m src.entrypoints.cli \
+  --master data/master_example.yaml \
+  --config data/config_example.yaml \
+  --jd data/job_description.txt \
+  --agentic \
+  --output output/resume.pdf
 ```
 
 ## Architecture

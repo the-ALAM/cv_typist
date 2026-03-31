@@ -10,6 +10,7 @@ from src.domain.models import (
     ExperienceItem,
     GenerationArtifact,
     MasterExperience,
+    TailoredConfig,
 )
 
 
@@ -24,14 +25,24 @@ class TestPipelineInterface:
 
     def test_cache_key_is_deterministic(self, sample_master: MasterExperience) -> None:
         jd = "Python engineer at a startup"
-        key1 = Pipeline._cache_key(sample_master, jd)
-        key2 = Pipeline._cache_key(sample_master, jd)
+        config = TailoredConfig()
+        key1 = Pipeline._cache_key(sample_master, jd, config)
+        key2 = Pipeline._cache_key(sample_master, jd, config)
         assert key1 == key2
 
     def test_cache_key_differs_on_different_jd(self, sample_master: MasterExperience) -> None:
-        key1 = Pipeline._cache_key(sample_master, "Python role")
-        key2 = Pipeline._cache_key(sample_master, "Go role")
+        config = TailoredConfig()
+        key1 = Pipeline._cache_key(sample_master, "Python role", config)
+        key2 = Pipeline._cache_key(sample_master, "Go role", config)
         assert key1 != key2
+
+    def test_cache_key_includes_allow_rephrasing(self, sample_master: MasterExperience) -> None:
+        jd = "Python engineer"
+        config_no = TailoredConfig(allow_rephrasing=False)
+        config_yes = TailoredConfig(allow_rephrasing=True)
+        key_no = Pipeline._cache_key(sample_master, jd, config_no)
+        key_yes = Pipeline._cache_key(sample_master, jd, config_yes)
+        assert key_no != key_yes
 
 
 class TestPipelineRunNoAI:

@@ -35,10 +35,12 @@ class LiteLLMClient:
         model: str = "gpt-4o-mini",
         timeout: float = 30.0,
         max_retries: int = 2,
+        _sleep_fn: callable | None = None,
     ) -> None:
         self._model = model
         self._timeout = timeout
         self._max_retries = max_retries
+        self._sleep = _sleep_fn or time.sleep
 
     def complete(self, system: str, user: str) -> str:
         """Send a chat-completion request. Returns raw assistant message text.
@@ -76,7 +78,7 @@ class LiteLLMClient:
                         "LLM call failed (attempt %d/%d): %s — retrying in %ds",
                         attempt + 1, self._max_retries + 1, exc, wait,
                     )
-                    time.sleep(wait)
+                    self._sleep(wait)
 
         raise SelectionError(
             f"LLM call failed after {self._max_retries + 1} attempts: {last_error}"

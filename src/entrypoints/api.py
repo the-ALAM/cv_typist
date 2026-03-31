@@ -51,7 +51,9 @@ def _get_pipeline() -> Pipeline:
         _PIPELINE = Pipeline(
             llm=LiteLLMClient(),
             renderer=Renderer(templates_dir=templates_dir, template_name=template_name),
-            cache=ContentCache(cache_dir=Path("output/cache")),
+            cache=ContentCache(
+                cache_dir=Path(os.environ.get("ACTE_CACHE_DIR", "output/cache"))
+            ),
         )
     return _PIPELINE
 
@@ -60,6 +62,7 @@ def set_pipeline(pipeline: Pipeline) -> None:
     """Override the global pipeline (used in tests)."""
     global _PIPELINE
     _PIPELINE = pipeline
+    _JOBS.clear()
 
 
 # ── Job store (in-process memory) ────────────────────────────────────────────

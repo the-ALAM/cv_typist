@@ -35,6 +35,7 @@ def generate(
         "resume.typ.j2", help="Jinja2 template filename inside templates directory"
     ),
     jd: Path | None = typer.Option(None, exists=True, help="Job description text file"),
+    model: str = typer.Option("gpt-4o-mini", help="LLM model name for AI selection"),
 ) -> None:
     """Generate a PDF from a master experience list and config.
 
@@ -52,7 +53,7 @@ def generate(
         from ..application.pipeline import Pipeline
         from ..infra.llm import LiteLLMClient
 
-        llm = LiteLLMClient()
+        llm = LiteLLMClient(model=model)
         pipeline = Pipeline(llm=llm, renderer=renderer)
         with tempfile.TemporaryDirectory() as tmp:
             artifact = pipeline.run(master_data, job_description, config_data, Path(tmp))

@@ -117,6 +117,15 @@ class TestGroundingGuardEntityExtraction:
         texts = {e[0] for e in entities}
         assert any("30ms" in t for t in texts) or any("50%" in t for t in texts)
 
+    def test_regex_catches_percentages(self) -> None:
+        llm = MagicMock()
+        llm.complete.return_value = json.dumps([])
+        guard = GroundingGuard(llm=llm)
+        entities = guard._extract_entities("Improved accuracy by 95% and reduced costs by 30%")
+        metric_texts = {e[0] for e in entities if e[1] == "METRIC"}
+        assert any("95%" in t for t in metric_texts)
+        assert any("30%" in t for t in metric_texts)
+
     def test_llm_fallback_on_regex_failure(self) -> None:
         llm = MagicMock()
         llm.complete.return_value = json.dumps([

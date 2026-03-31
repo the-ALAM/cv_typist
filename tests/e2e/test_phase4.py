@@ -182,8 +182,9 @@ class TestPhase4API:
                 date="2022", bullets=["x"], priority=0.8,
             )
         ])
-        key1 = Pipeline._cache_key(master, "Python role")
-        key2 = Pipeline._cache_key(master, "Python role")
+        config = TailoredConfig()
+        key1 = Pipeline._cache_key(master, "Python role", config)
+        key2 = Pipeline._cache_key(master, "Python role", config)
         assert key1 == key2
 
     @pytest.mark.asyncio

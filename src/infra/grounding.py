@@ -34,7 +34,11 @@ ENTITY_EXTRACTION_PROMPT = (
 PROTECTED_CATEGORIES = {"COMPANY", "DATE", "ROLE", "TECHNOLOGY", "METRIC"}
 
 # Regex patterns for fast-path entity extraction (avoids LLM calls)
-_METRIC_RE = re.compile(r"\b\d+[\d,.]*\s*(?:%|ms|s|x|k|M|GB|TB|MB|KB|hrs?|hours?)\b", re.I)
+_METRIC_RE = re.compile(
+    r"\b\d+[\d,.]*\s*(?:%|ms|s|x|k|M|GB|TB|MB|KB|hrs?|hours?)\b"
+    r"|\b\d+[\d,.]*\s*%",
+    re.I,
+)
 _DATE_RE = re.compile(
     r"\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\w*"
     r"(?:\s+\d{1,4})?(?:\s*[–\-]\s*(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\w*"

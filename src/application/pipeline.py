@@ -77,11 +77,13 @@ class Pipeline:
             SelectionError: AI selection fails.
             RenderError: Typst compilation fails.
         """
-        if job_description:
+        if job_description and job_description.strip():
             # AI path: score and optionally rephrase
-            resolved = self._resolve_with_ai(master, job_description, config)
+            resolved = self._resolve_with_ai(master, job_description.strip(), config)
         else:
-            # Non-AI path: sort by priority, no LLM calls
+            # Non-AI path: no JD provided (or empty/whitespace-only), sort by priority
+            if job_description is not None:
+                logger.debug("Empty job_description provided; using non-AI path")
             sorted_experiences = sorted(
                 master.experiences, key=lambda e: e.priority, reverse=True
             )
@@ -102,7 +104,7 @@ class Pipeline:
         config: TailoredConfig,
     ) -> ResolvedContent:
         """Check cache, then fall back to SelectionAgent."""
-        cache_key = self._cache_key(master, job_description)
+        cache_key = self._cache_key(master, job_description, config)
 
         # Try cache
         if self._cache is not None:
@@ -130,7 +132,15 @@ class Pipeline:
     # ── helpers ───────────────────────────────────────────────────────────────
 
     @staticmethod
-    def _cache_key(master: MasterExperience, job_description: str) -> str:
-        """Stable hash of (master JSON, job_description) as hex string."""
-        payload = master.model_dump_json() + job_description
+    def _cache_key(
+        master: MasterExperience, job_description: str, config: TailoredConfig | None = None,
+    ) -> str:
+        """Stable hash of (master JSON, job_description, allow_rephrasing).
+
+        allow_rephrasing MUST be part of the key: a cache entry produced with
+        rephrasing disabled contains original bullets. Serving it for an
+        allow_rephrasing=True request would silently skip rephrasing.
+        """
+        allow_rephrasing = config.allow_rephrasing if config else False
+        payload = master.model_dump_json() + job_description + str(allow_rephrasing)
         return hashlib.sha256(payload.encode()).hexdigest()

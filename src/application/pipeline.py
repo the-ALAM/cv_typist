@@ -22,7 +22,7 @@ from ..domain.models import (
     TailoredConfig,
 )
 from .loop import HeuristicLoop
-from .ports import CachePort, LLMClientPort, RendererPort
+from .ports import CachePort, LLMClientPort, LoopAdvisorPort, RendererPort
 
 logger = logging.getLogger(__name__)
 
@@ -51,10 +51,12 @@ class Pipeline:
         llm: LLMClientPort,
         renderer: RendererPort,
         cache: CachePort | None = None,
+        advisor: LoopAdvisorPort | None = None,
     ) -> None:
         self._llm = llm
         self._renderer = renderer
         self._cache = cache
+        self._advisor = advisor
         self._loop = HeuristicLoop(renderer)
 
     def run(
@@ -95,6 +97,12 @@ class Pipeline:
                 education=master.education,
             )
 
+        if config.agentic_loop and self._advisor is not None:
+            from .agentic_loop import AgenticLoop
+            agentic = AgenticLoop(
+                renderer=self._renderer, advisor=self._advisor, llm=self._llm,
+            )
+            return agentic.run(resolved, config, tmp_dir)
         return self._loop.run(resolved, config, tmp_dir)
 
     def _resolve_with_ai(

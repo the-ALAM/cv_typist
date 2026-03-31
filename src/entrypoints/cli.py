@@ -36,6 +36,7 @@ def generate(
     ),
     jd: Path | None = typer.Option(None, exists=True, help="Job description text file"),
     model: str = typer.Option("gpt-4o-mini", help="LLM model name for AI selection"),
+    agentic: bool = typer.Option(False, help="Use AI-guided agentic loop instead of fixed heuristic"),
 ) -> None:
     """Generate a PDF from a master experience list and config.
 
@@ -54,7 +55,14 @@ def generate(
         from ..infra.llm import LiteLLMClient
 
         llm = LiteLLMClient(model=model)
-        pipeline = Pipeline(llm=llm, renderer=renderer)
+
+        advisor = None
+        if agentic:
+            from ..infra.loop_advisor import LoopAdvisor
+            advisor = LoopAdvisor(llm=llm)
+            config_data = config_data.model_copy(update={"agentic_loop": True})
+
+        pipeline = Pipeline(llm=llm, renderer=renderer, advisor=advisor)
         with tempfile.TemporaryDirectory() as tmp:
             artifact = pipeline.run(master_data, job_description, config_data, Path(tmp))
         pdf_bytes = artifact.pdf_bytes

@@ -63,3 +63,34 @@ class CachePort(Protocol):
             CacheError: on write failure.
         """
         ...
+
+
+@runtime_checkable
+class LoopAdvisorPort(Protocol):
+    """AI advisor that chooses the next adjustment action for the heuristic loop.
+
+    Used by AgenticLoop to replace the fixed A→B→C step order with
+    LLM-guided decisions. Falls back to deterministic behavior on failure.
+    """
+
+    def suggest_action(
+        self,
+        content: ResolvedContent,
+        layout: LayoutParams,
+        page_count: int,
+        max_pages: int,
+        actions_taken: list[str],
+    ) -> str:
+        """Suggest next action given current state.
+
+        Returns one of: "spacing", "font", "rephrase_bullet", "prune_section",
+        "prune_experience", "done".
+
+        Args:
+            content: current CV content
+            layout: current layout parameters
+            page_count: current page count
+            max_pages: target page count
+            actions_taken: list of action kinds already applied
+        """
+        ...

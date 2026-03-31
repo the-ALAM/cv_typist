@@ -53,7 +53,17 @@ class PruneBulletAction:
     reason: str = ""
 
 
+@dataclass(frozen=True)
+class RephraseBulletAction:
+    """AI shortened a bullet to save space."""
+    kind: Literal["rephrase_bullet"] = "rephrase_bullet"
+    experience_id: str = ""
+    bullet_index: int = 0
+    original: str = ""
+    rephrased: str = ""
+
+
 Action = Union[
     SpacingAction, FontAction, PruneAction, NoOpAction,
-    PruneSectionAction, PruneBulletAction,
+    PruneSectionAction, PruneBulletAction, RephraseBulletAction,
 ]

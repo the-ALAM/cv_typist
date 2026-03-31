@@ -41,7 +41,7 @@ infra/        ← domain/ + application/ports + external libs
 entrypoints/  ← wiring layer; may import all layers
 ```
 
-`application/ports.py` defines `RendererPort`, `LLMClientPort`, `CachePort` as `Protocol` classes. The `HeuristicLoop` depends only on these protocols, making it fully testable with a 3-line mock renderer.
+`application/ports.py` defines `RendererPort`, `LLMClientPort`, `CachePort`, `LoopAdvisorPort` as `Protocol` classes. The `HeuristicLoop` depends only on these protocols, making it fully testable with a 3-line mock renderer.
 
 ### HeuristicLoop (`application/loop.py`) — Phase 2, fully implemented
 
@@ -55,6 +55,12 @@ The loop fits `ResolvedContent` into `TailoredConfig.max_pages`:
 6. **Step D** — if still oversized, emit warning and return anyway
 
 Every adjustment emits a frozen action dataclass (`SpacingAction`, `FontAction`, `PruneAction`, etc.) appended to `GenerationState.actions` for the audit trail.
+
+### AgenticLoop (`application/agentic_loop.py`) — AI-guided layout controller
+
+Alternative to `HeuristicLoop` that asks an LLM advisor which adjustment to make per iteration. Enabled via `TailoredConfig.agentic_loop = True` and `--agentic` CLI flag.
+
+Available adjustment strategies: spacing, font, rephrase_bullet (AI-shortens longest bullet), prune_section, prune_experience. Falls back to deterministic pruning if the advisor fails. Max 15 iterations.
 
 ### Immutable State (`domain/state.py`)
 

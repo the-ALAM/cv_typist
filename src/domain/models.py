@@ -72,6 +72,7 @@ class TailoredConfig(BaseModel):
     allow_rephrasing: bool = False
     alpha: float = Field(default=0.5, ge=0.0, le=1.0)
     output_format: str = "pdf"
+    agentic_loop: bool = False
 
 
 class ResolvedContent(BaseModel):

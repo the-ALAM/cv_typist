@@ -107,7 +107,16 @@ YAML files
 | 2 — Constraint Engine | ✅ Complete | 11 gate tests pass |
 | 3 — AI Integration | ✅ Complete | 8 e2e gate tests pass (mocked LLM) |
 | 4 — API & Persistence | ✅ Complete | 14 e2e gate tests pass |
-| 5 — Agent Skills | ✅ Complete | 9 agents, 62 new tests (197 total) |
+| 5 — Agent Skills | ✅ Complete | 9 agents, 62 new tests (218 total) |
+
+## Skill Files (Externalized Prompts)
+
+Agent prompts live in `skills/*.md` as reusable markdown. Each file serves dual purpose:
+
+1. **Runtime prompt source** — loaded by `src/infra/skill_loader.py` at startup
+2. **AI assistant context** — reference with `@skills/ingestion.md` in Claude Code / Cursor
+
+To change an agent's behavior, edit the `## System Prompt` section in the skill file — no Python changes needed. See `skills/README.md` for the full inventory.
 
 ## Key constraints / invariants
 

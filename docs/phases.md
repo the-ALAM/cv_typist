@@ -103,4 +103,58 @@ To implement the **Agentic CV Tailoring Engine (ACTE)**, we will follow a modula
 | **2** | Heuristic Loop | Does it prune items to fit Exactly 1 page? |
 | **3** | AI Selection | Are bullets rewritten to match JD keywords? |
 | **4** | API & Cache | Does the cache skip LLM calls for identical JDs? |
+| **5** | Agent Skills | Do 9 agents enhance the pipeline without breaking it? |
+
+---
+
+### Phase 5: Agent Skills (The Enhancement Layer) ✅
+
+**Goal:** Add optional AI-powered and rules-based agents that enhance the CV generation pipeline.
+
+1. **Master Experience Ingestion:**
+    - `IngestionAgent`: Parse PDF/text into validated `MasterExperience` YAML.
+    - New CLI command: `cv-typist ingest --input resume.pdf --output data/master.yaml`
+
+2. **JD Understanding:**
+    - `JDParserAgent`: Parse raw JD text into structured `ParsedJD` model.
+    - Keystone agent — all other agents consume `ParsedJD` for precise downstream decisions.
+
+3. **Content Enhancement:**
+    - `SummaryWriter`: Generate 2–3 sentence tailored professional summary.
+    - `BulletEnhancer`: Rewrite bullets for impact (STAR format, action verbs, quantification).
+    - `KeywordOptimizer`: Audit ATS keyword coverage + inject missing keywords naturally.
+
+4. **Layout Intelligence:**
+    - `TemplateSelector`: Auto-select best template variant based on JD signals (rules-based).
+    - `SectionOrderer`: Optimize section order by role type (rules-based).
+
+5. **Advisory & Companion Documents:**
+    - `CoverLetterAgent`: Generate tailored cover letter.
+    - `GapAnalysisAgent`: Identify requirement gaps with framing suggestions.
+
+6. **Validation:**
+    - **Test:** 62 new tests covering all agents with mocked LLM.
+    - **Success Metric:** All 197 tests pass. All agents degrade gracefully on LLM failure. Pipeline works with and without agents.
+
+---
+
+### Phase 6: Orchestration & Intelligence (Future)
+
+**Goal:** Higher-level orchestration and learning capabilities.
+
+1. **Batch Application Agent:**
+    - Process multiple JDs simultaneously, reusing cached `ParsedJD` + selection results.
+    - Output: directory of tailored CVs + comparison report.
+
+2. **Post-Render QA Agent:**
+    - Analyze the rendered PDF for visual quality (whitespace balance, orphan lines, font readability).
+    - Flag issues and suggest adjustments before final output.
+
+3. **Interview Prep Agent:**
+    - Given the final CV + JD, generate likely interview questions and suggested answers.
+    - Anchored to the selected experiences for consistency.
+
+4. **Application Tracker Agent:**
+    - Track which JDs have been applied to, with which CV variant, and outcomes.
+    - Feed success/failure data back into selection scoring over time (learning loop).
 

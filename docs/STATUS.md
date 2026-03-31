@@ -1,10 +1,10 @@
 # ACTE — Current System Status
 
-> Last updated after all phases + agentic loop completion.
+> Last updated after Phase 5 (Agent Skills) completion.
 
 ## What's Working
 
-All four implementation phases are complete, plus the agentic loop enhancement.
+All five implementation phases are complete, plus the agentic loop enhancement.
 
 ### Phase 1: CLI & Templating ✅
 
@@ -86,6 +86,37 @@ Alternative to the fixed HeuristicLoop — an LLM advisor chooses the best adjus
 
 Falls back to deterministic pruning if the advisor fails. Max 15 iterations.
 
+### Phase 5: Agent Skills ✅
+
+Nine new agent skills extending the pipeline with AI-powered and rules-based capabilities:
+
+```bash
+# Ingest a resume to create master YAML
+uv run python -m src.entrypoints.cli ingest --input resume.pdf --output data/master.yaml
+
+# Generate with all enhancements
+uv run python -m src.entrypoints.cli generate \
+  --master data/master.yaml --config data/config.yaml --jd data/jd.txt \
+  --generate-summary --enhance-bullets --cover-letter --gap-report --auto-template \
+  --output output/resume.pdf
+```
+
+| Agent | What it does | LLM? |
+|-------|-------------|------|
+| **IngestionAgent** | Parse PDF/text → MasterExperience YAML | Yes |
+| **JDParserAgent** | Parse raw JD → structured `ParsedJD` model | Yes |
+| **SummaryWriter** | Generate tailored professional summary | Yes |
+| **KeywordOptimizer** | ATS keyword coverage audit + injection | Yes |
+| **TemplateSelector** | Auto-select template by JD signals | No |
+| **CoverLetterAgent** | Generate tailored cover letter | Yes |
+| **GapAnalysisAgent** | Identify requirement gaps + suggestions | Yes |
+| **BulletEnhancer** | STAR format + action verbs + quantification | Yes |
+| **SectionOrderer** | Optimize section order by role type | No |
+
+All agents are **optional** — injected via constructor DI. The core pipeline works without them.
+
+New API endpoints: `POST /ingest`, `POST /parse-jd`, `POST /cover-letter`, `POST /gap-analysis`.
+
 ## Implemented Components
 
 | Component | File | Status |
@@ -110,20 +141,29 @@ Falls back to deterministic pruning if the advisor fails. Max 15 iterations.
 | GroundingGuard | `src/infra/grounding.py` | ✅ Regex + LLM entity extraction |
 | LoopAdvisor | `src/infra/loop_advisor.py` | ✅ LLM-backed with deterministic fallback |
 | ContentCache | `src/infra/cache.py` | ✅ File-based JSON |
-| CLI | `src/entrypoints/cli.py` | ✅ `--jd`, `--model`, `--agentic` flags |
-| API | `src/entrypoints/api.py` | ✅ 5 endpoints + history layer |
+| CLI | `src/entrypoints/cli.py` | ✅ `--jd`, `--model`, `--agentic`, `--generate-summary`, `--enhance-bullets`, `--cover-letter`, `--gap-report`, `--auto-template` flags + `ingest` command |
+| API | `src/entrypoints/api.py` | ✅ 9 endpoints + history layer |
+| IngestionAgent | `src/infra/ingestion.py` | ✅ PDF/text → MasterExperience |
+| JDParserAgent | `src/infra/jd_parser.py` | ✅ Raw JD → ParsedJD |
+| SummaryWriter | `src/infra/summary_writer.py` | ✅ Professional summary |
+| KeywordOptimizer | `src/infra/keyword_optimizer.py` | ✅ ATS keyword audit + injection |
+| TemplateSelector | `src/infra/template_selector.py` | ✅ Rules-based template selection |
+| CoverLetterAgent | `src/infra/cover_letter.py` | ✅ Tailored cover letter |
+| GapAnalysisAgent | `src/infra/gap_analysis.py` | ✅ Requirement gap analysis |
+| BulletEnhancer | `src/infra/bullet_enhancer.py` | ✅ STAR format + impact optimization |
+| SectionOrderer | `src/infra/section_orderer.py` | ✅ Rules-based section ordering |
 
 ## Test Suite
 
 ```
-140 passed, 0 skipped
+197 passed, 0 failures
 ```
 
 | Test group | Count | Description |
 |------------|-------|-------------|
-| `tests/domain/` | 29 | Pure unit tests (zero I/O) |
+| `tests/domain/` | 45 | Pure unit tests (zero I/O) — original + new models |
 | `tests/application/` | 31 | Loop + agentic loop + pipeline (mocked ports) |
-| `tests/infra/` | 34 | Renderer, cache, selection, grounding, advisor |
+| `tests/infra/` | 75 | Renderer, cache, selection, grounding, advisor + 9 new agents |
 | `tests/e2e/` | 46 | Phase 1-4 gate tests |
 
 ## Architecture Invariants

@@ -14,13 +14,13 @@ cp .env.example .env
 ## Tests
 
 ```bash
-# Run all tests (140 passing)
+# Run all tests (197 passing)
 uv run pytest tests/ -v
 
 # Run by layer
 uv run pytest tests/domain/ -v             # fast unit tests (zero I/O)
 uv run pytest tests/application/ -v         # loop + pipeline (mocked ports)
-uv run pytest tests/infra/ -v              # infra tests
+uv run pytest tests/infra/ -v              # infra tests (incl. agent skills)
 uv run pytest tests/e2e/ -v               # phase gate tests
 ```
 
@@ -31,12 +31,29 @@ uv run ruff check src/ tests/              # check
 uv run ruff check src/ tests/ --fix        # auto-fix
 ```
 
+## CLI — Ingesting an Existing Resume
+
+Convert an existing PDF or text resume into a master experience YAML:
+
+```bash
+# From PDF
+uv run python -m src.entrypoints.cli ingest \
+  --input my_resume.pdf \
+  --output data/master.yaml
+
+# From plain text
+uv run python -m src.entrypoints.cli ingest \
+  --input resume.txt \
+  --output data/master.yaml \
+  --model gpt-4o
+```
+
 ## CLI — PDF Generation
 
 ### No AI (sorts experiences by priority)
 
 ```bash
-uv run python -m src.entrypoints.cli \
+uv run python -m src.entrypoints.cli generate \
   --master data/master_example.yaml \
   --config data/config_example.yaml \
   --output output/resume.pdf
@@ -45,7 +62,7 @@ uv run python -m src.entrypoints.cli \
 ### With AI selection (requires LLM API key)
 
 ```bash
-uv run python -m src.entrypoints.cli \
+uv run python -m src.entrypoints.cli generate \
   --master data/master_example.yaml \
   --config data/config_example.yaml \
   --jd data/job_description.txt \
@@ -55,7 +72,7 @@ uv run python -m src.entrypoints.cli \
 ### With AI + agentic loop
 
 ```bash
-uv run python -m src.entrypoints.cli \
+uv run python -m src.entrypoints.cli generate \
   --master data/master_example.yaml \
   --config data/config_example.yaml \
   --jd data/job_description.txt \
@@ -63,18 +80,24 @@ uv run python -m src.entrypoints.cli \
   --output output/resume.pdf
 ```
 
-### Specify LLM model
+### With all agent skills enabled
 
 ```bash
-uv run python -m src.entrypoints.cli \
+uv run python -m src.entrypoints.cli generate \
   --master data/master_example.yaml \
   --config data/config_example.yaml \
   --jd data/job_description.txt \
-  --model gpt-4o \
+  --generate-summary \
+  --enhance-bullets \
+  --cover-letter \
+  --gap-report \
+  --auto-template \
   --output output/resume.pdf
 ```
 
 ### All CLI flags
+
+#### `generate` command
 
 | Flag | Default | Description |
 |------|---------|-------------|
@@ -86,6 +109,19 @@ uv run python -m src.entrypoints.cli \
 | `--jd` | None | Job description text file (enables AI) |
 | `--model` | `gpt-4o-mini` | LLM model name |
 | `--agentic / --no-agentic` | `--no-agentic` | Use AI-guided loop |
+| `--generate-summary / --no-generate-summary` | `--no-generate-summary` | Add professional summary |
+| `--enhance-bullets / --no-enhance-bullets` | `--no-enhance-bullets` | Enhance bullet impact (STAR format) |
+| `--cover-letter / --no-cover-letter` | `--no-cover-letter` | Generate cover letter alongside PDF |
+| `--gap-report / --no-gap-report` | `--no-gap-report` | Print gap analysis report |
+| `--auto-template / --no-auto-template` | `--no-auto-template` | Auto-select template based on JD |
+
+#### `ingest` command
+
+| Flag | Default | Description |
+|------|---------|-------------|
+| `--input` | (required) | PDF or text file to parse |
+| `--output` | `data/master.yaml` | Output YAML path |
+| `--model` | `gpt-4o-mini` | LLM model name |
 
 ## API — FastAPI Server
 
@@ -97,38 +133,47 @@ uvicorn src.entrypoints.api:app --reload
 
 ### Endpoints
 
-#### `POST /generate` — Synchronous PDF generation
+#### Core Generation
+
+| Method | Path | Description |
+|--------|------|-------------|
+| `POST` | `/generate` | Synchronous PDF generation |
+| `POST` | `/tailor` | Async background generation |
+| `GET` | `/status/{job_id}` | Check job status |
+| `GET` | `/history` | Paginated generation history |
+| `GET` | `/preview` | 501 (deferred) |
+
+#### Agent Skills (Phase 5)
+
+| Method | Path | Description |
+|--------|------|-------------|
+| `POST` | `/ingest` | Parse text → MasterExperience JSON |
+| `POST` | `/parse-jd` | Parse raw JD → structured ParsedJD |
+| `POST` | `/cover-letter` | Generate tailored cover letter |
+| `POST` | `/gap-analysis` | Analyze JD vs experience gaps |
+
+### Example API calls
 
 ```bash
-curl -X POST http://localhost:8000/generate \
-  -F "master=@data/master_example.yaml" \
-  -F "config=@data/config_example.yaml" \
-  -F "job_description=Senior Python engineer at a fintech startup"
-```
+# Ingest a resume
+curl -X POST http://localhost:8000/ingest \
+  -H "Content-Type: application/json" \
+  -d '{"text": "Jane Doe\nSenior Engineer at Acme Corp...", "source_type": "text"}'
 
-#### `POST /tailor` — Async background generation
+# Parse a job description
+curl -X POST http://localhost:8000/parse-jd \
+  -H "Content-Type: application/json" \
+  -d '{"job_description": "We are looking for a Senior Data Engineer..."}'
 
-```bash
-curl -X POST http://localhost:8000/tailor \
-  -F "master=@data/master_example.yaml" \
-  -F "config=@data/config_example.yaml"
-```
+# Generate a cover letter
+curl -X POST http://localhost:8000/cover-letter \
+  -H "Content-Type: application/json" \
+  -d '{"master": {...}, "job_description": "..."}'
 
-Returns `{"job_id": "...", "status": "pending"}`.
-
-#### `GET /status/{job_id}` — Check job status
-
-```bash
-curl http://localhost:8000/status/{job_id}
-```
-
-Returns status (`pending`, `running`, `completed`, `failed`) and result on completion.
-
-#### `GET /history` — List generation history
-
-```bash
-curl http://localhost:8000/history
-curl http://localhost:8000/history?page=2&per_page=10
+# Run gap analysis
+curl -X POST http://localhost:8000/gap-analysis \
+  -H "Content-Type: application/json" \
+  -d '{"master": {...}, "job_description": "..."}'
 ```
 
 ## Environment Variables

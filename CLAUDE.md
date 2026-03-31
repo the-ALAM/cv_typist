@@ -85,7 +85,7 @@ YAML files
 | 1 — CLI & Templating | ✅ Complete | All 5 gate tests pass |
 | 2 — Constraint Engine | ✅ Complete | 11 gate tests pass |
 | 3 — AI Integration | ✅ Complete | 8 e2e gate tests pass (mocked LLM) |
-| 4 — API & Persistence | 🔲 Stubbed | FastAPI routes, `CachePort`, `pipeline.py` raise `NotImplementedError` |
+| 4 — API & Persistence | ✅ Complete | 14 e2e gate tests pass |
 
 ## Key constraints / invariants
 

@@ -8,9 +8,11 @@ Dependency rule: domain/ + application/ports + stdlib (json, pathlib).
 
 from __future__ import annotations
 
+import json
 import logging
 from pathlib import Path
 
+from ..domain.exceptions import CacheError
 from ..domain.models import ResolvedContent
 
 logger = logging.getLogger(__name__)
@@ -37,7 +39,15 @@ class ContentCache:
         Raises:
             CacheError: if the cache file exists but is corrupted.
         """
-        raise NotImplementedError
+        path = self._path(key)
+        if not path.exists():
+            return None
+        try:
+            raw = path.read_text(encoding="utf-8")
+            data = json.loads(raw)
+            return ResolvedContent.model_validate(data)
+        except Exception as exc:
+            raise CacheError(f"Corrupted cache entry {path}: {exc}") from exc
 
     def set(self, key: str, value: ResolvedContent) -> None:
         """Write ResolvedContent to disk under <key>.json.
@@ -45,7 +55,13 @@ class ContentCache:
         Raises:
             CacheError: on write failure.
         """
-        raise NotImplementedError
+        path = self._path(key)
+        try:
+            data = value.model_dump(mode="json")
+            path.write_text(json.dumps(data, indent=2), encoding="utf-8")
+            logger.debug("Cached ResolvedContent to %s", path)
+        except Exception as exc:
+            raise CacheError(f"Failed to write cache entry {path}: {exc}") from exc
 
     def _path(self, key: str) -> Path:
         return self._cache_dir / f"{key}.json"

@@ -22,10 +22,11 @@ from ..domain.models import (
     TailoredConfig,
 )
 from .grounding import GroundingGuard
+from .skill_loader import load_skill_prompt_or_default
 
 logger = logging.getLogger(__name__)
 
-SCORING_SYSTEM_PROMPT = (
+_FALLBACK_SCORING_PROMPT = (
     "You are a CV relevance scorer. You will receive a job description and a list of "
     "work experiences.\n"
     "Score each experience on a scale from 0.0 to 1.0 based on how relevant it is to "
@@ -35,7 +36,7 @@ SCORING_SYSTEM_PROMPT = (
     "No explanation, no markdown."
 )
 
-REPHRASING_SYSTEM_PROMPT = (
+_FALLBACK_REPHRASING_PROMPT = (
     "You are a CV editor. You will receive a set of bullet points from a work "
     "experience and a job description.\n"
     "Rewrite each bullet point to better highlight its relevance to the job description.\n"
@@ -45,6 +46,14 @@ REPHRASING_SYSTEM_PROMPT = (
     "3. Do NOT add new technologies or skills that are not mentioned in the original bullet.\n"
     "4. Keep the same number of bullets as the input.\n"
     "5. Return ONLY a valid JSON array of strings. No explanation, no markdown, no extra fields."
+)
+
+SCORING_SYSTEM_PROMPT = load_skill_prompt_or_default(
+    "selection", _FALLBACK_SCORING_PROMPT, "System Prompt: Scoring"
+)
+
+REPHRASING_SYSTEM_PROMPT = load_skill_prompt_or_default(
+    "selection", _FALLBACK_REPHRASING_PROMPT, "System Prompt: Rephrasing"
 )
 
 

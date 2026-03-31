@@ -12,10 +12,11 @@ import logging
 
 from ..application.ports import LLMClientPort
 from ..domain.models import LayoutParams, ResolvedContent
+from .skill_loader import load_skill_prompt_or_default
 
 logger = logging.getLogger(__name__)
 
-ADVISOR_SYSTEM_PROMPT = """\
+_FALLBACK_ADVISOR_PROMPT = """\
 You are a CV layout optimizer. Given a CV's current state, suggest the BEST single \
 adjustment to fit it within the page limit.
 
@@ -34,6 +35,10 @@ Rules:
 4. Don't suggest the same action repeatedly if it hasn't helped.
 5. Return ONLY a valid JSON object: {"action": "<action_name>", "reason": "<brief reason>"}
 """
+
+ADVISOR_SYSTEM_PROMPT = load_skill_prompt_or_default(
+    "loop_advisor", _FALLBACK_ADVISOR_PROMPT
+)
 
 
 class LoopAdvisor:

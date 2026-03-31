@@ -11,10 +11,11 @@ import re
 
 from ..application.ports import LLMClientPort
 from ..domain.models import GapItem, GapReport, MasterExperience, ParsedJD
+from .skill_loader import load_skill_prompt_or_default
 
 logger = logging.getLogger(__name__)
 
-GAP_ANALYSIS_SYSTEM_PROMPT = (
+_FALLBACK_GAP_ANALYSIS_PROMPT = (
     "You are a career gap analyst. You will receive job requirements and a "
     "candidate's experience.\n"
     "For each requirement, determine if the candidate meets it.\n\n"
@@ -33,6 +34,10 @@ GAP_ANALYSIS_SYSTEM_PROMPT = (
     "3. 'unmatched' = no evidence in the candidate's profile.\n"
     "4. For 'partial', suggest how to frame existing experience to address the gap.\n"
     "5. Return ONLY valid JSON. No explanation, no markdown."
+)
+
+GAP_ANALYSIS_SYSTEM_PROMPT = load_skill_prompt_or_default(
+    "gap_analysis", _FALLBACK_GAP_ANALYSIS_PROMPT
 )
 
 

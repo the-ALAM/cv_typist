@@ -10,10 +10,11 @@ import logging
 from ..application.ports import LLMClientPort
 from ..domain.exceptions import SelectionError
 from ..domain.models import ParsedJD, ResolvedContent
+from .skill_loader import load_skill_prompt_or_default
 
 logger = logging.getLogger(__name__)
 
-SUMMARY_SYSTEM_PROMPT = (
+_FALLBACK_SUMMARY_PROMPT = (
     "You are a professional CV summary writer. You will receive a candidate's "
     "experiences and optionally a job description.\n"
     "Write a compelling professional summary in 2-3 sentences (50-80 words).\n\n"
@@ -23,6 +24,10 @@ SUMMARY_SYSTEM_PROMPT = (
     "3. Do NOT invent facts, metrics, or skills not present in the provided data.\n"
     "4. Use active, confident tone without first-person pronouns.\n"
     "5. Return ONLY the summary text. No explanation, no quotes, no markdown."
+)
+
+SUMMARY_SYSTEM_PROMPT = load_skill_prompt_or_default(
+    "summary_writer", _FALLBACK_SUMMARY_PROMPT
 )
 
 

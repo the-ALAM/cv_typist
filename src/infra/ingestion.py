@@ -21,10 +21,11 @@ from ..domain.models import (
     PersonalInfo,
     ProjectItem,
 )
+from .skill_loader import load_skill_prompt_or_default
 
 logger = logging.getLogger(__name__)
 
-INGESTION_SYSTEM_PROMPT = (
+_FALLBACK_INGESTION_PROMPT = (
     "You are a professional resume parser. You will receive raw text extracted "
     "from a resume or CV document.\n"
     "Parse it into a structured JSON object with the following schema:\n"
@@ -76,6 +77,10 @@ INGESTION_SYSTEM_PROMPT = (
     "4. Group skills by category (Languages, Frameworks, Cloud, etc.).\n"
     "5. Keep bullets concise and factual — do not invent information.\n"
     "6. Return ONLY valid JSON. No explanation, no markdown."
+)
+
+INGESTION_SYSTEM_PROMPT = load_skill_prompt_or_default(
+    "ingestion", _FALLBACK_INGESTION_PROMPT
 )
 
 

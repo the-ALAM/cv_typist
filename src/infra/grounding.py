@@ -19,16 +19,21 @@ import re
 from ..application.ports import LLMClientPort
 from ..domain.exceptions import GroundingError
 from ..domain.models import MasterExperience, ResolvedContent
+from .skill_loader import load_skill_prompt_or_default
 
 logger = logging.getLogger(__name__)
 
-ENTITY_EXTRACTION_PROMPT = (
+_FALLBACK_ENTITY_EXTRACTION_PROMPT = (
     "Extract all named entities from the provided text.\n"
     "Categories: COMPANY (organization names), DATE (any time expression), "
     "ROLE (job titles), TECHNOLOGY (programming languages, frameworks, tools), "
     "METRIC (any number with unit or %).\n"
     'Return ONLY a valid JSON array: [{"text": "...", "category": "..."}].\n'
     "No explanation, no markdown."
+)
+
+ENTITY_EXTRACTION_PROMPT = load_skill_prompt_or_default(
+    "grounding", _FALLBACK_ENTITY_EXTRACTION_PROMPT, "System Prompt: Entity Extraction"
 )
 
 PROTECTED_CATEGORIES = {"COMPANY", "DATE", "ROLE", "TECHNOLOGY", "METRIC"}

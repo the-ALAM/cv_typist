@@ -18,10 +18,11 @@ from ..domain.models import (
     ResolvedContent,
 )
 from .grounding import GroundingGuard
+from .skill_loader import load_skill_prompt_or_default
 
 logger = logging.getLogger(__name__)
 
-ENHANCE_SYSTEM_PROMPT = (
+_FALLBACK_ENHANCE_PROMPT = (
     "You are a CV bullet point enhancement expert. You will receive bullet points "
     "from a work experience and optionally a job description.\n"
     "Rewrite each bullet to maximize impact using these techniques:\n"
@@ -36,6 +37,10 @@ ENHANCE_SYSTEM_PROMPT = (
     "4. Keep the same number of bullets as input.\n"
     "5. Each bullet should be 1-2 lines maximum.\n"
     "6. Return ONLY a valid JSON array of strings. No explanation, no markdown."
+)
+
+ENHANCE_SYSTEM_PROMPT = load_skill_prompt_or_default(
+    "bullet_enhancer", _FALLBACK_ENHANCE_PROMPT
 )
 
 

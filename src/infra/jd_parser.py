@@ -12,10 +12,11 @@ import re
 from ..application.ports import LLMClientPort
 from ..domain.exceptions import JDParseError
 from ..domain.models import ParsedJD, SkillRequirement
+from .skill_loader import load_skill_prompt_or_default
 
 logger = logging.getLogger(__name__)
 
-JD_PARSER_SYSTEM_PROMPT = (
+_FALLBACK_JD_PARSER_PROMPT = (
     "You are a job description parser. You will receive a raw job posting.\n"
     "Parse it into a structured JSON object with this schema:\n"
     "{\n"
@@ -38,6 +39,10 @@ JD_PARSER_SYSTEM_PROMPT = (
     "3. level can be: 'senior', 'mid', 'junior', or null if unspecified.\n"
     "4. industry_keywords: domain terms that describe the business context.\n"
     "5. Return ONLY valid JSON. No explanation, no markdown."
+)
+
+JD_PARSER_SYSTEM_PROMPT = load_skill_prompt_or_default(
+    "jd_parser", _FALLBACK_JD_PARSER_PROMPT
 )
 
 

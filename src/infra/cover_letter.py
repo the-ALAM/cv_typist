@@ -10,10 +10,11 @@ import logging
 from ..application.ports import LLMClientPort
 from ..domain.exceptions import SelectionError
 from ..domain.models import CoverLetterContent, ParsedJD, ResolvedContent
+from .skill_loader import load_skill_prompt_or_default
 
 logger = logging.getLogger(__name__)
 
-COVER_LETTER_SYSTEM_PROMPT = (
+_FALLBACK_COVER_LETTER_PROMPT = (
     "You are a professional cover letter writer. You will receive a candidate's "
     "key experiences and a job description.\n"
     "Write a compelling cover letter body (3-4 paragraphs, 200-300 words).\n\n"
@@ -28,6 +29,10 @@ COVER_LETTER_SYSTEM_PROMPT = (
     "3. Reference specific company name and role title if provided.\n"
     "4. Do NOT include salutation or sign-off — just the body paragraphs.\n"
     "5. Return ONLY the cover letter body text. No markdown, no headers."
+)
+
+COVER_LETTER_SYSTEM_PROMPT = load_skill_prompt_or_default(
+    "cover_letter", _FALLBACK_COVER_LETTER_PROMPT
 )
 
 

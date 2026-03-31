@@ -14,10 +14,11 @@ from ..domain.models import (
     ParsedJD,
     ResolvedContent,
 )
+from .skill_loader import load_skill_prompt_or_default
 
 logger = logging.getLogger(__name__)
 
-KEYWORD_INJECT_SYSTEM_PROMPT = (
+_FALLBACK_KEYWORD_INJECT_PROMPT = (
     "You are an ATS keyword optimization expert. You will receive a bullet point "
     "from a CV and a list of missing ATS keywords that should be present.\n"
     "Naturally integrate ONE or TWO of the most relevant missing keywords into the bullet "
@@ -28,6 +29,12 @@ KEYWORD_INJECT_SYSTEM_PROMPT = (
     "3. Only add keywords where they fit naturally.\n"
     "4. If no keyword fits naturally, return the original bullet unchanged.\n"
     "5. Return ONLY the rewritten bullet text. No explanation, no markdown."
+)
+
+KEYWORD_INJECT_SYSTEM_PROMPT = load_skill_prompt_or_default(
+    "keyword_optimizer",
+    _FALLBACK_KEYWORD_INJECT_PROMPT,
+    "System Prompt (for bullet injection)",
 )
 
 

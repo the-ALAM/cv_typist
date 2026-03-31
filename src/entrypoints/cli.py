@@ -4,10 +4,10 @@ All orchestration lives in application/pipeline.py.
 This file only: parses CLI args, constructs concrete infra objects, calls Pipeline.
 
 Usage:
-    uv run python -m src.entrypoints.cli generate --master data/master_example.yaml \
+    uv run python -m src.entrypoints.cli --master data/master_example.yaml \
         --config data/config_example.yaml
 
-    uv run python -m src.entrypoints.cli generate --master data/master_example.yaml \
+    uv run python -m src.entrypoints.cli --master data/master_example.yaml \
         --config data/config_example.yaml --jd data/job_description.txt
 """
 

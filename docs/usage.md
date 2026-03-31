@@ -25,7 +25,7 @@ uv run ruff check src/ tests/ --fix        # auto-fix
 ### No AI (sorts experiences by priority)
 
 ```bash
-uv run python -m src.entrypoints.cli generate \
+uv run python -m src.entrypoints.cli \
   --master data/master_example.yaml \
   --config data/config_example.yaml \
   --output output/resume.pdf
@@ -34,7 +34,7 @@ uv run python -m src.entrypoints.cli generate \
 ### With AI selection (requires LLM API key)
 
 ```bash
-uv run python -m src.entrypoints.cli generate \
+uv run python -m src.entrypoints.cli \
   --master data/master_example.yaml \
   --config data/config_example.yaml \
   --jd data/job_description.txt \
@@ -44,7 +44,7 @@ uv run python -m src.entrypoints.cli generate \
 ### With AI + agentic loop
 
 ```bash
-uv run python -m src.entrypoints.cli generate \
+uv run python -m src.entrypoints.cli \
   --master data/master_example.yaml \
   --config data/config_example.yaml \
   --jd data/job_description.txt \
@@ -55,7 +55,7 @@ uv run python -m src.entrypoints.cli generate \
 ### Specify LLM model
 
 ```bash
-uv run python -m src.entrypoints.cli generate \
+uv run python -m src.entrypoints.cli \
   --master data/master_example.yaml \
   --config data/config_example.yaml \
   --jd data/job_description.txt \

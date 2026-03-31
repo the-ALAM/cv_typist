@@ -33,6 +33,13 @@
   lang: "en",
 )
 
+{% if summary is defined and summary %}
+== Summary
+
+{{ summary | te }}
+
+{% endif %}
+{% macro render_skills() %}
 {% if skills is defined and skills %}
 == Technical Skills
 {% for category, items in skills.items() %}
@@ -40,6 +47,8 @@
 {% endfor %}
 
 {% endif %}
+{% endmacro %}
+{% macro render_experience() %}
 {% if experiences %}
 == Experience
 
@@ -55,6 +64,8 @@
 
 {% endfor %}
 {% endif %}
+{% endmacro %}
+{% macro render_projects() %}
 {% if projects is defined and projects %}
 == Projects
 
@@ -75,6 +86,8 @@
 
 {% endfor %}
 {% endif %}
+{% endmacro %}
+{% macro render_education() %}
 {% if education is defined and education %}
 == Education
 
@@ -86,4 +99,18 @@
   dates: "{{ edu.date | te }}",
 )
 {% endfor %}
+{% endif %}
+{% endmacro %}
+{% if section_order is defined and section_order %}
+{% for section in section_order %}
+{% if section == "skills" %}{{ render_skills() }}{% endif %}
+{% if section == "experience" %}{{ render_experience() }}{% endif %}
+{% if section == "projects" %}{{ render_projects() }}{% endif %}
+{% if section == "education" %}{{ render_education() }}{% endif %}
+{% endfor %}
+{% else %}
+{{ render_skills() }}
+{{ render_experience() }}
+{{ render_projects() }}
+{{ render_education() }}
 {% endif %}

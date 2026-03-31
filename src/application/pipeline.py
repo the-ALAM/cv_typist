@@ -16,13 +16,29 @@ import logging
 from pathlib import Path
 
 from ..domain.models import (
+    CoverLetterContent,
+    GapReport,
     GenerationArtifact,
     MasterExperience,
+    ParsedJD,
     ResolvedContent,
     TailoredConfig,
 )
 from .loop import HeuristicLoop
-from .ports import CachePort, LLMClientPort, LoopAdvisorPort, RendererPort
+from .ports import (
+    BulletEnhancerPort,
+    CachePort,
+    CoverLetterPort,
+    GapAnalysisPort,
+    JDParserPort,
+    KeywordOptimizerPort,
+    LLMClientPort,
+    LoopAdvisorPort,
+    RendererPort,
+    SectionOrdererPort,
+    SummaryWriterPort,
+    TemplateSelectorPort,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -52,11 +68,27 @@ class Pipeline:
         renderer: RendererPort,
         cache: CachePort | None = None,
         advisor: LoopAdvisorPort | None = None,
+        jd_parser: JDParserPort | None = None,
+        summary_writer: SummaryWriterPort | None = None,
+        keyword_optimizer: KeywordOptimizerPort | None = None,
+        template_selector: TemplateSelectorPort | None = None,
+        cover_letter: CoverLetterPort | None = None,
+        gap_analysis: GapAnalysisPort | None = None,
+        bullet_enhancer: BulletEnhancerPort | None = None,
+        section_orderer: SectionOrdererPort | None = None,
     ) -> None:
         self._llm = llm
         self._renderer = renderer
         self._cache = cache
         self._advisor = advisor
+        self._jd_parser = jd_parser
+        self._summary_writer = summary_writer
+        self._keyword_optimizer = keyword_optimizer
+        self._template_selector = template_selector
+        self._cover_letter = cover_letter
+        self._gap_analysis = gap_analysis
+        self._bullet_enhancer = bullet_enhancer
+        self._section_orderer = section_orderer
         self._loop = HeuristicLoop(renderer)
 
     def run(
@@ -69,17 +101,29 @@ class Pipeline:
         """Run the full pipeline. Returns GenerationArtifact.
 
         Flow:
-          1. If JD provided: compute cache key, check cache.
+          1. If JD provided: parse JD, compute cache key, check cache.
           2. Cache hit  → skip AI, go straight to HeuristicLoop.
           3. Cache miss → SelectionAgent, store result, then HeuristicLoop.
           4. No JD → build ResolvedContent from master sorted by priority.
-          5. Return GenerationArtifact.
+          5. Apply optional enhancements (summary, keywords, bullet enhancement).
+          6. Return GenerationArtifact.
 
         Raises:
             SelectionError: AI selection fails.
             RenderError: Typst compilation fails.
         """
+        parsed_jd: ParsedJD | None = None
+
         if job_description and job_description.strip():
+            # Parse JD if parser available
+            if self._jd_parser is not None:
+                try:
+                    parsed_jd = self._jd_parser.parse(job_description.strip())
+                    logger.info("JD parsed: title=%s, company=%s",
+                                parsed_jd.title, parsed_jd.company)
+                except Exception as exc:
+                    logger.warning("JD parsing failed, using raw text: %s", exc)
+
             # AI path: score and optionally rephrase
             resolved = self._resolve_with_ai(master, job_description.strip(), config)
         else:
@@ -97,6 +141,9 @@ class Pipeline:
                 education=master.education,
             )
 
+        # Apply optional enhancements
+        resolved = self._apply_enhancements(resolved, parsed_jd, config)
+
         if config.agentic_loop and self._advisor is not None:
             from .agentic_loop import AgenticLoop
             agentic = AgenticLoop(
@@ -104,6 +151,89 @@ class Pipeline:
             )
             return agentic.run(resolved, config, tmp_dir)
         return self._loop.run(resolved, config, tmp_dir)
+
+    def parse_jd(self, raw_jd: str) -> ParsedJD | None:
+        """Parse a JD and return structured result. None if no parser available."""
+        if self._jd_parser is None:
+            return None
+        try:
+            return self._jd_parser.parse(raw_jd)
+        except Exception as exc:
+            logger.warning("JD parsing failed: %s", exc)
+            return None
+
+    def generate_cover_letter(
+        self,
+        content: ResolvedContent,
+        parsed_jd: ParsedJD | None = None,
+    ) -> CoverLetterContent | None:
+        """Generate a cover letter. None if no agent available."""
+        if self._cover_letter is None:
+            return None
+        try:
+            return self._cover_letter.generate(content, parsed_jd)
+        except Exception as exc:
+            logger.warning("Cover letter generation failed: %s", exc)
+            return None
+
+    def analyze_gaps(
+        self,
+        master: MasterExperience,
+        parsed_jd: ParsedJD,
+    ) -> GapReport | None:
+        """Run gap analysis. None if no agent available."""
+        if self._gap_analysis is None:
+            return None
+        try:
+            return self._gap_analysis.analyze(master, parsed_jd)
+        except Exception as exc:
+            logger.warning("Gap analysis failed: %s", exc)
+            return None
+
+    def _apply_enhancements(
+        self,
+        resolved: ResolvedContent,
+        parsed_jd: ParsedJD | None,
+        config: TailoredConfig,
+    ) -> ResolvedContent:
+        """Apply optional agent enhancements to ResolvedContent."""
+        # Bullet enhancement
+        if config.enhance_bullets and self._bullet_enhancer is not None:
+            try:
+                resolved = self._bullet_enhancer.enhance(resolved, parsed_jd)
+                logger.info("Bullets enhanced")
+            except Exception as exc:
+                logger.warning("Bullet enhancement failed: %s", exc)
+
+        # Summary generation
+        if config.generate_summary and self._summary_writer is not None:
+            try:
+                summary = self._summary_writer.write(resolved, parsed_jd)
+                resolved = resolved.model_copy(update={"summary": summary})
+                logger.info("Summary generated")
+            except Exception as exc:
+                logger.warning("Summary generation failed: %s", exc)
+
+        # Keyword optimization
+        if parsed_jd is not None and self._keyword_optimizer is not None:
+            try:
+                resolved, coverage = self._keyword_optimizer.optimize(
+                    resolved, parsed_jd
+                )
+                logger.info("Keyword coverage: %.1f%%", coverage.coverage_pct)
+            except Exception as exc:
+                logger.warning("Keyword optimization failed: %s", exc)
+
+        # Section ordering
+        if parsed_jd is not None and self._section_orderer is not None:
+            try:
+                order = self._section_orderer.order(parsed_jd)
+                resolved = resolved.model_copy(update={"section_order": order})
+                logger.info("Section order: %s", order)
+            except Exception as exc:
+                logger.warning("Section ordering failed: %s", exc)
+
+        return resolved
 
     def _resolve_with_ai(
         self,

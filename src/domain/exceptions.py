@@ -51,3 +51,13 @@ class CacheError(ACTEError):
 class ConfigError(ACTEError):
     """Raised for invalid TailoredConfig values that pass Pydantic but are
     semantically wrong (e.g. min_font_size > initial font_size)."""
+
+
+# ── Ingestion / parsing ───────────────────────────────────────────────────────
+
+class IngestionError(ACTEError):
+    """Raised when experience ingestion from PDF/text fails."""
+
+
+class JDParseError(ACTEError):
+    """Raised when job description parsing fails."""

@@ -14,7 +14,15 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Protocol, runtime_checkable
 
-from ..domain.models import LayoutParams, ResolvedContent
+from ..domain.models import (
+    CoverLetterContent,
+    GapReport,
+    KeywordCoverage,
+    LayoutParams,
+    MasterExperience,
+    ParsedJD,
+    ResolvedContent,
+)
 
 
 @runtime_checkable
@@ -92,5 +100,137 @@ class LoopAdvisorPort(Protocol):
             page_count: current page count
             max_pages: target page count
             actions_taken: list of action kinds already applied
+        """
+        ...
+
+
+@runtime_checkable
+class IngestionPort(Protocol):
+    """Parses unstructured text (from PDF or text file) into MasterExperience."""
+
+    def ingest(self, text: str) -> MasterExperience:
+        """Parse raw text into a validated MasterExperience.
+
+        Raises:
+            IngestionError: if parsing fails or output is invalid.
+        """
+        ...
+
+
+@runtime_checkable
+class JDParserPort(Protocol):
+    """Parses a raw job description into a structured ParsedJD."""
+
+    def parse(self, raw_jd: str) -> ParsedJD:
+        """Parse raw JD text into structured form.
+
+        Raises:
+            JDParseError: if parsing fails.
+        """
+        ...
+
+
+@runtime_checkable
+class SummaryWriterPort(Protocol):
+    """Generates a tailored professional summary."""
+
+    def write(
+        self,
+        content: ResolvedContent,
+        parsed_jd: ParsedJD | None = None,
+    ) -> str:
+        """Return a 2-3 sentence professional summary.
+
+        Raises:
+            SelectionError: on LLM failure.
+        """
+        ...
+
+
+@runtime_checkable
+class KeywordOptimizerPort(Protocol):
+    """Audits and optimizes ATS keyword coverage."""
+
+    def optimize(
+        self,
+        content: ResolvedContent,
+        parsed_jd: ParsedJD,
+    ) -> tuple[ResolvedContent, KeywordCoverage]:
+        """Return enhanced content and coverage report.
+
+        Raises:
+            SelectionError: on LLM failure.
+        """
+        ...
+
+
+@runtime_checkable
+class TemplateSelectorPort(Protocol):
+    """Selects the best template for the given context."""
+
+    def select(self, parsed_jd: ParsedJD) -> str:
+        """Return the template filename (e.g. 'resume.typ.j2')."""
+        ...
+
+
+@runtime_checkable
+class CoverLetterPort(Protocol):
+    """Generates a tailored cover letter."""
+
+    def generate(
+        self,
+        content: ResolvedContent,
+        parsed_jd: ParsedJD | None = None,
+    ) -> CoverLetterContent:
+        """Return generated cover letter content.
+
+        Raises:
+            SelectionError: on LLM failure.
+        """
+        ...
+
+
+@runtime_checkable
+class GapAnalysisPort(Protocol):
+    """Analyzes gaps between JD requirements and master experience."""
+
+    def analyze(
+        self,
+        master: MasterExperience,
+        parsed_jd: ParsedJD,
+    ) -> GapReport:
+        """Return gap analysis report.
+
+        Raises:
+            SelectionError: on LLM failure.
+        """
+        ...
+
+
+@runtime_checkable
+class BulletEnhancerPort(Protocol):
+    """Enhances bullet points for maximum impact."""
+
+    def enhance(
+        self,
+        content: ResolvedContent,
+        parsed_jd: ParsedJD | None = None,
+    ) -> ResolvedContent:
+        """Return content with enhanced bullet points.
+
+        Raises:
+            SelectionError: on LLM failure.
+        """
+        ...
+
+
+@runtime_checkable
+class SectionOrdererPort(Protocol):
+    """Determines optimal section order."""
+
+    def order(self, parsed_jd: ParsedJD) -> list[str]:
+        """Return ordered list of section names.
+
+        Example: ["skills", "experience", "projects", "education"]
         """
         ...

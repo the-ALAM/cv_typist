@@ -112,6 +112,8 @@ class Renderer:
                 skills=content.skills,
                 projects=projects,
                 education=education,
+                summary=content.summary,
+                section_order=content.section_order,
             )
         except Exception as exc:
             raise RenderError(f"Jinja2 rendering failed: {exc}") from exc

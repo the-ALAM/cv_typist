@@ -28,14 +28,18 @@ from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
 from ..application.pipeline import Pipeline
-from ..domain.models import GenerationArtifact, MasterExperience, TailoredConfig
+from ..domain.models import (
+    GenerationArtifact,
+    MasterExperience,
+    TailoredConfig,
+)
 from ..infra.cache import ContentCache
 from ..infra.llm import LiteLLMClient
 from ..infra.renderer import Renderer
 
 logger = logging.getLogger(__name__)
 
-app = FastAPI(title="ACTE API", version="0.1.0")
+app = FastAPI(title="ACTE API", version="0.2.0")
 
 # ── Dependency wiring ─────────────────────────────────────────────────────────
 
@@ -48,12 +52,33 @@ def _get_pipeline() -> Pipeline:
     if _PIPELINE is None:
         templates_dir = Path(os.environ.get("ACTE_TEMPLATES_DIR", "templates"))
         template_name = os.environ.get("ACTE_TEMPLATE_NAME", "resume.typ.j2")
+        llm = LiteLLMClient()
+        renderer = Renderer(templates_dir=templates_dir, template_name=template_name)
+
+        # Construct optional agents
+        from ..infra.bullet_enhancer import BulletEnhancer
+        from ..infra.cover_letter import CoverLetterAgent
+        from ..infra.gap_analysis import GapAnalysisAgent
+        from ..infra.jd_parser import JDParserAgent
+        from ..infra.keyword_optimizer import KeywordOptimizer
+        from ..infra.section_orderer import SectionOrderer
+        from ..infra.summary_writer import SummaryWriter
+        from ..infra.template_selector import TemplateSelector
+
         _PIPELINE = Pipeline(
-            llm=LiteLLMClient(),
-            renderer=Renderer(templates_dir=templates_dir, template_name=template_name),
+            llm=llm,
+            renderer=renderer,
             cache=ContentCache(
                 cache_dir=Path(os.environ.get("ACTE_CACHE_DIR", "output/cache"))
             ),
+            jd_parser=JDParserAgent(llm=llm),
+            summary_writer=SummaryWriter(llm=llm),
+            keyword_optimizer=KeywordOptimizer(llm=llm),
+            template_selector=TemplateSelector(),
+            cover_letter=CoverLetterAgent(llm=llm),
+            gap_analysis=GapAnalysisAgent(llm=llm),
+            bullet_enhancer=BulletEnhancer(llm=llm),
+            section_orderer=SectionOrderer(),
         )
     return _PIPELINE
 
@@ -254,4 +279,118 @@ async def preview() -> Response:
     return Response(
         content="PNG preview not yet implemented",
         status_code=501,
+    )
+
+
+# ── New agent endpoints ──────────────────────────────────────────────────────
+
+
+class IngestRequest(BaseModel):
+    text: str
+    source_type: str = "text"  # "text" or "pdf"
+
+
+class IngestResponse(BaseModel):
+    master: dict
+    experience_count: int
+
+
+@app.post("/ingest", response_model=IngestResponse)
+async def ingest(request: IngestRequest) -> IngestResponse:
+    """Parse unstructured text into a MasterExperience YAML structure."""
+    from ..infra.ingestion import IngestionAgent
+
+    pipeline = _get_pipeline()
+    agent = IngestionAgent(llm=pipeline._llm)
+    master = agent.ingest(request.text)
+    return IngestResponse(
+        master=master.model_dump(mode="json"),
+        experience_count=len(master.experiences),
+    )
+
+
+class ParseJDRequest(BaseModel):
+    job_description: str
+
+
+class ParseJDResponse(BaseModel):
+    parsed_jd: dict
+
+
+@app.post("/parse-jd", response_model=ParseJDResponse)
+async def parse_jd(request: ParseJDRequest) -> ParseJDResponse:
+    """Parse a raw job description into structured form."""
+    pipeline = _get_pipeline()
+    parsed = pipeline.parse_jd(request.job_description)
+    if parsed is None:
+        raise HTTPException(status_code=500, detail="JD parsing failed")
+    return ParseJDResponse(parsed_jd=parsed.model_dump(mode="json"))
+
+
+class CoverLetterRequest(BaseModel):
+    master: dict
+    job_description: str | None = None
+
+
+class CoverLetterResponse(BaseModel):
+    body: str
+    company: str | None = None
+    role: str | None = None
+
+
+@app.post("/cover-letter", response_model=CoverLetterResponse)
+async def generate_cover_letter(request: CoverLetterRequest) -> CoverLetterResponse:
+    """Generate a tailored cover letter."""
+    pipeline = _get_pipeline()
+    master = MasterExperience.model_validate(request.master)
+
+    parsed_jd = None
+    if request.job_description:
+        parsed_jd = pipeline.parse_jd(request.job_description)
+
+    from ..domain.models import ResolvedContent
+
+    content = ResolvedContent(
+        experiences=master.experiences,
+        personal=master.personal,
+        skills=master.skills,
+        projects=master.projects,
+        education=master.education,
+        job_description=request.job_description,
+    )
+
+    cover = pipeline.generate_cover_letter(content, parsed_jd)
+    if cover is None:
+        raise HTTPException(status_code=500, detail="Cover letter generation failed")
+    return CoverLetterResponse(
+        body=cover.body, company=cover.company, role=cover.role
+    )
+
+
+class GapAnalysisRequest(BaseModel):
+    master: dict
+    job_description: str
+
+
+class GapAnalysisResponse(BaseModel):
+    items: list[dict]
+    overall_match_pct: float
+
+
+@app.post("/gap-analysis", response_model=GapAnalysisResponse)
+async def gap_analysis(request: GapAnalysisRequest) -> GapAnalysisResponse:
+    """Analyze gaps between JD requirements and candidate experience."""
+    pipeline = _get_pipeline()
+    master = MasterExperience.model_validate(request.master)
+
+    parsed_jd = pipeline.parse_jd(request.job_description)
+    if parsed_jd is None:
+        raise HTTPException(status_code=500, detail="JD parsing failed")
+
+    report = pipeline.analyze_gaps(master, parsed_jd)
+    if report is None:
+        raise HTTPException(status_code=500, detail="Gap analysis failed")
+    return GapAnalysisResponse(
+        items=[item.model_dump() for item in report.items],
+        overall_match_pct=report.overall_match_pct,
     )

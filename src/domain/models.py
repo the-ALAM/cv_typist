@@ -70,9 +70,14 @@ class TailoredConfig(BaseModel):
     max_pages: int = Field(default=1, ge=1, le=4)
     min_font_size_pt: float = Field(default=8.5, ge=7.0, le=10.0)
     allow_rephrasing: bool = False
+    enhance_bullets: bool = False
     alpha: float = Field(default=0.5, ge=0.0, le=1.0)
     output_format: str = "pdf"
     agentic_loop: bool = False
+    auto_template: bool = False
+    section_order: list[str] | None = None  # e.g., ["skills", "experience", "projects", "education"]
+    generate_summary: bool = False
+    generate_cover_letter: bool = False
 
 
 class ResolvedContent(BaseModel):
@@ -88,6 +93,8 @@ class ResolvedContent(BaseModel):
     projects: list[ProjectItem] | None = None
     education: list[EducationItem] | None = None
     job_description: str | None = None
+    summary: str | None = None
+    section_order: list[str] | None = None
     metadata: dict[str, str] = Field(default_factory=dict)
 
     _SECTION_FIELDS = {"experiences", "projects", "education", "skills"}
@@ -135,3 +142,64 @@ class GenerationArtifact(BaseModel):
     final_layout: LayoutParams
     action_log: list[dict] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
+
+
+# ── Agent skill models ────────────────────────────────────────────────────────
+
+
+class SkillRequirement(BaseModel):
+    """A single skill extracted from a job description."""
+
+    name: str
+    level: str | None = None  # "senior", "mid", "junior", None
+    required: bool = True  # True = required, False = preferred/nice-to-have
+
+
+class ParsedJD(BaseModel):
+    """Structured representation of a job description.
+
+    Produced by JDParserAgent; consumed by SelectionAgent, SummaryWriter,
+    KeywordOptimizer, and other downstream agents.
+    """
+
+    title: str | None = None
+    company: str | None = None
+    required_skills: list[SkillRequirement] = Field(default_factory=list)
+    preferred_skills: list[SkillRequirement] = Field(default_factory=list)
+    years_experience: int | None = None
+    education_requirements: list[str] = Field(default_factory=list)
+    industry_keywords: list[str] = Field(default_factory=list)
+    soft_skills: list[str] = Field(default_factory=list)
+    raw_text: str = ""
+
+
+class KeywordCoverage(BaseModel):
+    """Result of ATS keyword audit."""
+
+    coverage_pct: float = Field(ge=0.0, le=100.0)
+    matched_keywords: list[str] = Field(default_factory=list)
+    missing_keywords: list[str] = Field(default_factory=list)
+
+
+class GapItem(BaseModel):
+    """A single requirement gap."""
+
+    requirement: str
+    status: str  # "matched", "partial", "unmatched"
+    evidence: str | None = None  # which experience/skill covers it
+    suggestion: str | None = None  # how to address the gap
+
+
+class GapReport(BaseModel):
+    """Full gap analysis between JD requirements and master experience."""
+
+    items: list[GapItem] = Field(default_factory=list)
+    overall_match_pct: float = Field(default=0.0, ge=0.0, le=100.0)
+
+
+class CoverLetterContent(BaseModel):
+    """Generated cover letter text."""
+
+    body: str
+    company: str | None = None
+    role: str | None = None

@@ -107,6 +107,7 @@ YAML files
 | 2 — Constraint Engine | ✅ Complete | 11 gate tests pass |
 | 3 — AI Integration | ✅ Complete | 8 e2e gate tests pass (mocked LLM) |
 | 4 — API & Persistence | ✅ Complete | 14 e2e gate tests pass |
+| 5 — Agent Skills | ✅ Complete | 9 agents, 62 new tests (197 total) |
 
 ## Key constraints / invariants
 
@@ -115,3 +116,50 @@ YAML files
 - `MasterExperience` validates that all experience `id` fields are unique
 - `LayoutParams` fields have explicit min/max bounds enforced by Pydantic
 - Ruff line length is 100; target Python 3.12+
+
+## Phase 5 — Agent Skills
+
+### New Agents (all in `infra/`)
+
+| Agent | File | LLM? | Purpose |
+|-------|------|------|---------|
+| **IngestionAgent** | `infra/ingestion.py` | Yes | Parse PDF/text → MasterExperience YAML |
+| **JDParserAgent** | `infra/jd_parser.py` | Yes | Parse raw JD → structured `ParsedJD` |
+| **SummaryWriter** | `infra/summary_writer.py` | Yes | Generate tailored professional summary |
+| **KeywordOptimizer** | `infra/keyword_optimizer.py` | Yes | ATS keyword coverage audit + injection |
+| **TemplateSelector** | `infra/template_selector.py` | No | Auto-select template by JD signals |
+| **CoverLetterAgent** | `infra/cover_letter.py` | Yes | Generate tailored cover letter |
+| **GapAnalysisAgent** | `infra/gap_analysis.py` | Yes | Identify requirement gaps with suggestions |
+| **BulletEnhancer** | `infra/bullet_enhancer.py` | Yes | Rewrite bullets for impact (STAR format) |
+| **SectionOrderer** | `infra/section_orderer.py` | No | Optimize section order by role type |
+
+### New CLI Commands & Flags
+
+```bash
+# Ingest a resume to generate master YAML
+uv run python -m src.entrypoints.cli ingest --input resume.pdf --output data/master.yaml
+
+# Generate with new agent features
+uv run python -m src.entrypoints.cli generate \
+  --master data/master.yaml --config data/config.yaml --jd data/jd.txt \
+  --generate-summary --enhance-bullets --cover-letter --gap-report --auto-template \
+  --output output/resume.pdf
+```
+
+### New API Endpoints
+
+| Method | Path | Description |
+|--------|------|-------------|
+| POST | `/ingest` | Parse text → MasterExperience JSON |
+| POST | `/parse-jd` | Parse raw JD → structured ParsedJD |
+| POST | `/cover-letter` | Generate tailored cover letter |
+| POST | `/gap-analysis` | Analyze JD vs experience gaps |
+
+### New Domain Models
+
+- `ParsedJD`, `SkillRequirement` — structured job description
+- `KeywordCoverage` — ATS keyword audit result
+- `GapReport`, `GapItem` — gap analysis output
+- `CoverLetterContent` — generated cover letter
+- `TailoredConfig` new fields: `enhance_bullets`, `generate_summary`, `generate_cover_letter`, `auto_template`, `section_order`
+- `ResolvedContent` new fields: `summary`, `section_order`

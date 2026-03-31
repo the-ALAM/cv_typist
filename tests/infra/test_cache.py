@@ -5,7 +5,6 @@ from __future__ import annotations
 import pytest
 
 from src.infra.cache import ContentCache
-from src.domain.models import ResolvedContent
 
 
 class TestContentCacheInterface:

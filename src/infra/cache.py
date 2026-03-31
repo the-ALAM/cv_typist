@@ -8,12 +8,9 @@ Dependency rule: domain/ + application/ports + stdlib (json, pathlib).
 
 from __future__ import annotations
 
-import json
 import logging
 from pathlib import Path
 
-from ..application.ports import CachePort
-from ..domain.exceptions import CacheError
 from ..domain.models import ResolvedContent
 
 logger = logging.getLogger(__name__)

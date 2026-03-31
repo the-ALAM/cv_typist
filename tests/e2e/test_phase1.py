@@ -21,7 +21,6 @@ from pypdf import PdfReader
 from src.domain.models import ExperienceItem, LayoutParams, ResolvedContent
 from src.infra.renderer import Renderer, _typst_escape
 
-
 # ── Fixtures ──────────────────────────────────────────────────────────────────
 
 TEMPLATES_DIR = Path("templates")
@@ -123,6 +122,7 @@ class TestRendererTemplateIsolation:
 class TestCliProducesOutputFile:
     def test_cli_writes_pdf(self, tmp_path: Path) -> None:
         from typer.testing import CliRunner
+
         from src.entrypoints.cli import app
 
         output_path = tmp_path / "result.pdf"

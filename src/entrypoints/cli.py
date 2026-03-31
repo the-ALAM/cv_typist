@@ -6,6 +6,9 @@ This file only: parses CLI args, constructs concrete infra objects, calls Pipeli
 Usage:
     uv run python -m src.entrypoints.cli generate --master data/master_example.yaml \
         --config data/config_example.yaml
+
+    uv run python -m src.entrypoints.cli generate --master data/master_example.yaml \
+        --config data/config_example.yaml --jd data/job_description.txt
 """
 
 from __future__ import annotations
@@ -15,7 +18,7 @@ from pathlib import Path
 
 import typer
 
-from ..domain.models import LayoutParams, ResolvedContent
+from ..domain.models import ResolvedContent
 from ..infra.loader import load_config, load_master
 from ..infra.renderer import Renderer
 
@@ -28,30 +31,58 @@ def generate(
     config: Path = typer.Option(..., exists=True, help="TailoredConfig YAML/JSON"),
     output: Path = typer.Option(Path("output/resume.pdf"), help="Output PDF path"),
     templates_dir: Path = typer.Option(Path("templates"), help="Templates directory"),
-    template_name: str = typer.Option("resume.typ.j2", help="Jinja2 template filename inside templates directory"),
+    template_name: str = typer.Option(
+        "resume.typ.j2", help="Jinja2 template filename inside templates directory"
+    ),
+    jd: Path | None = typer.Option(None, exists=True, help="Job description text file"),
 ) -> None:
     """Generate a PDF from a master experience list and config.
 
-    Phase 1: No AI, no heuristic loop. Renders all experiences sorted by priority.
+    Without --jd: renders all experiences sorted by priority (no AI).
+    With --jd: uses AI SelectionAgent to rank/rephrase, then HeuristicLoop to fit.
     """
     master_data = load_master(master)
-    load_config(config)  # validate config; layout uses defaults for Phase 1
-
-    sorted_experiences = sorted(
-        master_data.experiences, key=lambda e: e.priority, reverse=True
-    )
-    content = ResolvedContent(
-        experiences=sorted_experiences,
-        personal=master_data.personal,
-        skills=master_data.skills,
-        projects=master_data.projects,
-        education=master_data.education,
-    )
+    config_data = load_config(config)
 
     renderer = Renderer(templates_dir=templates_dir, template_name=template_name)
-    layout = LayoutParams()
-    with tempfile.TemporaryDirectory() as tmp:
-        pdf_bytes, page_count = renderer.render(content, layout, Path(tmp))
+
+    if jd is not None:
+        # AI path: use full Pipeline
+        job_description = jd.read_text(encoding="utf-8").strip()
+        from ..application.pipeline import Pipeline
+        from ..infra.llm import LiteLLMClient
+
+        llm = LiteLLMClient()
+        pipeline = Pipeline(llm=llm, renderer=renderer)
+        with tempfile.TemporaryDirectory() as tmp:
+            artifact = pipeline.run(master_data, job_description, config_data, Path(tmp))
+        pdf_bytes = artifact.pdf_bytes
+        page_count = artifact.final_page_count
+        if artifact.warnings:
+            for w in artifact.warnings:
+                typer.echo(f"⚠ {w}", err=True)
+    else:
+        # Non-AI path: sort by priority, render with heuristic loop
+        from ..application.loop import HeuristicLoop
+
+        sorted_experiences = sorted(
+            master_data.experiences, key=lambda e: e.priority, reverse=True
+        )
+        content = ResolvedContent(
+            experiences=sorted_experiences,
+            personal=master_data.personal,
+            skills=master_data.skills,
+            projects=master_data.projects,
+            education=master_data.education,
+        )
+        loop = HeuristicLoop(renderer=renderer)
+        with tempfile.TemporaryDirectory() as tmp:
+            artifact = loop.run(content, config_data, Path(tmp))
+        pdf_bytes = artifact.pdf_bytes
+        page_count = artifact.final_page_count
+        if artifact.warnings:
+            for w in artifact.warnings:
+                typer.echo(f"⚠ {w}", err=True)
 
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_bytes(pdf_bytes)

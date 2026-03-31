@@ -5,13 +5,12 @@ Mark: @pytest.mark.integration — skipped in CI without Typst.
 
 from __future__ import annotations
 
-import tempfile
 from pathlib import Path
 
 import pytest
 
-from src.domain.models import LayoutParams, ResolvedContent
-from src.infra.renderer import Renderer, TypstCompilationError, _typst_escape
+from src.domain.models import LayoutParams
+from src.infra.renderer import Renderer, _typst_escape
 
 
 class TestTypstEscapeFilter:

@@ -12,6 +12,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from src.application.ports import CachePort, LLMClientPort, RendererPort
 from src.domain.models import (
     ExperienceItem,
     LayoutParams,
@@ -19,8 +20,6 @@ from src.domain.models import (
     ResolvedContent,
     TailoredConfig,
 )
-from src.application.ports import CachePort, LLMClientPort, RendererPort
-
 
 # ── Domain fixtures ───────────────────────────────────────────────────────────
 

@@ -16,7 +16,6 @@ import typst
 from jinja2 import Environment, FileSystemLoader, StrictUndefined, TemplateNotFound
 from pypdf import PdfReader
 
-from ..application.ports import RendererPort
 from ..domain.exceptions import RenderError, TemplateNotFoundError
 from ..domain.models import LayoutParams, ResolvedContent
 

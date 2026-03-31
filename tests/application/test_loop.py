@@ -6,10 +6,7 @@ All RendererPort interactions use mock renderers (no Typst binary required).
 from __future__ import annotations
 
 import functools
-import dataclasses
 from unittest.mock import MagicMock
-
-import pytest
 
 from src.application.loop import HeuristicLoop
 from src.application.ports import RendererPort

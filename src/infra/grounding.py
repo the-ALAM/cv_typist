@@ -12,7 +12,9 @@ Dependency rule: domain/ + application/ports + infra/llm.
 
 from __future__ import annotations
 
+import json
 import logging
+import re
 
 from ..application.ports import LLMClientPort
 from ..domain.exceptions import GroundingError
@@ -20,12 +22,35 @@ from ..domain.models import MasterExperience, ResolvedContent
 
 logger = logging.getLogger(__name__)
 
+ENTITY_EXTRACTION_PROMPT = (
+    "Extract all named entities from the provided text.\n"
+    "Categories: COMPANY (organization names), DATE (any time expression), "
+    "ROLE (job titles), TECHNOLOGY (programming languages, frameworks, tools), "
+    "METRIC (any number with unit or %).\n"
+    'Return ONLY a valid JSON array: [{"text": "...", "category": "..."}].\n'
+    "No explanation, no markdown."
+)
+
+PROTECTED_CATEGORIES = {"COMPANY", "DATE", "ROLE", "TECHNOLOGY", "METRIC"}
+
+# Regex patterns for fast-path entity extraction (avoids LLM calls)
+_METRIC_RE = re.compile(r"\b\d+[\d,.]*\s*(?:%|ms|s|x|k|M|GB|TB|MB|KB|hrs?|hours?)\b", re.I)
+_DATE_RE = re.compile(
+    r"\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\w*"
+    r"(?:\s+\d{1,4})?(?:\s*[–\-]\s*(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\w*"
+    r"(?:\s+\d{1,4})?)?\b"
+    r"|\b\d{4}\s*[–\-]\s*\d{4}\b"
+    r"|\b\d{4}\s*[–\-]\s*(?:present|current)\b",
+    re.I,
+)
+
 
 class GroundingGuard:
     """Checks that ResolvedContent bullets are grounded in MasterExperience.
 
-    Performs a diff-check on major entities: dates, titles, companies, and
-    tech-stack keywords. Raises GroundingError on the first violation found.
+    Performs entity-level comparison: extracts protected entities from both
+    original and rephrased bullets, then rejects any rephrase that removes
+    or invents protected entities.
 
     Example::
 
@@ -42,4 +67,95 @@ class GroundingGuard:
         Raises:
             GroundingError: with details of the offending bullet and item id.
         """
-        raise NotImplementedError
+        source_map = {exp.id: exp for exp in source.experiences}
+
+        for exp in resolved.experiences:
+            original = source_map.get(exp.id)
+            if original is None:
+                raise GroundingError(
+                    f"Experience {exp.id!r} not found in source master"
+                )
+            if len(exp.bullets) != len(original.bullets):
+                raise GroundingError(
+                    f"Experience {exp.id!r}: bullet count changed from "
+                    f"{len(original.bullets)} to {len(exp.bullets)}"
+                )
+            for i, (orig_bullet, new_bullet) in enumerate(
+                zip(original.bullets, exp.bullets, strict=True)
+            ):
+                if orig_bullet == new_bullet:
+                    continue
+                is_valid, reason = self.validate_bullet(orig_bullet, new_bullet)
+                if not is_valid:
+                    raise GroundingError(
+                        f"Experience {exp.id!r}, bullet {i}: {reason}"
+                    )
+
+    def validate_bullet(
+        self, original: str, rephrased: str
+    ) -> tuple[bool, str]:
+        """Validate a single bullet rephrase.
+
+        Returns (is_valid, reason). is_valid=False means the rephrased
+        bullet must be discarded and original kept.
+        """
+        orig_entities = self._extract_entities(original)
+        new_entities = self._extract_entities(rephrased)
+
+        orig_by_cat: dict[str, set[str]] = {}
+        for text, cat in orig_entities:
+            orig_by_cat.setdefault(cat, set()).add(text.lower())
+
+        new_by_cat: dict[str, set[str]] = {}
+        for text, cat in new_entities:
+            new_by_cat.setdefault(cat, set()).add(text.lower())
+
+        for cat in PROTECTED_CATEGORIES:
+            orig_set = orig_by_cat.get(cat, set())
+            new_set = new_by_cat.get(cat, set())
+
+            removed = orig_set - new_set
+            if removed:
+                return False, (
+                    f"Protected {cat} entity removed: {removed!r}"
+                )
+
+            invented = new_set - orig_set
+            if invented:
+                return False, (
+                    f"Protected {cat} entity invented: {invented!r}"
+                )
+
+        return True, ""
+
+    def _extract_entities(self, text: str) -> set[tuple[str, str]]:
+        """Extract entities using regex fast-path + LLM fallback.
+
+        Returns set of (entity_text, category) tuples.
+        """
+        entities: set[tuple[str, str]] = set()
+
+        # Fast-path: regex-based extraction for METRIC and DATE
+        for match in _METRIC_RE.finditer(text):
+            entities.add((match.group(), "METRIC"))
+
+        for match in _DATE_RE.finditer(text):
+            entities.add((match.group(), "DATE"))
+
+        # LLM-based extraction for full coverage
+        try:
+            response = self._llm.complete(
+                system=ENTITY_EXTRACTION_PROMPT,
+                user=text,
+            )
+            parsed = json.loads(response)
+            if isinstance(parsed, list):
+                for item in parsed:
+                    if isinstance(item, dict) and "text" in item and "category" in item:
+                        cat = item["category"].upper()
+                        if cat in PROTECTED_CATEGORIES:
+                            entities.add((item["text"], cat))
+        except Exception as exc:
+            logger.warning("LLM entity extraction failed, using regex-only: %s", exc)
+
+        return entities

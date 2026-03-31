@@ -5,8 +5,6 @@ Dependency rule: stdlib + pydantic only. No imports from acte.*.
 
 from __future__ import annotations
 
-from typing import Optional
-
 from pydantic import BaseModel, Field, model_validator
 
 
@@ -18,25 +16,25 @@ class ExperienceItem(BaseModel):
     bullets: list[str]
     keywords: list[str] = Field(default_factory=list)
     priority: float = Field(ge=0.0, le=1.0)
-    match_score: Optional[float] = Field(default=None, ge=0.0, le=1.0)
+    match_score: float | None = Field(default=None, ge=0.0, le=1.0)
 
 
 class PersonalInfo(BaseModel):
     name: str
-    location: Optional[str] = None
-    email: Optional[str] = None
-    phone: Optional[str] = None
-    linkedin: Optional[str] = None
-    github: Optional[str] = None
-    portfolio: Optional[str] = None
+    location: str | None = None
+    email: str | None = None
+    phone: str | None = None
+    linkedin: str | None = None
+    github: str | None = None
+    portfolio: str | None = None
 
 
 class ProjectItem(BaseModel):
     name: str
     date: str
     bullets: list[str]
-    tech_used: Optional[str] = None
-    url: Optional[str] = None
+    tech_used: str | None = None
+    url: str | None = None
 
 
 class EducationItem(BaseModel):
@@ -48,10 +46,10 @@ class EducationItem(BaseModel):
 
 class MasterExperience(BaseModel):
     experiences: list[ExperienceItem]
-    personal: Optional[PersonalInfo] = None
-    skills: Optional[dict[str, list[str]]] = None
-    projects: Optional[list[ProjectItem]] = None
-    education: Optional[list[EducationItem]] = None
+    personal: PersonalInfo | None = None
+    skills: dict[str, list[str]] | None = None
+    projects: list[ProjectItem] | None = None
+    education: list[EducationItem] | None = None
 
     @model_validator(mode="after")
     def unique_ids(self) -> MasterExperience:
@@ -84,11 +82,11 @@ class ResolvedContent(BaseModel):
     """
 
     experiences: list[ExperienceItem]
-    personal: Optional[PersonalInfo] = None
-    skills: Optional[dict[str, list[str]]] = None
-    projects: Optional[list[ProjectItem]] = None
-    education: Optional[list[EducationItem]] = None
-    job_description: Optional[str] = None
+    personal: PersonalInfo | None = None
+    skills: dict[str, list[str]] | None = None
+    projects: list[ProjectItem] | None = None
+    education: list[EducationItem] | None = None
+    job_description: str | None = None
     metadata: dict[str, str] = Field(default_factory=dict)
 
     _SECTION_FIELDS = {"experiences", "projects", "education", "skills"}

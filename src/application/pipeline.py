@@ -15,11 +15,24 @@ import hashlib
 import logging
 from pathlib import Path
 
-from ..domain.models import MasterExperience, ResolvedContent, TailoredConfig, GenerationArtifact
+from ..domain.models import (
+    GenerationArtifact,
+    MasterExperience,
+    ResolvedContent,
+    TailoredConfig,
+)
 from .loop import HeuristicLoop
 from .ports import CachePort, LLMClientPort, RendererPort
 
 logger = logging.getLogger(__name__)
+
+
+# Lazy import to avoid pulling infra into application at module level.
+# SelectionAgent is constructed only when an LLM path is actually used.
+def _make_selection_agent(llm: LLMClientPort):  # noqa: ANN202
+    from ..infra.selection import SelectionAgent
+
+    return SelectionAgent(llm=llm)
 
 
 class Pipeline:
@@ -30,14 +43,14 @@ class Pipeline:
     Example::
 
         pipeline = Pipeline(llm=llm_client, renderer=renderer, cache=cache)
-        pdf_bytes = pipeline.run(master, jd_text, config, tmp_dir)
+        artifact = pipeline.run(master, jd_text, config, tmp_dir)
     """
 
     def __init__(
         self,
         llm: LLMClientPort,
         renderer: RendererPort,
-        cache: CachePort,
+        cache: CachePort | None = None,
     ) -> None:
         self._llm = llm
         self._renderer = renderer
@@ -47,24 +60,72 @@ class Pipeline:
     def run(
         self,
         master: MasterExperience,
-        job_description: str,
+        job_description: str | None,
         config: TailoredConfig,
         tmp_dir: Path,
-    ) -> bytes:
-        """Run the full pipeline. Returns PDF/PNG bytes.
+    ) -> GenerationArtifact:
+        """Run the full pipeline. Returns GenerationArtifact.
 
         Flow:
-          1. Compute cache key from (master, job_description).
+          1. If JD provided: compute cache key, check cache.
           2. Cache hit  → skip AI, go straight to HeuristicLoop.
           3. Cache miss → SelectionAgent, store result, then HeuristicLoop.
-          4. Return compiled document bytes.
+          4. No JD → build ResolvedContent from master sorted by priority.
+          5. Return GenerationArtifact.
 
         Raises:
             SelectionError: AI selection fails.
-            LayoutError: content cannot fit in max_pages after all adjustments.
             RenderError: Typst compilation fails.
         """
-        raise NotImplementedError
+        if job_description:
+            # AI path: score and optionally rephrase
+            resolved = self._resolve_with_ai(master, job_description, config)
+        else:
+            # Non-AI path: sort by priority, no LLM calls
+            sorted_experiences = sorted(
+                master.experiences, key=lambda e: e.priority, reverse=True
+            )
+            resolved = ResolvedContent(
+                experiences=sorted_experiences,
+                personal=master.personal,
+                skills=master.skills,
+                projects=master.projects,
+                education=master.education,
+            )
+
+        return self._loop.run(resolved, config, tmp_dir)
+
+    def _resolve_with_ai(
+        self,
+        master: MasterExperience,
+        job_description: str,
+        config: TailoredConfig,
+    ) -> ResolvedContent:
+        """Check cache, then fall back to SelectionAgent."""
+        cache_key = self._cache_key(master, job_description)
+
+        # Try cache
+        if self._cache is not None:
+            try:
+                cached = self._cache.get(cache_key)
+                if cached is not None:
+                    logger.info("Cache hit for key %s", cache_key[:12])
+                    return cached
+            except Exception as exc:
+                logger.warning("Cache read failed: %s", exc)
+
+        # Cache miss — run SelectionAgent
+        agent = _make_selection_agent(self._llm)
+        resolved = agent.select(master, job_description, config)
+
+        # Store in cache
+        if self._cache is not None:
+            try:
+                self._cache.set(cache_key, resolved)
+            except Exception as exc:
+                logger.warning("Cache write failed: %s", exc)
+
+        return resolved
 
     # ── helpers ───────────────────────────────────────────────────────────────
 

@@ -158,7 +158,6 @@ class TestGenerationArtifact:
 
 class TestGenerationState:
     def _make_state(self, page_count: int = 2) -> GenerationState:
-        from tests.conftest import sample_experience
         content = ResolvedContent(
             experiences=[ExperienceItem(
                 id="e1", role="SWE", company="Corp", date="2024",

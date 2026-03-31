@@ -12,10 +12,9 @@ MUST NOT import from infra/, selection.py, grounding.py, or litellm.
 
 from __future__ import annotations
 
+import dataclasses
 import logging
 from pathlib import Path
-
-import dataclasses
 
 from ..domain.actions import (
     FontAction,

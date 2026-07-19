@@ -1,0 +1,65 @@
+docs/section-aware-pruning.md
+  h_0e5a6b3101229c 1-99
+.memory/roadmap.md
+  s_91c870530725b8::t_20d6d910475326 1-60
+"backlog/tasks/cvt-3 - Progress-Feedback-for-Long-Running-Operations.md"
+  s_f54095c0875056::t_53960df44a7606 1-26
+.memory/index.md
+  s_91c870530725b8::t_4b7abe6fd3c799 1-31
+.memory/glossary.md
+  s_91c870530725b8::t_15a2c551220f0d 1-43
+CLAUDE.md
+  s_91c870530725b8::t_31b56cf21f97c3 2,6-104,144-152,269-293
+"backlog/tasks/cvt-1 - Multi-Provider-LLM-Support.md"
+  s_f54095c0875056::t_870932683ec321 1-28
+  s_f54095c0875056::t_514c4287edb6d1 29-31
+.gitignore
+  s_91c870530725b8::t_eea7942479d666 22-28
+docs/thoughts.md
+  h_0e5a6b3101229c 1-106
+"backlog/tasks/cvt-4 - LLM-Response-Caching.md"
+  s_f54095c0875056::t_2da97ec59483e5 1-27
+"backlog/tasks/cvt-5 - Real-Time-PDF-Preview.md"
+  s_f54095c0875056::t_620b45f556a7a5 1-26
+"backlog/tasks/cvt-2 - Web-UI-for-CV-Generation.md"
+  s_f54095c0875056::t_d49faab276482a 1-26
+.memory/MEMORY.md
+  s_91c870530725b8::t_81e88d17b8cef5 1-17
+.memory/project.md
+  s_91c870530725b8::t_51c6cb25247b70 1-77
+.memory/architecture.md
+  s_91c870530725b8::t_3cdaed910ce644 1-158
+.memory/philosophy.md
+  s_91c870530725b8::t_4f1e89f018f618 1-41
+.memory/domain.md
+  s_91c870530725b8::t_595953c3b26476 1-113
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.14",
+  "base_commit_sha": "ce6a320b0f40aaceefa0d94f3a6056df6711f5f8",
+  "prompts": {},
+  "humans": {
+    "h_0e5a6b3101229c": {
+      "author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_91c870530725b8": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_084c94bffffe8mDCtaIW04ERzH",
+        "model": "deepseek-v4-flash-free"
+      },
+      "human_author": "the_alam <dev.alameldeen@gmail.com>"
+    },
+    "s_f54095c0875056": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_084c914b4ffew0aLvqSaI7Ebz5",
+        "model": "deepseek-v4-flash-free"
+      },
+      "human_author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  }
+}

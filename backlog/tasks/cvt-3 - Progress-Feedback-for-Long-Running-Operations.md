@@ -4,12 +4,12 @@ title: Progress Feedback for Long-Running Operations
 status: To Do
 assignee: []
 created_date: '2026-07-19 16:30'
+updated_date: '2026-07-19 19:21'
 labels: []
 dependencies: []
-priority: medium
+priority: low
 ordinal: 3000
 ---
-
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->

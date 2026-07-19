@@ -1,0 +1,26 @@
+TODO.md
+  h_0e5a6b3101229c 8-11
+  s_f54095c0875056::t_0dbbf3475a6cb0 7
+  s_f54095c0875056::t_f390413e8d2a4b 6
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.14",
+  "base_commit_sha": "9b12b5f77ea1c8715007821b76a175e641fcfbe9",
+  "prompts": {},
+  "humans": {
+    "h_0e5a6b3101229c": {
+      "author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_f54095c0875056": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_084c914b4ffew0aLvqSaI7Ebz5",
+        "model": "deepseek-v4-flash-free"
+      },
+      "human_author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  }
+}

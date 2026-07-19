@@ -1,0 +1,68 @@
+.env.example
+  s_c6187266118064::t_2205e1830a1c78 18-23
+src/entrypoints/api.py
+  s_b9cfe3bfe838d4::t_3443287c1b5902 109-113
+  s_b9cfe3bfe838d4::t_15ea66f311eb14 9,13,40,51,75,102,154-156,192-200,206-209,444
+  s_c6187266118064::t_b494783b31c155 232-235,250-270
+  s_c6187266118064::t_fb41a1e5124cc8 474-485
+  s_b9cfe3bfe838d4::t_1ce355433450d9 230-231,236-249,271-300
+src/entrypoints/telegram_bot.py
+  s_304e47566fdf62::t_958f64dbbd0e2a 32
+  s_c6187266118064::t_7a66035121e22d 151-165
+  s_304e47566fdf62::t_6ba1dd0e0c4717 43,55-58
+  s_b9cfe3bfe838d4::t_18d6a9ce7d5ae0 115-117,125,127-128,132-133,135-139,147
+  s_304e47566fdf62::t_94ebc27a118418 253-257,259-313,315-414,416-438
+  s_c6187266118064::t_4d4fa0d514f80f 258
+  s_b9cfe3bfe838d4::t_c667cff770cf09 178-240
+  s_304e47566fdf62::t_90ca23194832b4 455,458-469
+  s_b9cfe3bfe838d4::t_74adf4f776f9cb 104-107,111-112
+  s_c6187266118064::t_f0ed9a773d32ec 457
+  s_304e47566fdf62::t_2d99d8d0e4919b 80-81
+  s_c6187266118064::t_bf82066de56a0a 83-85
+  s_b9cfe3bfe838d4::t_fb3bbc8d7c3379 66-67,79,82
+  s_b9cfe3bfe838d4::t_a81bb368b74a1b 1,5,22,26,29
+  s_c6187266118064::t_aadfc66e20a641 415
+  s_c6187266118064::t_af6862cd89bc73 42,44-54
+  s_b9cfe3bfe838d4::t_924a9aa2fbc660 100
+  s_c6187266118064::t_42ad3238f2c80b 241-245
+  s_c6187266118064::t_90b32310fca71a 314
+  s_b9cfe3bfe838d4::t_5e0941cb761892 456,470
+  s_c6187266118064::t_f928f6ebc3e30d 10
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.14",
+  "base_commit_sha": "b1a56e502df85862b318a027ddb99c56b102d06a",
+  "prompts": {},
+  "humans": {
+    "h_0e5a6b3101229c": {
+      "author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_304e47566fdf62": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_083deb3abffeZXYudnIKWiDK3g",
+        "model": "deepseek-v4-flash-free"
+      },
+      "human_author": "the_alam <dev.alameldeen@gmail.com>"
+    },
+    "s_b9cfe3bfe838d4": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_083e39b28ffefX8gsjS0kB4uOQ",
+        "model": "deepseek-v4-flash-free"
+      },
+      "human_author": "the_alam <dev.alameldeen@gmail.com>"
+    },
+    "s_c6187266118064": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_08420bbf6ffe4hXXeNq8YVZz4I",
+        "model": "deepseek-v4-flash-free"
+      },
+      "human_author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  }
+}

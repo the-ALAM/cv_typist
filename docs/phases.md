@@ -157,4 +157,3 @@ To implement the **Agentic CV Tailoring Engine (ACTE)**, we will follow a modula
 4. **Application Tracker Agent:**
     - Track which JDs have been applied to, with which CV variant, and outcomes.
     - Feed success/failure data back into selection scoring over time (learning loop).
-

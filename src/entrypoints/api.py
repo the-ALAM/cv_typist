@@ -6,9 +6,11 @@ calls Pipeline, and returns HTTP responses.
 
 Endpoints (Phase 4):
     POST /generate              Synchronous generation; returns PDF bytes
+    POST /quick-generate        Quick generation with default master+config; returns PDF bytes
     POST /tailor                Long-running AI tailoring; returns {job_id}
     GET  /status/{job_id}       Poll status of a tailor job
     GET  /history               List past generation runs
+    GET  /download/{job_id}     Download a previously generated PDF by job_id
     GET  /preview               Return 501 (deferred)
 """
 
@@ -35,6 +37,7 @@ from ..domain.models import (
 )
 from ..infra.cache import ContentCache
 from ..infra.llm import LiteLLMClient
+from ..infra.loader import load_config, load_master
 from ..infra.renderer import Renderer
 
 logger = logging.getLogger(__name__)
@@ -45,6 +48,7 @@ app = FastAPI(title="ACTE API", version="0.2.0")
 
 _PIPELINE: Pipeline | None = None
 _HISTORY_DIR = Path(os.environ.get("ACTE_HISTORY_DIR", "output/history"))
+_PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 
 
 def _get_pipeline() -> Pipeline:
@@ -68,9 +72,7 @@ def _get_pipeline() -> Pipeline:
         _PIPELINE = Pipeline(
             llm=llm,
             renderer=renderer,
-            cache=ContentCache(
-                cache_dir=Path(os.environ.get("ACTE_CACHE_DIR", "output/cache"))
-            ),
+            cache=ContentCache(cache_dir=Path(os.environ.get("ACTE_CACHE_DIR", "output/cache"))),
             jd_parser=JDParserAgent(llm=llm),
             summary_writer=SummaryWriter(llm=llm),
             keyword_optimizer=KeywordOptimizer(llm=llm),
@@ -97,10 +99,16 @@ _JOBS: dict[str, dict[str, Any]] = {}
 
 # ── Request / response schemas ────────────────────────────────────────────────
 
+
 class GenerateRequest(BaseModel):
     master: dict
     config: dict
     job_description: str | None = None
+
+
+class QuickGenerateRequest(BaseModel):
+    job_description: str
+    outputs: list[str] = ["cv"]
 
 
 class TailorRequest(GenerateRequest):
@@ -130,6 +138,7 @@ class HistoryResponse(BaseModel):
 
 # ── History helpers ───────────────────────────────────────────────────────────
 
+
 def _write_history(
     job_id: str,
     master: MasterExperience,
@@ -142,15 +151,9 @@ def _write_history(
     run_dir = _HISTORY_DIR / f"{ts}_{job_id}"
     run_dir.mkdir(parents=True, exist_ok=True)
 
-    (run_dir / "master.json").write_text(
-        master.model_dump_json(indent=2), encoding="utf-8"
-    )
-    (run_dir / "config.json").write_text(
-        config.model_dump_json(indent=2), encoding="utf-8"
-    )
-    (run_dir / "job_description.txt").write_text(
-        job_description or "", encoding="utf-8"
-    )
+    (run_dir / "master.json").write_text(master.model_dump_json(indent=2), encoding="utf-8")
+    (run_dir / "config.json").write_text(config.model_dump_json(indent=2), encoding="utf-8")
+    (run_dir / "job_description.txt").write_text(job_description or "", encoding="utf-8")
     (run_dir / "resume.pdf").write_bytes(artifact.pdf_bytes)
     (run_dir / "action_log.json").write_text(
         json.dumps(artifact.action_log, indent=2), encoding="utf-8"
@@ -186,19 +189,24 @@ def _scan_history(limit: int = 20, offset: int = 0) -> tuple[list[HistoryItem], 
                 warnings = json.loads(warnings_file.read_text(encoding="utf-8"))
 
         artifact_path = str(run_dir / "resume.pdf") if (run_dir / "resume.pdf").exists() else None
-        items.append(HistoryItem(
-            job_id=jid,
-            timestamp=ts,
-            status="complete",
-            artifact_path=artifact_path,
-            warnings=warnings,
-        ))
+        items.append(
+            HistoryItem(
+                job_id=jid,
+                timestamp=ts,
+                status="complete",
+                artifact_path=artifact_path,
+                warnings=warnings,
+            )
+        )
     return items, total
 
 
 # ── Routes ────────────────────────────────────────────────────────────────────
 
-@app.post("/generate", response_class=Response, responses={200: {"content": {"application/pdf": {}}}})
+
+@app.post(
+    "/generate", response_class=Response, responses={200: {"content": {"application/pdf": {}}}}
+)
 async def generate(request: GenerateRequest) -> Response:
     """Synchronous CV generation. Returns PDF bytes."""
     pipeline = _get_pipeline()
@@ -217,6 +225,77 @@ async def generate(request: GenerateRequest) -> Response:
         media_type="application/pdf",
         headers={"X-Page-Count": str(artifact.final_page_count)},
     )
+
+
+@app.post("/quick-generate", response_class=Response)
+async def quick_generate(request: QuickGenerateRequest) -> Response:
+    """Quick CV generation using default master+config. Returns PDF bytes + X-Job-Id.
+
+    Falls back to non-AI rendering if the LLM is not available.
+    """
+    pipeline = _get_pipeline()
+    master = load_master(
+        Path(
+            os.environ.get("ACTE_MASTER_PATH", str(_PROJECT_ROOT / "data" / "master_example.yaml"))
+        )
+    )
+    config = load_config(
+        Path(
+            os.environ.get("ACTE_CONFIG_PATH", str(_PROJECT_ROOT / "data" / "config_example.yaml"))
+        )
+    )
+    jd = request.job_description
+
+    with tempfile.TemporaryDirectory() as tmp:
+        try:
+            artifact = pipeline.run(master, jd, config, Path(tmp))
+        except Exception:
+            logger.warning("AI path failed, falling back to non-AI rendering")
+            from ..application.loop import HeuristicLoop
+            from ..domain.models import ResolvedContent
+
+            sorted_experiences = sorted(master.experiences, key=lambda e: e.priority, reverse=True)
+            content = ResolvedContent(
+                experiences=sorted_experiences,
+                personal=master.personal,
+                skills=master.skills,
+                projects=master.projects,
+                education=master.education,
+            )
+            renderer = Renderer(
+                templates_dir=Path(os.environ.get("ACTE_TEMPLATES_DIR", "templates")),
+                template_name=os.environ.get("ACTE_TEMPLATE_NAME", "resume.typ.j2"),
+            )
+            loop = HeuristicLoop(renderer=renderer)
+            artifact = loop.run(content, config, Path(tmp))
+
+    job_id = uuid.uuid4().hex[:12]
+    _write_history(job_id, master, config, jd, artifact)
+
+    return Response(
+        content=artifact.pdf_bytes,
+        media_type="application/pdf",
+        headers={
+            "X-Job-Id": job_id,
+            "X-Page-Count": str(artifact.final_page_count),
+        },
+    )
+
+
+@app.get("/download/{job_id}")
+async def download(job_id: str) -> Response:
+    """Download a previously generated PDF by job_id."""
+    run_dir = _HISTORY_DIR
+    if not run_dir.exists():
+        raise HTTPException(status_code=404, detail=f"Job {job_id} not found")
+    matching = list(run_dir.glob(f"*_{job_id}"))
+    if not matching:
+        raise HTTPException(status_code=404, detail=f"Job {job_id} not found")
+    pdf_path = matching[0] / "resume.pdf"
+    if not pdf_path.exists():
+        raise HTTPException(status_code=404, detail=f"Job {job_id} not found")
+    pdf_bytes = pdf_path.read_bytes()
+    return Response(content=pdf_bytes, media_type="application/pdf")
 
 
 @app.post("/tailor", response_model=JobStatusResponse)
@@ -362,9 +441,7 @@ async def generate_cover_letter(request: CoverLetterRequest) -> CoverLetterRespo
     cover = pipeline.generate_cover_letter(content, parsed_jd)
     if cover is None:
         raise HTTPException(status_code=500, detail="Cover letter generation failed")
-    return CoverLetterResponse(
-        body=cover.body, company=cover.company, role=cover.role
-    )
+    return CoverLetterResponse(body=cover.body, company=cover.company, role=cover.role)
 
 
 class GapAnalysisRequest(BaseModel):
@@ -394,3 +471,15 @@ async def gap_analysis(request: GapAnalysisRequest) -> GapAnalysisResponse:
         items=[item.model_dump() for item in report.items],
         overall_match_pct=report.overall_match_pct,
     )
+
+
+def main() -> None:
+    """Run the API server with port from env (API_PORT, default 8000)."""
+    import uvicorn
+
+    port = int(os.environ.get("API_PORT", "8000"))
+    uvicorn.run("src.entrypoints.api:app", host="0.0.0.0", port=port, reload=True)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,16 @@
+"backlog/tasks/cvt-7 - Telegram-Bot-Gateway.md"
+  h_0e5a6b3101229c 1-42
+"backlog/tasks/cvt-8.1 - CVT-8.1-Domain-Service-and-NLU-Parser.md"
+  h_0e5a6b3101229c 1-76
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.14",
+  "base_commit_sha": "b80375b05ad37a3c41c7c17226f53dc907779104",
+  "prompts": {},
+  "humans": {
+    "h_0e5a6b3101229c": {
+      "author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  }
+}

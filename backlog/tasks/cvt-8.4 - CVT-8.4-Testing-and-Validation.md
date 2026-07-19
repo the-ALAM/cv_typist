@@ -1,10 +1,10 @@
 ---
 id: CVT-8.4
 title: CVT-8.4 - Testing and Validation
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-07-19 18:53'
-updated_date: '2026-07-19 20:33'
+updated_date: '2026-07-19 20:55'
 labels:
   - testing
   - quality
@@ -80,3 +80,9 @@ Comprehensive testing for the master profile conversational editor across all co
 - Use temp directory for master profile files
 - Follow existing patterns in tests/unit/ and tests/integration/
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Added 18 tests across 3 existing test files covering NLU parser edge cases (empty string, project/education add/remove, intent inference), apply operations (project/education add/remove, unknown target, non-existent ID), and E2E cycles (NL→parse→apply→save→reload, multi-op sequences, CLI add skill, CLI update personal). All 289 tests pass.
+<!-- SECTION:FINAL_SUMMARY:END -->

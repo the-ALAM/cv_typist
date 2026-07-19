@@ -1,0 +1,26 @@
+docs/handoff-2026-07-20.md
+  s_c6187266118064::t_43a768d5ebaf3e 1-38
+docs/anchored-summary-2026-07-20.md
+  s_c6187266118064::t_e325b48312eabe 1-41
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.14",
+  "base_commit_sha": "e4779416e0bfded2b0afe7ad1b11e1c8e15ec7dd",
+  "prompts": {},
+  "humans": {
+    "h_0e5a6b3101229c": {
+      "author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_c6187266118064": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_08420bbf6ffe4hXXeNq8YVZz4I",
+        "model": "deepseek-v4-flash-free"
+      },
+      "human_author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  }
+}

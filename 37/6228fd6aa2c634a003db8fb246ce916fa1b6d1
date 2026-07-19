@@ -1,0 +1,28 @@
+README.md
+  s_a2dcc1f731ef9f::t_4351bc97c7472b 193-198
+  s_a2dcc1f731ef9f::t_bf9f381053f563 204-224
+  s_a2dcc1f731ef9f::t_4ad4d45192dd11 225
+.env.example
+  s_a2dcc1f731ef9f::t_c55772c2e7e848 2-11
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.14",
+  "base_commit_sha": "376228fd6aa2c634a003db8fb246ce916fa1b6d1",
+  "prompts": {},
+  "humans": {
+    "h_0e5a6b3101229c": {
+      "author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_a2dcc1f731ef9f": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_084adaa63ffebTZbZ68NUKqJDl",
+        "model": "deepseek-v4-flash-free"
+      },
+      "human_author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  }
+}

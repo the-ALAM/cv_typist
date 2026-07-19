@@ -1,0 +1,31 @@
+src/entrypoints/cli.py
+  s_a2dcc1f731ef9f::t_6f19fc772dc8bc 80-82
+  s_a2dcc1f731ef9f::t_10fa791695d13a 269
+  s_a2dcc1f731ef9f::t_bc37dd890cda9d 42-50,88,103,108,113,117,122,127,132,136,159,207,232,282
+  s_a2dcc1f731ef9f::t_c3a545c80e29af 234-242
+src/infra/llm.py
+  s_a2dcc1f731ef9f::t_1642a3e596b72d 40-42,44-46,48-49
+  s_a2dcc1f731ef9f::t_b8263711c25744 71,76-78
+  s_a2dcc1f731ef9f::t_4beb8e83fa6d02 15,88,91-94
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.14",
+  "base_commit_sha": "0d615f32ed429a79099dca8efa2600881e3f3492",
+  "prompts": {},
+  "humans": {
+    "h_0e5a6b3101229c": {
+      "author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_a2dcc1f731ef9f": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_084adaa63ffebTZbZ68NUKqJDl",
+        "model": "deepseek-v4-flash-free"
+      },
+      "human_author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  }
+}

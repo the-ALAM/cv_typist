@@ -1,0 +1,124 @@
+"""Tests for /quick-generate and /download endpoints."""
+
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+from unittest.mock import MagicMock
+
+import pytest
+from httpx import ASGITransport, AsyncClient
+
+from src.application.pipeline import Pipeline
+from src.domain.models import ExperienceItem, MasterExperience, TailoredConfig
+
+
+def _mock_pipeline() -> Pipeline:
+    llm = MagicMock()
+    llm.complete.return_value = json.dumps({"exp-001": 0.9})
+    renderer = MagicMock()
+    renderer.render.return_value = (b"%PDF-1.4 mock", 1)
+    return Pipeline(llm=llm, renderer=renderer)
+
+
+@pytest.mark.e2e
+class TestQuickGenerate:
+    @pytest.mark.asyncio
+    async def test_quick_generate_returns_pdf_with_headers(self, tmp_path: Path) -> None:
+        from src.entrypoints import api as api_module
+        from src.entrypoints.api import app, set_pipeline
+
+        api_module._HISTORY_DIR = tmp_path / "history"
+        set_pipeline(_mock_pipeline())
+        transport = ASGITransport(app=app)
+        async with AsyncClient(transport=transport, base_url="http://test") as client:
+            resp = await client.post(
+                "/quick-generate",
+                json={"job_description": "Senior Python engineer at fintech"},
+            )
+        assert resp.status_code == 200
+        assert resp.headers["content-type"] == "application/pdf"
+        assert "X-Job-Id" in resp.headers
+        assert len(resp.headers["X-Job-Id"]) == 12
+        assert resp.headers["X-Page-Count"] == "1"
+        assert resp.content == b"%PDF-1.4 mock"
+
+    @pytest.mark.asyncio
+    async def test_quick_generate_writes_history(self, tmp_path: Path) -> None:
+        from src.entrypoints import api as api_module
+        from src.entrypoints.api import app, set_pipeline
+
+        api_module._HISTORY_DIR = tmp_path / "history"
+        set_pipeline(_mock_pipeline())
+        transport = ASGITransport(app=app)
+        async with AsyncClient(transport=transport, base_url="http://test") as client:
+            resp = await client.post(
+                "/quick-generate",
+                json={"job_description": "Data scientist role"},
+            )
+        assert resp.status_code == 200
+        job_id = resp.headers["X-Job-Id"]
+        history_dir = tmp_path / "history"
+        assert history_dir.exists()
+        matching = list(history_dir.glob(f"*_{job_id}"))
+        assert len(matching) == 1
+        assert (matching[0] / "resume.pdf").exists()
+
+    @pytest.mark.asyncio
+    async def test_quick_generate_invalid_request(self, tmp_path: Path) -> None:
+        from src.entrypoints import api as api_module
+        from src.entrypoints.api import app, set_pipeline
+
+        api_module._HISTORY_DIR = tmp_path / "history"
+        set_pipeline(_mock_pipeline())
+        transport = ASGITransport(app=app)
+        async with AsyncClient(transport=transport, base_url="http://test") as client:
+            resp = await client.post(
+                "/quick-generate",
+                json={"outputs": ["cv"]},
+            )
+        assert resp.status_code == 422
+
+
+@pytest.mark.e2e
+class TestDownload:
+    @pytest.mark.asyncio
+    async def test_download_existing_job(self, tmp_path: Path) -> None:
+        from src.entrypoints import api as api_module
+        from src.entrypoints.api import app
+
+        history_dir = tmp_path / "history"
+        history_dir.mkdir(parents=True, exist_ok=True)
+        api_module._HISTORY_DIR = history_dir
+
+        job_id = "abc123def456"
+        run_dir = history_dir / f"20250719_123456_{job_id}"
+        run_dir.mkdir(parents=True, exist_ok=True)
+        (run_dir / "resume.pdf").write_bytes(b"%PDF-1.4 test data")
+
+        transport = ASGITransport(app=app)
+        async with AsyncClient(transport=transport, base_url="http://test") as client:
+            resp = await client.get(f"/download/{job_id}")
+        assert resp.status_code == 200
+        assert resp.headers["content-type"] == "application/pdf"
+        assert resp.content == b"%PDF-1.4 test data"
+
+    @pytest.mark.asyncio
+    async def test_download_missing_job_returns_404(self, tmp_path: Path) -> None:
+        from src.entrypoints import api as api_module
+        from src.entrypoints.api import app
+
+        api_module._HISTORY_DIR = tmp_path / "history"
+        transport = ASGITransport(app=app)
+        async with AsyncClient(transport=transport, base_url="http://test") as client:
+            resp = await client.get("/download/nonexistent")
+        assert resp.status_code == 404
+
+    @pytest.mark.asyncio
+    async def test_download_routes_exist(self, tmp_path: Path) -> None:
+        from src.entrypoints.api import app
+
+        routes = {r.path for r in app.routes}
+        assert "/quick-generate" in routes
+        assert "/download/{job_id}" in routes

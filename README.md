@@ -190,11 +190,38 @@ curl http://localhost:8000/history
 
 | Variable | Required | Default | Purpose |
 |----------|----------|---------|---------|
-| `OPENAI_API_KEY` | For AI features | — | LLM provider key (LiteLLM supports OpenAI, Anthropic, etc.) |
+| `OPENAI_API_KEY` | For AI features (OpenAI) | — | OpenAI / Azure API key |
+| `ANTHROPIC_API_KEY` | For AI features (Anthropic) | — | Anthropic Claude API key |
+| `GEMINI_API_KEY` | For AI features (Google) | — | Google Gemini API key |
+| `OPENROUTER_API_KEY` | For AI features (OpenRouter) | — | OpenRouter API key |
+| `GROQ_API_KEY` | For AI features (Groq) | — | Groq API key |
+| `DEEPSEEK_API_KEY` | For AI features (DeepSeek) | — | DeepSeek API key |
 | `ACTE_CACHE_DIR` | No | `output/cache` | File-based content cache directory |
 | `ACTE_HISTORY_DIR` | No | `output/history` | Generation history storage |
 | `ACTE_TEMPLATES_DIR` | No | `templates` | Jinja2+Typst templates directory |
 | `ACTE_TEMPLATE_NAME` | No | `resume.typ.j2` | Template filename |
+
+## Supported LLM Providers
+
+LiteLLM supports 100+ LLM providers. To use a different provider:
+
+1. Set the corresponding environment variable in `.env` (see table above)
+2. Pass the model name via `--model`:
+   - OpenAI: `--model gpt-4o-mini` (reads `OPENAI_API_KEY`)
+   - Anthropic: `--model claude-sonnet-4-20250514` (reads `ANTHROPIC_API_KEY`)
+   - Google: `--model gemini/gemini-1.5-flash` (reads `GEMINI_API_KEY`)
+   - OpenRouter: `--model openrouter/anthropic/claude-3.5-sonnet` (reads `OPENROUTER_API_KEY`)
+   - Groq: `--model groq/llama3-70b-8192` (reads `GROQ_API_KEY`)
+   - DeepSeek: `--model deepseek/deepseek-chat` (reads `DEEPSEEK_API_KEY`)
+
+You can also use `--provider` as a shorthand:
+```
+uv run python -m src.entrypoints.cli \
+  --master data/master_example.yaml \
+  --config data/config_example.yaml \
+  --jd data/job_description.txt \
+  --provider anthropic
+```
 
 ## Development
 

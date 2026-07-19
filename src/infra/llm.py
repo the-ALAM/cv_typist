@@ -12,6 +12,7 @@ Dependency rule: domain/ + application/ports + litellm.
 from __future__ import annotations
 
 import logging
+import os
 import time
 
 import litellm
@@ -36,8 +37,16 @@ class LiteLLMClient:
         timeout: float = 30.0,
         max_retries: int = 2,
         _sleep_fn: callable | None = None,
+        provider: str | None = None,
+        api_key: str | None = None,
+        env_var_name: str | None = None,
     ) -> None:
+        self._api_key = api_key
+        if env_var_name is not None and api_key is None:
+            self._api_key = os.environ.get(env_var_name)
         self._model = model
+        if provider is not None and "/" not in model:
+            self._model = f"{provider}/{model}"
         self._timeout = timeout
         self._max_retries = max_retries
         self._sleep = _sleep_fn or time.sleep
@@ -59,11 +68,14 @@ class LiteLLMClient:
         last_error: Exception | None = None
         for attempt in range(self._max_retries + 1):
             try:
-                response = litellm.completion(
+                kwargs = dict(
                     model=self._model,
                     messages=messages,
                     timeout=self._timeout,
                 )
+                if self._api_key is not None:
+                    kwargs["api_key"] = self._api_key
+                response = litellm.completion(**kwargs)
                 content = response.choices[0].message.content
                 if not content or not content.strip():
                     raise SelectionError("LLM returned empty response")
@@ -73,10 +85,13 @@ class LiteLLMClient:
             except Exception as exc:
                 last_error = exc
                 if attempt < self._max_retries:
-                    wait = 2 ** attempt
+                    wait = 2**attempt
                     logger.warning(
                         "LLM call failed (attempt %d/%d): %s — retrying in %ds",
-                        attempt + 1, self._max_retries + 1, exc, wait,
+                        attempt + 1,
+                        self._max_retries + 1,
+                        exc,
+                        wait,
                     )
                     self._sleep(wait)
 

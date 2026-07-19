@@ -39,6 +39,15 @@ def generate(
     ),
     jd: Path | None = typer.Option(None, exists=True, help="Job description text file"),
     model: str = typer.Option("gpt-4o-mini", help="LLM model name for AI selection"),
+    provider: str | None = typer.Option(
+        None, help="LLM provider (e.g., openai, anthropic, openrouter)"
+    ),
+    api_key: str | None = typer.Option(
+        None, "--api-key", help="LLM API key (overrides env var)", hidden=True
+    ),
+    env_var_name: str | None = typer.Option(
+        None, "--env-var-name", help="Env var name for API key", hidden=True
+    ),
     agentic: bool = typer.Option(False, help="Use AI-guided agentic loop"),
     auto_template: bool = typer.Option(False, help="Auto-select template based on JD"),
     generate_summary: bool = typer.Option(False, help="Generate professional summary"),
@@ -68,12 +77,15 @@ def generate(
         from ..application.pipeline import Pipeline
         from ..infra.llm import LiteLLMClient
 
-        llm = LiteLLMClient(model=model)
+        llm = LiteLLMClient(
+            model=model, provider=provider, api_key=api_key, env_var_name=env_var_name
+        )
 
         # Construct optional agents
         advisor = None
         if agentic:
             from ..infra.loop_advisor import LoopAdvisor
+
             advisor = LoopAdvisor(llm=llm)
             config_data = config_data.model_copy(update={"agentic_loop": True})
 
@@ -88,32 +100,40 @@ def generate(
 
         # Always parse JD when available (cheap LLM call, huge downstream benefit)
         from ..infra.jd_parser import JDParserAgent
+
         jd_parser = JDParserAgent(llm=llm)
 
         if generate_summary:
             from ..infra.summary_writer import SummaryWriter
+
             summary_writer = SummaryWriter(llm=llm)
 
         if enhance_bullets:
             from ..infra.bullet_enhancer import BulletEnhancer
+
             bullet_enhancer_agent = BulletEnhancer(llm=llm)
 
         from ..infra.keyword_optimizer import KeywordOptimizer
+
         keyword_optimizer = KeywordOptimizer(llm=llm)
 
         if auto_template:
             from ..infra.template_selector import TemplateSelector
+
             template_selector = TemplateSelector()
 
         if cover_letter:
             from ..infra.cover_letter import CoverLetterAgent
+
             cover_letter_agent = CoverLetterAgent(llm=llm)
 
         if gap_report:
             from ..infra.gap_analysis import GapAnalysisAgent
+
             gap_analysis_agent = GapAnalysisAgent(llm=llm)
 
         from ..infra.section_orderer import SectionOrderer
+
         section_orderer = SectionOrderer()
 
         pipeline = Pipeline(
@@ -136,9 +156,7 @@ def generate(
             if parsed_jd is not None:
                 selected_template = template_selector.select(parsed_jd)
                 typer.echo(f"📋 Auto-selected template: {selected_template}")
-                renderer = Renderer(
-                    templates_dir=templates_dir, template_name=selected_template
-                )
+                renderer = Renderer(templates_dir=templates_dir, template_name=selected_template)
                 pipeline._renderer = renderer
                 pipeline._loop = __import__(
                     "src.application.loop", fromlist=["HeuristicLoop"]
@@ -186,9 +204,7 @@ def generate(
         # Non-AI path: sort by priority, render with heuristic loop
         from ..application.loop import HeuristicLoop
 
-        sorted_experiences = sorted(
-            master_data.experiences, key=lambda e: e.priority, reverse=True
-        )
+        sorted_experiences = sorted(master_data.experiences, key=lambda e: e.priority, reverse=True)
         content = ResolvedContent(
             experiences=sorted_experiences,
             personal=master_data.personal,
@@ -213,10 +229,17 @@ def generate(
 @app.command()
 def ingest(
     input_file: Path = typer.Option(..., "--input", exists=True, help="PDF or text file to parse"),
-    output: Path = typer.Option(
-        Path("data/master.yaml"), "--output", help="Output YAML path"
-    ),
+    output: Path = typer.Option(Path("data/master.yaml"), "--output", help="Output YAML path"),
     model: str = typer.Option("gpt-4o-mini", help="LLM model name"),
+    provider: str | None = typer.Option(
+        None, help="LLM provider (e.g., openai, anthropic, openrouter)"
+    ),
+    api_key: str | None = typer.Option(
+        None, "--api-key", help="LLM API key (overrides env var)", hidden=True
+    ),
+    env_var_name: str | None = typer.Option(
+        None, "--env-var-name", help="Env var name for API key", hidden=True
+    ),
 ) -> None:
     """Ingest a PDF or text file and generate a master experience YAML.
 
@@ -243,7 +266,7 @@ def ingest(
         raise typer.Exit(1)
 
     typer.echo(f"🔍 Parsing {len(text)} characters of text...")
-    llm = LiteLLMClient(model=model)
+    llm = LiteLLMClient(model=model, provider=provider, api_key=api_key, env_var_name=env_var_name)
     agent = IngestionAgent(llm=llm)
     master = agent.ingest(text)
 
@@ -256,8 +279,7 @@ def ingest(
     )
 
     typer.echo(
-        f"✓ Generated master experience YAML with "
-        f"{len(master.experiences)} experiences → {output}"
+        f"✓ Generated master experience YAML with {len(master.experiences)} experiences → {output}"
     )
 
 

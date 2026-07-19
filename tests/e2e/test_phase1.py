@@ -42,8 +42,8 @@ def content_with_special_chars() -> ResolvedContent:
                 company='O"Brien & Partners',
                 date="2022-01 – 2024-03",
                 bullets=[
-                    'Designed #custom Grafana queries for metrics',
-                    'Used C:\\ paths in deployment scripts',
+                    "Designed #custom Grafana queries for metrics",
+                    "Used C:\\ paths in deployment scripts",
                     'Said "hello" to the world',
                 ],
                 keywords=["Python"],
@@ -58,10 +58,13 @@ def six_experience_content() -> ResolvedContent:
     """Content with 6 experiences to test full rendering."""
     exps = [
         ExperienceItem(
-            id=f"exp-{i:03d}", role=f"Role {i}", company=f"Company {i}",
-            date=f"20{20+i}-01 – 20{21+i}-12",
+            id=f"exp-{i:03d}",
+            role=f"Role {i}",
+            company=f"Company {i}",
+            date=f"20{20 + i}-01 – 20{21 + i}-12",
             bullets=[f"Bullet A for role {i}", f"Bullet B for role {i}"],
-            keywords=["Python"], priority=round(1.0 - i * 0.15, 2),
+            keywords=["Python"],
+            priority=round(1.0 - i * 0.15, 2),
         )
         for i in range(1, 7)
     ]
@@ -69,6 +72,7 @@ def six_experience_content() -> ResolvedContent:
 
 
 # ── Gate Test 1: Escape filter ────────────────────────────────────────────────
+
 
 @pytest.mark.e2e
 class TestTypstEscapeSpecialChars:
@@ -81,7 +85,9 @@ class TestTypstEscapeSpecialChars:
     def test_quote_escaped(self) -> None:
         assert '\\"' in _typst_escape('"hello"')
 
-    def test_all_three_in_rendered_typ(self, renderer: Renderer, content_with_special_chars: ResolvedContent) -> None:
+    def test_all_three_in_rendered_typ(
+        self, renderer: Renderer, content_with_special_chars: ResolvedContent
+    ) -> None:
         typ_source = renderer._render_template(content_with_special_chars, LayoutParams())
         assert "\\#" in typ_source
         assert "\\\\" in typ_source
@@ -92,10 +98,13 @@ class TestTypstEscapeSpecialChars:
 
 # ── Gate Test 2: Renderer returns PDF bytes ───────────────────────────────────
 
+
 @pytest.mark.e2e
 @pytest.mark.integration
 class TestRendererReturnsPdfBytes:
-    def test_returns_non_empty_bytes(self, renderer: Renderer, sample_resolved: ResolvedContent) -> None:
+    def test_returns_non_empty_bytes(
+        self, renderer: Renderer, sample_resolved: ResolvedContent
+    ) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             pdf_bytes, page_count = renderer.render(sample_resolved, LayoutParams(), Path(tmp))
         assert isinstance(pdf_bytes, bytes)
@@ -105,9 +114,12 @@ class TestRendererReturnsPdfBytes:
 
 # ── Gate Test 3: Template isolation (no Typst needed) ─────────────────────────
 
+
 @pytest.mark.e2e
 class TestRendererTemplateIsolation:
-    def test_render_template_returns_typ_string(self, renderer: Renderer, sample_resolved: ResolvedContent) -> None:
+    def test_render_template_returns_typ_string(
+        self, renderer: Renderer, sample_resolved: ResolvedContent
+    ) -> None:
         typ_source = renderer._render_template(sample_resolved, LayoutParams())
         assert isinstance(typ_source, str)
         assert "#show: resume.with(" in typ_source
@@ -116,6 +128,7 @@ class TestRendererTemplateIsolation:
 
 
 # ── Gate Test 4: CLI produces output file ─────────────────────────────────────
+
 
 @pytest.mark.e2e
 @pytest.mark.integration
@@ -127,11 +140,18 @@ class TestCliProducesOutputFile:
 
         output_path = tmp_path / "result.pdf"
         runner = CliRunner()
-        result = runner.invoke(app, [
-            "--master", "data/master_example.yaml",
-            "--config", "data/config_example.yaml",
-            "--output", str(output_path),
-        ])
+        result = runner.invoke(
+            app,
+            [
+                "generate",
+                "--master",
+                "data/master_example.yaml",
+                "--config",
+                "data/config_example.yaml",
+                "--output",
+                str(output_path),
+            ],
+        )
         assert result.exit_code == 0, f"CLI failed: {result.output}"
         assert output_path.exists()
         assert output_path.stat().st_size > 0
@@ -142,14 +162,18 @@ class TestCliProducesOutputFile:
 
 # ── Gate Test 5: PDF contains all experiences ─────────────────────────────────
 
+
 @pytest.mark.e2e
 @pytest.mark.integration
 class TestPdfContainsAllExperiences:
-    def test_all_experiences_in_pdf(self, renderer: Renderer, six_experience_content: ResolvedContent) -> None:
+    def test_all_experiences_in_pdf(
+        self, renderer: Renderer, six_experience_content: ResolvedContent
+    ) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             pdf_bytes, _ = renderer.render(six_experience_content, LayoutParams(), Path(tmp))
 
         import io
+
         reader = PdfReader(io.BytesIO(pdf_bytes))
         full_text = "".join(page.extract_text() or "" for page in reader.pages)
 
@@ -160,16 +184,78 @@ class TestPdfContainsAllExperiences:
 
 # ── Existing tests (kept for compatibility) ───────────────────────────────────
 
+
 @pytest.mark.e2e
 class TestPhase1CLI:
     def test_cli_app_importable(self) -> None:
         from src.entrypoints.cli import app
+
         assert app is not None
 
     def test_cli_has_generate_command(self) -> None:
         from src.entrypoints.cli import app
+
         command_names = [
             cmd.name or (cmd.callback.__name__ if cmd.callback else None)
             for cmd in app.registered_commands
         ]
         assert "generate" in command_names
+
+    def test_cli_has_quick_apply_command(self) -> None:
+        from src.entrypoints.cli import app
+
+        command_names = [
+            cmd.name or (cmd.callback.__name__ if cmd.callback else None)
+            for cmd in app.registered_commands
+        ]
+        assert "quick_apply" in command_names
+
+
+# ── Quick-Apply CLI Test ──────────────────────────────────────────────────────
+
+
+@pytest.mark.e2e
+@pytest.mark.integration
+class TestQuickApplyCli:
+    def test_quick_apply_with_jd_file(self, tmp_path: Path) -> None:
+        """Test quick-apply command with a JD file."""
+        from typer.testing import CliRunner
+
+        from src.entrypoints.cli import app
+
+        # Create a test JD file
+        jd_file = tmp_path / "job.txt"
+        jd_file.write_text(
+            "Senior Python Developer with 5+ years experience in FastAPI and PostgreSQL"
+        )
+
+        output_dir = tmp_path / "cvs"
+        runner = CliRunner()
+        result = runner.invoke(
+            app,
+            [
+                "quick-apply",
+                "--jd-file",
+                str(jd_file),
+                "--output-dir",
+                str(output_dir),
+            ],
+        )
+        assert result.exit_code == 0, f"CLI failed: {result.output}"
+        # Check that a PDF was created in the output directory
+        pdf_files = list(output_dir.glob("*.pdf"))
+        assert len(pdf_files) == 1, f"Expected 1 PDF, found {len(pdf_files)}"
+        # Verify it's a valid PDF
+        reader = PdfReader(str(pdf_files[0]))
+        assert len(reader.pages) >= 1
+
+    def test_quick_apply_help(self) -> None:
+        """Test that quick-apply has proper help text."""
+        from typer.testing import CliRunner
+
+        from src.entrypoints.cli import app
+
+        runner = CliRunner()
+        result = runner.invoke(app, ["quick-apply", "--help"])
+        assert result.exit_code == 0
+        assert "Quick-apply: generate a tailored CV from a job description" in result.output

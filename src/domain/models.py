@@ -5,6 +5,8 @@ Dependency rule: stdlib + pydantic only. No imports from acte.*.
 
 from __future__ import annotations
 
+from typing import Any
+
 from pydantic import BaseModel, Field, model_validator
 
 
@@ -75,7 +77,9 @@ class TailoredConfig(BaseModel):
     output_format: str = "pdf"
     agentic_loop: bool = False
     auto_template: bool = False
-    section_order: list[str] | None = None  # e.g., ["skills", "experience", "projects", "education"]
+    section_order: list[str] | None = (
+        None  # e.g., ["skills", "experience", "projects", "education"]
+    )
     generate_summary: bool = False
     generate_cover_letter: bool = False
 
@@ -127,7 +131,7 @@ class ResolvedContent(BaseModel):
                         f"bullet_index {bullet_index} out of range for experience "
                         f"{experience_id!r} (has {len(exp.bullets)} bullets)"
                     )
-                new_bullets = exp.bullets[:bullet_index] + exp.bullets[bullet_index + 1:]
+                new_bullets = exp.bullets[:bullet_index] + exp.bullets[bullet_index + 1 :]
                 new_experiences.append(exp.model_copy(update={"bullets": new_bullets}))
             else:
                 new_experiences.append(exp)
@@ -203,3 +207,52 @@ class CoverLetterContent(BaseModel):
     body: str
     company: str | None = None
     role: str | None = None
+
+
+# ── Edit operation models ──────────────────────────────────────────────────────
+
+
+class EditOperation(BaseModel):
+    """A single edit operation to be applied to the master profile."""
+
+    operation: str  # "add", "remove", "modify"
+    target: str  # "experience", "skill", "project", "education", "personal"
+    target_id: str | None = None  # ID of item to modify/remove (for experience, project, education)
+    field: str | None = None  # Field to modify (for modify operations)
+    value: Any = None  # New value (for add/modify operations)
+    details: dict[str, Any] = Field(
+        default_factory=dict
+    )  # Additional details for complex operations
+
+    @model_validator(mode="after")
+    def validate_operation(self) -> EditOperation:
+        """Validate operation based on type and target."""
+        if self.operation not in ("add", "remove", "modify"):
+            raise ValueError(f"Invalid operation: {self.operation}")
+
+        if self.target not in ("experience", "skill", "project", "education", "personal"):
+            raise ValueError(f"Invalid target: {self.target}")
+
+        # Validate required fields based on operation
+        if self.operation == "add" and self.target != "personal":
+            if self.target == "skill":
+                if not self.value or not isinstance(self.value, dict):
+                    raise ValueError("Add skill requires value with 'category' and 'skills' keys")
+            elif self.target == "experience":
+                if not self.value or not isinstance(self.value, dict):
+                    raise ValueError("Add experience requires value with experience details")
+            elif self.target == "project":
+                if not self.value or not isinstance(self.value, dict):
+                    raise ValueError("Add project requires value with project details")
+            elif self.target == "education":
+                if not self.value or not isinstance(self.value, dict):
+                    raise ValueError("Add education requires value with education details")
+
+        if self.operation in ("remove", "modify") and self.target != "personal":
+            if not self.target_id:
+                raise ValueError(f"{self.operation} {self.target} requires target_id")
+
+        if self.operation == "modify" and not self.field:
+            raise ValueError("Modify operation requires field")
+
+        return self

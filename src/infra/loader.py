@@ -42,6 +42,31 @@ def load_config(path: Path) -> TailoredConfig:
         raise ConfigError(f"Failed to load config from {path}: {exc}") from exc
 
 
+def save_master(master: MasterExperience, path: Path) -> None:
+    """Save master experience to YAML file.
+
+    Args:
+        master: Master experience to save
+        path: Path to save to
+
+    Raises:
+        ConfigError: if the file cannot be written
+    """
+    try:
+        data = master.model_dump()
+        suffix = path.suffix.lower()
+        if suffix in (".yaml", ".yml"):
+            with open(path, "w", encoding="utf-8") as f:
+                yaml.dump(data, f, default_flow_style=False, allow_unicode=True)
+        elif suffix == ".json":
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(data, f, indent=2)
+        else:
+            raise ConfigError(f"Unsupported file format: {suffix!r} (expected .yaml or .json)")
+    except Exception as exc:
+        raise ConfigError(f"Failed to save master experience to {path}: {exc}") from exc
+
+
 def _read_file(path: Path) -> dict:
     """Read YAML or JSON file; return parsed dict."""
     suffix = path.suffix.lower()

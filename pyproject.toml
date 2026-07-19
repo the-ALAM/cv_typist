@@ -14,6 +14,7 @@ dependencies = [
     "fastapi>=0.111",
     "uvicorn>=0.30",
     "litellm>=1.40",
+    "python-telegram-bot>=21.0",
 ]
 
 [project.scripts]

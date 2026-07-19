@@ -29,6 +29,223 @@ app = typer.Typer(name="cv-typist", help="Agentic CV tailoring engine (ACTE)")
 
 
 @app.command()
+def quick_apply(
+    jd_file: Path | None = typer.Option(
+        None, "--jd-file", exists=True, help="Job description text file"
+    ),
+    output_dir: Path = typer.Option(
+        Path("output"), "--output-dir", help="Output directory for generated PDF"
+    ),
+    master: Path = typer.Option(
+        Path("data/master_example.yaml"),
+        "--master",
+        exists=True,
+        help="Master experience YAML/JSON",
+    ),
+    config: Path = typer.Option(
+        Path("data/config_example.yaml"),
+        "--config",
+        exists=True,
+        help="TailoredConfig YAML/JSON",
+    ),
+    model: str = typer.Option("gpt-4o-mini", help="LLM model name for AI selection"),
+    provider: str | None = typer.Option(
+        None, help="LLM provider (e.g., openai, anthropic, openrouter)"
+    ),
+    api_key: str | None = typer.Option(
+        None, "--api-key", help="LLM API key (overrides env var)", hidden=True
+    ),
+    env_var_name: str | None = typer.Option(
+        None, "--env-var-name", help="Env var name for API key", hidden=True
+    ),
+    generate_summary: bool = typer.Option(False, help="Generate professional summary"),
+    enhance_bullets: bool = typer.Option(False, help="Enhance bullet points for impact"),
+    cover_letter: bool = typer.Option(False, help="Also generate a cover letter"),
+    gap_report: bool = typer.Option(False, help="Generate gap analysis report"),
+) -> None:
+    """Quick-apply: generate a tailored CV from a job description.
+
+    Reads JD from --jd-file or stdin. Uses default config and master profile.
+    Output PDF is saved to --output-dir with an auto-generated filename.
+
+    Examples:
+        echo "Senior Python Developer..." | cv-typist quick-apply
+        cv-typist quick-apply --jd-file job.txt
+        cv-typist quick-apply --jd-file job.txt --output-dir ./my-cvs
+    """
+    import sys
+    from datetime import datetime
+
+    # Read JD from file or stdin
+    if jd_file is not None:
+        job_description = jd_file.read_text(encoding="utf-8").strip()
+        jd_source = jd_file.name
+    else:
+        if sys.stdin.isatty():
+            typer.echo(
+                "❌ No job description provided. Use --jd-file or pipe text to stdin.", err=True
+            )
+            raise typer.Exit(1)
+        job_description = sys.stdin.read().strip()
+        jd_source = "stdin"
+
+    if not job_description:
+        typer.echo("❌ Empty job description", err=True)
+        raise typer.Exit(1)
+
+    typer.echo(f"📄 Job description loaded from {jd_source} ({len(job_description)} chars)")
+
+    # Load config and master
+    master_data = load_master(master)
+    config_data = load_config(config)
+
+    # Apply CLI flags to config
+    if generate_summary:
+        config_data = config_data.model_copy(update={"generate_summary": True})
+    if enhance_bullets:
+        config_data = config_data.model_copy(update={"enhance_bullets": True})
+
+    # Generate output filename from timestamp
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    output_file = output_dir / f"cv_{timestamp}.pdf"
+
+    # Build renderer with default template
+    templates_dir = Path("templates")
+    template_name = "resume.typ.j2"
+    renderer = Renderer(templates_dir=templates_dir, template_name=template_name)
+
+    # Try AI path if possible, fall back to non-AI
+    try:
+        from ..application.pipeline import Pipeline
+        from ..infra.llm import LiteLLMClient
+
+        llm = LiteLLMClient(
+            model=model, provider=provider, api_key=api_key, env_var_name=env_var_name
+        )
+
+        # Construct optional agents
+        advisor = None
+        jd_parser = None
+        summary_writer = None
+        keyword_optimizer = None
+        cover_letter_agent = None
+        gap_analysis_agent = None
+        bullet_enhancer_agent = None
+        section_orderer = None
+
+        # Always parse JD when available
+        from ..infra.jd_parser import JDParserAgent
+
+        jd_parser = JDParserAgent(llm=llm)
+
+        if generate_summary:
+            from ..infra.summary_writer import SummaryWriter
+
+            summary_writer = SummaryWriter(llm=llm)
+
+        if enhance_bullets:
+            from ..infra.bullet_enhancer import BulletEnhancer
+
+            bullet_enhancer_agent = BulletEnhancer(llm=llm)
+
+        from ..infra.keyword_optimizer import KeywordOptimizer
+
+        keyword_optimizer = KeywordOptimizer(llm=llm)
+
+        if cover_letter:
+            from ..infra.cover_letter import CoverLetterAgent
+
+            cover_letter_agent = CoverLetterAgent(llm=llm)
+
+        if gap_report:
+            from ..infra.gap_analysis import GapAnalysisAgent
+
+            gap_analysis_agent = GapAnalysisAgent(llm=llm)
+
+        from ..infra.section_orderer import SectionOrderer
+
+        section_orderer = SectionOrderer()
+
+        pipeline = Pipeline(
+            llm=llm,
+            renderer=renderer,
+            advisor=advisor,
+            jd_parser=jd_parser,
+            summary_writer=summary_writer,
+            keyword_optimizer=keyword_optimizer,
+            template_selector=None,
+            cover_letter=cover_letter_agent,
+            gap_analysis=gap_analysis_agent,
+            bullet_enhancer=bullet_enhancer_agent,
+            section_orderer=section_orderer,
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            artifact = pipeline.run(master_data, job_description, config_data, Path(tmp))
+
+        pdf_bytes = artifact.pdf_bytes
+        page_count = artifact.final_page_count
+        if artifact.warnings:
+            for w in artifact.warnings:
+                typer.echo(f"⚠ {w}", err=True)
+
+        # Generate cover letter if requested
+        if cover_letter and cover_letter_agent is not None:
+            parsed_jd = pipeline.parse_jd(job_description)
+            resolved = ResolvedContent(
+                experiences=master_data.experiences,
+                personal=master_data.personal,
+                skills=master_data.skills,
+            )
+            cover = pipeline.generate_cover_letter(resolved, parsed_jd)
+            if cover is not None:
+                cl_path = output_dir / f"cover_letter_{timestamp}.txt"
+                cl_path.write_text(cover.body, encoding="utf-8")
+                typer.echo(f"✉ Cover letter written to {cl_path}")
+
+        # Generate gap report if requested
+        if gap_report and gap_analysis_agent is not None:
+            parsed_jd = pipeline.parse_jd(job_description)
+            if parsed_jd is not None:
+                report = pipeline.analyze_gaps(master_data, parsed_jd)
+                if report is not None:
+                    typer.echo(f"\n📊 Gap Analysis ({report.overall_match_pct:.0f}% match):")
+                    for item in report.items:
+                        icon = {"matched": "✅", "partial": "🟡", "unmatched": "❌"}.get(
+                            item.status, "❓"
+                        )
+                        typer.echo(f"  {icon} {item.requirement}")
+                        if item.suggestion:
+                            typer.echo(f"     💡 {item.suggestion}")
+
+    except Exception as exc:
+        # Fall back to non-AI path
+        typer.echo(f"⚠ LLM not available ({exc}), using non-AI path", err=True)
+        from ..application.loop import HeuristicLoop
+
+        sorted_experiences = sorted(master_data.experiences, key=lambda e: e.priority, reverse=True)
+        content = ResolvedContent(
+            experiences=sorted_experiences,
+            personal=master_data.personal,
+            skills=master_data.skills,
+            projects=master_data.projects,
+            education=master_data.education,
+        )
+        loop = HeuristicLoop(renderer=renderer)
+        with tempfile.TemporaryDirectory() as tmp:
+            artifact = loop.run(content, config_data, Path(tmp))
+        pdf_bytes = artifact.pdf_bytes
+        page_count = artifact.final_page_count
+        if artifact.warnings:
+            for w in artifact.warnings:
+                typer.echo(f"⚠ {w}", err=True)
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+    output_file.write_bytes(pdf_bytes)
+    typer.echo(f"✓ Written {page_count}-page PDF to {output_file}")
+
+
+@app.command()
 def generate(
     master: Path = typer.Option(..., exists=True, help="Master experience YAML/JSON"),
     config: Path = typer.Option(..., exists=True, help="TailoredConfig YAML/JSON"),
@@ -281,6 +498,87 @@ def ingest(
     typer.echo(
         f"✓ Generated master experience YAML with {len(master.experiences)} experiences → {output}"
     )
+
+
+@app.command()
+def edit_master(
+    master: Path = typer.Option(
+        Path("data/master_example.yaml"),
+        "--master",
+        exists=True,
+        help="Master experience YAML/JSON",
+    ),
+    command: str | None = typer.Option(
+        None, "--command", help="Single command to execute (non-interactive)"
+    ),
+) -> None:
+    """Edit master profile interactively or via single command.
+
+    Provides a conversational interface to update your master profile without
+    manually editing YAML files.
+
+    Examples:
+        cv-typist edit-master
+        cv-typist edit-master --command "Add experience at Google as Software Engineer"
+        cv-typist edit-master --master data/my_profile.yaml
+    """
+    from ..domain.services.master_profile_service import MasterProfileService
+    from ..infra.loader import load_master, save_master
+
+    service = MasterProfileService()
+    master_data = load_master(master)
+
+    if command:
+        # Single command mode
+        try:
+            ops = service.parse_update_command(command)
+            updated = service.apply_operations(master_data, ops)
+            save_master(updated, master)
+            typer.echo(f"✓ Applied {len(ops)} operation(s) to {master}")
+        except Exception as e:
+            typer.echo(f"❌ Error: {e}", err=True)
+            raise typer.Exit(1)
+    else:
+        # Interactive mode
+        typer.echo("🔧 Master Profile Editor")
+        typer.echo("Type 'help' for commands, 'quit' to exit")
+        typer.echo()
+
+        while True:
+            try:
+                user_input = typer.prompt("edit-master")
+                if user_input.lower() in ("quit", "exit", "q"):
+                    break
+                if user_input.lower() == "help":
+                    typer.echo("Commands:")
+                    typer.echo("  Add experience at [Company] as [Role] from [Start] to [End]")
+                    typer.echo("  Add skill [Skill] to [Category]")
+                    typer.echo("  Remove experience at [Company]")
+                    typer.echo("  Update [field] to [value]")
+                    typer.echo("  quit - exit editor")
+                    continue
+
+                ops = service.parse_update_command(user_input)
+                updated = service.apply_operations(master_data, ops)
+
+                # Preview changes
+                typer.echo("Preview of changes:")
+                for op in ops:
+                    typer.echo(f"  - {op.operation} {op.target}: {op.value or op.target_id}")
+
+                # Confirm
+                if typer.confirm("Apply changes?"):
+                    master_data = updated
+                    save_master(master_data, master)
+                    typer.echo("✓ Changes saved")
+                else:
+                    typer.echo("✗ Changes discarded")
+
+            except ValueError as e:
+                typer.echo(f"❌ Error: {e}", err=True)
+            except Exception as e:
+                typer.echo(f"❌ Unexpected error: {e}", err=True)
+                raise typer.Exit(1)
 
 
 if __name__ == "__main__":

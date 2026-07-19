@@ -1,0 +1,43 @@
+tests/e2e/test_api_quick_generate.py
+  s_b9cfe3bfe838d4::t_fd26e28afbca18 1-124
+tests/e2e/test_telegram_bot.py
+  s_304e47566fdf62::t_564b2b243c3435 459
+  s_304e47566fdf62::t_e843478fec3a35 279
+  s_b9cfe3bfe838d4::t_6d9465cab727d3 5,75-197
+  s_304e47566fdf62::t_6d1a56ee808241 198-234,236-253,255-278,280-295,297-401,403-458,460-479
+  s_304e47566fdf62::t_c5533e5a6df6a5 254
+  s_304e47566fdf62::t_759385f3140bb4 296
+  s_304e47566fdf62::t_0f32978f6ba9eb 402
+  s_304e47566fdf62::t_9e36b84fd925f6 9-12
+  s_304e47566fdf62::t_290f20094927d8 235
+  s_304e47566fdf62::t_0b003b63400e8f 6
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.14",
+  "base_commit_sha": "1fd4b7c11e0b954f78e6055d6a0af47446a271a2",
+  "prompts": {},
+  "humans": {
+    "h_0e5a6b3101229c": {
+      "author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_304e47566fdf62": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_083deb3abffeZXYudnIKWiDK3g",
+        "model": "deepseek-v4-flash-free"
+      },
+      "human_author": "the_alam <dev.alameldeen@gmail.com>"
+    },
+    "s_b9cfe3bfe838d4": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_083e39b28ffefX8gsjS0kB4uOQ",
+        "model": "deepseek-v4-flash-free"
+      },
+      "human_author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  }
+}

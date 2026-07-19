@@ -10,6 +10,8 @@ from src.domain.models import (
     MasterExperience,
     ExperienceItem,
     PersonalInfo,
+    ProjectItem,
+    EducationItem,
 )
 from src.domain.services.master_profile_service import MasterProfileService
 
@@ -210,3 +212,151 @@ class TestMasterProfileService:
         """Test cannot infer intent raises error."""
         with pytest.raises(ValueError, match="Could not parse command"):
             service.parse_update_command("This is a random sentence")
+
+    def test_parse_empty_string_raises(self, service: MasterProfileService) -> None:
+        """Test empty string raises ValueError."""
+        with pytest.raises(ValueError):
+            service.parse_update_command("")
+
+    def test_parse_add_project(self, service: MasterProfileService) -> None:
+        """Test parsing add project command."""
+        ops = service.parse_update_command("Add new project Portfolio Website with React and Node")
+        assert len(ops) == 1
+        assert ops[0].operation == "add"
+        assert ops[0].target == "project"
+        assert ops[0].value["name"] == "Portfolio Website"
+
+    def test_parse_remove_project(self, service: MasterProfileService) -> None:
+        """Test parsing remove project command."""
+        ops = service.parse_update_command("Remove project Portfolio Website")
+        assert len(ops) == 1
+        assert ops[0].operation == "remove"
+        assert ops[0].target == "project"
+        assert ops[0].target_id == "Portfolio Website"
+
+    def test_parse_add_education(self, service: MasterProfileService) -> None:
+        """Test parsing add education command."""
+        ops = service.parse_update_command(
+            "Add education MSc Computer Science at MIT from 2018 to 2020"
+        )
+        assert len(ops) == 1
+        assert ops[0].operation == "add"
+        assert ops[0].target == "education"
+        assert ops[0].value["degree"] == "MSc Computer Science"
+
+    def test_parse_remove_education(self, service: MasterProfileService) -> None:
+        """Test parsing remove education command."""
+        ops = service.parse_update_command("Remove education at MIT")
+        assert len(ops) == 1
+        assert ops[0].operation == "remove"
+        assert ops[0].target == "education"
+
+    def test_infer_intent_add_project(self, service: MasterProfileService) -> None:
+        """Test intent inference for add project."""
+        ops = service.parse_update_command("I want to add a new project")
+        assert len(ops) == 1
+        assert ops[0].operation == "add"
+        assert ops[0].target == "project"
+
+    def test_infer_intent_add_education(self, service: MasterProfileService) -> None:
+        """Test intent inference for add education."""
+        ops = service.parse_update_command("Add education entry")
+        assert len(ops) == 1
+        assert ops[0].operation == "add"
+        assert ops[0].target == "education"
+
+    def test_apply_add_project(
+        self, service: MasterProfileService, sample_master: MasterExperience
+    ) -> None:
+        """Test applying add project operation."""
+        op = EditOperation(
+            operation="add",
+            target="project",
+            value={"name": "Test Project", "date": "2023-01", "bullets": ["Did stuff"]},
+        )
+        updated = service.apply_operations(sample_master, [op])
+        assert len(updated.projects) == 1
+        assert updated.projects[0].name == "Test Project"
+
+    def test_apply_remove_project(
+        self, service: MasterProfileService, sample_master: MasterExperience
+    ) -> None:
+        """Test applying remove project operation."""
+        master = sample_master.model_copy(deep=True)
+        master.projects = [ProjectItem(name="Old", date="2022-01", bullets=[])]
+        op = EditOperation(operation="remove", target="project", target_id="Old")
+        updated = service.apply_operations(master, [op])
+        assert len(updated.projects) == 0
+
+    def test_apply_add_education(
+        self, service: MasterProfileService, sample_master: MasterExperience
+    ) -> None:
+        """Test applying add education operation."""
+        op = EditOperation(
+            operation="add",
+            target="education",
+            value={
+                "institution": "MIT",
+                "location": "Cambridge",
+                "degree": "PhD",
+                "date": "2020-2024",
+            },
+        )
+        updated = service.apply_operations(sample_master, [op])
+        assert len(updated.education) == 1
+        assert updated.education[0].institution == "MIT"
+
+    def test_apply_remove_education(
+        self, service: MasterProfileService, sample_master: MasterExperience
+    ) -> None:
+        """Test applying remove education operation."""
+        master = sample_master.model_copy(deep=True)
+        master.education = [
+            EducationItem(institution="MIT", location="Cambridge", degree="PhD", date="2020-2024")
+        ]
+        op = EditOperation(operation="remove", target="education", target_id="MIT")
+        updated = service.apply_operations(master, [op])
+        assert len(updated.education) == 0
+
+    def test_apply_unknown_target_raises(
+        self, service: MasterProfileService, sample_master: MasterExperience
+    ) -> None:
+        """Test applying operation with unknown target raises ValueError."""
+        op = EditOperation(
+            operation="add",
+            target="experience",
+            value={
+                "id": "test",
+                "role": "X",
+                "company": "Y",
+                "date": "Z",
+                "bullets": [],
+                "keywords": [],
+                "priority": 0.5,
+            },
+        )
+        op = op.model_copy(update={"target": "nonexistent"})
+        with pytest.raises(ValueError, match="Unknown target"):
+            service.apply_operations(sample_master, [op])
+
+    def test_apply_modify_experience_not_found(
+        self, service: MasterProfileService, sample_master: MasterExperience
+    ) -> None:
+        """Test modify experience with non-existent ID raises ValueError."""
+        op = EditOperation(
+            operation="modify",
+            target="experience",
+            target_id="nonexistent",
+            field="role",
+            value="New Role",
+        )
+        with pytest.raises(ValueError, match="not found"):
+            service.apply_operations(sample_master, [op])
+
+    def test_add_experience_minimal_input(self, service: MasterProfileService) -> None:
+        """Test parsing minimal add experience command."""
+        ops = service.parse_update_command("Add experience at Amazon")
+        assert len(ops) == 1
+        assert ops[0].operation == "add"
+        assert ops[0].target == "experience"
+        assert "Amazon" in str(ops[0].value.get("company", ""))

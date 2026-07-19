@@ -101,3 +101,38 @@ class TestMasterProfileServiceIntegration:
         assert len(updated.experiences) == 1
         assert updated.experiences[0].company == "Testcorp"
         assert updated.experiences[0].role == "Developer"
+
+    def test_full_edit_cycle(
+        self, service: MasterProfileService, sample_master: MasterExperience
+    ) -> None:
+        """Test complete edit cycle: NL -> parse -> apply -> save -> reload -> verify."""
+        ops = service.parse_update_command(
+            "Add experience at Google as Software Engineer from 2020 to 2022"
+        )
+        updated = service.apply_operations(sample_master, ops)
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "master.yaml"
+            save_master(updated, path)
+            reloaded = load_master(path)
+
+            assert len(reloaded.experiences) == 1
+            assert reloaded.experiences[0].company == "Google"
+            assert reloaded.experiences[0].role == "Software Engineer"
+
+    def test_full_edit_cycle_multiple_ops(
+        self, service: MasterProfileService, sample_master: MasterExperience
+    ) -> None:
+        """Test multiple operations in sequence: add skill, then add experience."""
+        ops1 = service.parse_update_command("Add skill Python to Languages")
+        updated = service.apply_operations(sample_master, ops1)
+        assert "Languages" in updated.skills
+        assert "Python" in updated.skills["Languages"]
+
+        ops2 = service.parse_update_command(
+            "Add experience at Google as Engineer from 2020 to 2022"
+        )
+        updated2 = service.apply_operations(updated, ops2)
+        assert len(updated2.experiences) == 1
+        assert updated2.experiences[0].company == "Google"
+        assert "Languages" in updated2.skills

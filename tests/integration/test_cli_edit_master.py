@@ -85,3 +85,65 @@ skills: {}
 
             assert result.exit_code == 1
             assert "Error" in result.output
+
+    def test_edit_master_add_skill(self, runner: CliRunner) -> None:
+        """Test edit-master adding a skill."""
+        with tempfile.TemporaryDirectory() as temp_dir:
+            master_path = Path(temp_dir) / "master.yaml"
+            master_path.write_text(
+                """
+personal:
+  name: "Test User"
+experiences: []
+skills: {}
+""",
+                encoding="utf-8",
+            )
+
+            result = runner.invoke(
+                app,
+                [
+                    "edit-master",
+                    "--master",
+                    str(master_path),
+                    "--command",
+                    "Add skill Python to languages",
+                ],
+            )
+
+            assert result.exit_code == 0
+            assert "Applied" in result.output
+
+            content = master_path.read_text(encoding="utf-8")
+            assert "Python" in content
+
+    def test_edit_master_update_personal(self, runner: CliRunner) -> None:
+        """Test edit-master updating personal info."""
+        with tempfile.TemporaryDirectory() as temp_dir:
+            master_path = Path(temp_dir) / "master.yaml"
+            master_path.write_text(
+                """
+personal:
+  name: "Test User"
+experiences: []
+skills: {}
+""",
+                encoding="utf-8",
+            )
+
+            result = runner.invoke(
+                app,
+                [
+                    "edit-master",
+                    "--master",
+                    str(master_path),
+                    "--command",
+                    "Update name to Jane Doe",
+                ],
+            )
+
+            assert result.exit_code == 0
+            assert "Applied" in result.output
+
+            content = master_path.read_text(encoding="utf-8")
+            assert "Jane Doe" in content

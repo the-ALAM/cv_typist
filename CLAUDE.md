@@ -1,6 +1,106 @@
 # CLAUDE.md
+<!-- Last updated: 2026-07-19 — .memory/ integration -->
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project Overview
+
+**CV Typist** is an Agentic CV Tailoring Engine (ACTE). It selects and fits experiences from a master YAML into a PDF resume via Jinja2 + Typst, enforcing a page-count constraint through a heuristic loop.
+
+Full state: `.memory/project.md`, `.memory/roadmap.md`, and `.memory/architecture.md`.
+
+## Hard Rules
+
+**This section is the SSOT. Session canary echoes these on every SessionStart. Add rules here — canary picks them up automatically.**
+
+**[LAYER-RULE]** `application/` must never import from `infra/` — enforced by tests. `application/loop.py` must never import `selection.py`, `grounding.py`, `llm.py`, or `litellm`.
+
+**[IMMUTABLE]** `GenerationState` is a frozen dataclass. Never mutate; always call `state.apply_action(action, new_page_count)` or `state.add_warning(msg)` to get a new instance.
+
+**[TEMPLATE-ESCAPE]** Every user-supplied string in Typst templates must use the `| te` filter. Skipping it causes injection bugs.
+
+**[BACKLOG]** No non-trivial code without a backlog task first. >1 edit or >1 concept = needs a task. Quick fix (typo, single-line) = TODO.md item minimum.
+
+**[NO-COAUTHOR]** Never append `Co-Authored-By: Claude` or any Claude/Anthropic trailer to commit messages.
+
+**[PYTHON]** Use `uv` for everything — `uv sync`, `uv run`, `uv add`. Never `pip install` directly.
+
+**[BRANCH]** All work on `feat/*` branches. Merge to `main` via PR. Never push directly to `main`.
+
+**[DOC-METADATA]** All `.md` files in `docs/` and `.memory/` must have frontmatter with `metadata: { updated: YYYY-MM-DD, commit: <hash> }`. MEMORY.md exempt.
+
+**[HEADROOM]** Compress any tool output >100 lines before reasoning over it. Store hash; retrieve only if full detail needed.
+
+## Session Canary
+
+Fires at session start via `.claude/hooks/session-canary.sh`. Update `CURRENT_FOCUS` in that file when switching workstreams.
+
+**Context-rot detection:** Begin every substantive response with `[ALAM]`. If that token stops appearing → `/compact` or new session.
+
+## Session-End Memory Update
+
+`.memory/` is canonical project memory — project-local, travels with repo.
+
+**Entry point:** `.memory/index.md` — progressive disclosure, load sub-indexes on demand.
+
+Update when learnings are new:
+```yaml
+project.md          ← current state, open issues, key files
+philosophy.md       ← design principles, why decisions were made
+architecture.md     ← flow changes, layer changes
+domain.md           ← domain-specific rules, failure patterns
+roadmap.md          ← milestone status changes
+glossary.md         ← new terms
+```
+
+Update only files with new learnings. One fact per entry. Stop hook reminds automatically.
+
+**After any major architectural decision:** update `domain.md` or `philosophy.md` immediately.
+
+## Docs Structure
+
+```
+docs/
+├── ARCHITECTURE.md
+├── ACTE_implementation_artifact.md
+├── implementation_plan.md
+├── STATUS.md
+├── PHASE2_COPILOT_PROMPTS.md
+├── PHASE5_AGENT_SKILLS.md
+├── usage.md
+├── phases.md
+├── thinking.md
+├── thoughts.md
+└── copilot-instructions.md
+```
+
+No new files at `docs/` root without updating this section.
+
+## Task Tracking
+
+No work without a task:
+- Non-trivial change → Backlog task first
+- Quick fix → TODO.md item minimum
+- Rule: >1 edit or >1 concept = needs a task
+
+**Backlog hygiene:** after closing a task → mark Done immediately in Backlog MCP.
+
+## Commit Discipline
+
+1. Backlog first — mark ACs, set Done, add notes
+2. Stage specific files — never `git add -A`
+3. `<type>(<scope>): <subject>` ≤72 chars, imperative
+4. Never append `Co-Authored-By: Claude`
+
+Types: `feat` / `fix` / `chore` / `docs` / `test` / `refactor`
+
+## Branch Strategy
+
+```
+feat/* → main (via PR)
+```
+
+All daily work on `feat/*`. PRs to `main`. Never push directly to `main`.
 
 ## Commands
 
@@ -41,11 +141,18 @@ uv run python -m src.entrypoints.cli \
   --jd data/job_description.txt \
   --agentic \
   --output output/resume.pdf
+
+# Ingest a resume to generate master YAML
+uv run python -m src.entrypoints.cli ingest --input resume.pdf --output data/master.yaml
+
+# Generate with new agent features
+uv run python -m src.entrypoints.cli generate \
+  --master data/master.yaml --config data/config.yaml --jd data/jd.txt \
+  --generate-summary --enhance-bullets --cover-letter --gap-report --auto-template \
+  --output output/resume.pdf
 ```
 
 ## Architecture
-
-**CV Typist** is an Agentic CV Tailoring Engine (ACTE). It selects and fits experiences from a master YAML into a PDF resume via Jinja2 + Typst, enforcing a page-count constraint through a heuristic loop.
 
 ### Layered Hexagonal Architecture (strict dependency order)
 
@@ -142,19 +249,6 @@ To change an agent's behavior, edit the `## System Prompt` section in the skill 
 | **BulletEnhancer** | `infra/bullet_enhancer.py` | Yes | Rewrite bullets for impact (STAR format) |
 | **SectionOrderer** | `infra/section_orderer.py` | No | Optimize section order by role type |
 
-### New CLI Commands & Flags
-
-```bash
-# Ingest a resume to generate master YAML
-uv run python -m src.entrypoints.cli ingest --input resume.pdf --output data/master.yaml
-
-# Generate with new agent features
-uv run python -m src.entrypoints.cli generate \
-  --master data/master.yaml --config data/config.yaml --jd data/jd.txt \
-  --generate-summary --enhance-bullets --cover-letter --gap-report --auto-template \
-  --output output/resume.pdf
-```
-
 ### New API Endpoints
 
 | Method | Path | Description |
@@ -172,3 +266,28 @@ uv run python -m src.entrypoints.cli generate \
 - `CoverLetterContent` — generated cover letter
 - `TailoredConfig` new fields: `enhance_bullets`, `generate_summary`, `generate_cover_letter`, `auto_template`, `section_order`
 - `ResolvedContent` new fields: `summary`, `section_order`
+
+<!-- BACKLOG.MD MCP GUIDELINES START -->
+
+<CRITICAL_INSTRUCTION>
+
+## BACKLOG WORKFLOW INSTRUCTIONS
+
+This project uses Backlog.md MCP for all task and project management activities.
+
+**For every user request in this project, run `backlog instructions overview` before answering or taking action.**
+
+Use the overview to decide whether to search, read, create, or update Backlog tasks.
+
+Use the detailed guides when needed:
+- `backlog instructions task-creation` for creating or splitting tasks
+- `backlog instructions task-execution` for planning and implementation workflow
+- `backlog instructions task-finalization` for completion and handoff
+
+Use `backlog <command> --help` before running unfamiliar commands. Help shows options, fields, and examples.
+
+Do not edit Backlog task, draft, document, decision, or milestone markdown files directly. Use the `backlog` CLI so metadata, relationships, and history stay consistent.
+
+</CRITICAL_INSTRUCTION>
+
+<!-- BACKLOG.MD MCP GUIDELINES END -->

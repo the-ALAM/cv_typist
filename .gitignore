@@ -19,3 +19,10 @@ output/*.png
 # Environment secrets
 .env
 
+# Tensor cache / ML artifacts (none yet, but reserve)
+*.tensor
+*.pt
+
+# .memory/ tracked in git (not ignored), but never .env inside it
+.memory/.env
+

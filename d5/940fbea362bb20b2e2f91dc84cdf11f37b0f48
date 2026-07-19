@@ -1,0 +1,29 @@
+tests/integration/test_master_profile_service_integration.py
+  s_5715d6cf9caebd::t_b5689185650977 104-138
+tests/unit/test_master_profile_service.py
+  s_5715d6cf9caebd::t_29f76f13c41475 215-362
+  s_5715d6cf9caebd::t_82d272d18c615d 13-14
+tests/integration/test_cli_edit_master.py
+  s_5715d6cf9caebd::t_2f49fa8fc66597 88-149
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.14",
+  "base_commit_sha": "d5940fbea362bb20b2e2f91dc84cdf11f37b0f48",
+  "prompts": {},
+  "humans": {
+    "h_0e5a6b3101229c": {
+      "author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_5715d6cf9caebd": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_083d96d9bffeG8EWNHAyzYgwaf",
+        "model": "deepseek-v4-flash-free"
+      },
+      "human_author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  }
+}

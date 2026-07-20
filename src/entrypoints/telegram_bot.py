@@ -506,11 +506,29 @@ def _format_settings_text(settings: dict) -> str:
         lines.append(f"  _{meta['desc']}_")
         lines.append("")
 
-    # Model / provider
-    current_model = overrides.get("model") or "default"
-    current_provider = overrides.get("provider") or "default"
-    lines.append(f"  🤖 **Model:** `{current_model}`")
-    lines.append(f"  🔌 **Provider:** `{current_provider}`")
+    # Model / provider — show override first, then effective (env/default)
+    import os
+
+    override_model = overrides.get("model")
+    override_provider = overrides.get("provider")
+    env_model = os.environ.get("ACTE_DEFAULT_MODEL")
+    env_provider = os.environ.get("ACTE_DEFAULT_PROVIDER")
+    effective_model = override_model or env_model or "gpt-4o-mini"
+    effective_provider = override_provider or env_provider or "—"
+
+    lines.append("**🤖 LLM Configuration**")
+    if override_model:
+        lines.append(f"  🎯 **Model:** `{override_model}` (override)")
+        lines.append(f"  📋 **Effective:** `{effective_model}`")
+    else:
+        source = f"from `ACTE_DEFAULT_MODEL`" if env_model else "default"
+        lines.append(f"  📋 **Model:** `{effective_model}` ({source})")
+    if override_provider:
+        lines.append(f"  🎯 **Provider:** `{override_provider}` (override)")
+        lines.append(f"  📋 **Effective:** `{effective_provider}`")
+    else:
+        source = f"from `ACTE_DEFAULT_PROVIDER`" if env_provider else "not set"
+        lines.append(f"  📋 **Provider:** `{effective_provider}` ({source})")
     lines.append("")
     lines.append("━━━ Controls ━━━")
     lines.append("• Buttons below toggle options on/off")

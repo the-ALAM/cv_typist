@@ -106,12 +106,16 @@ class LiteLLMClient:
         progress_tracker: PhaseTracker | None = None,
     ) -> None:
         _ensure_patches_applied()
+        self._env_var_name = env_var_name
         self._api_key = api_key
         if env_var_name is not None and api_key is None:
             self._api_key = os.environ.get(env_var_name)
         self._api_base = api_base
         if provider == "lmstudio" and api_base is None:
             self._api_base = "http://localhost:1234/v1"
+        # LM Studio uses the OpenAI SDK which requires a non-None api_key.
+        if provider == "lmstudio" and self._api_key is None:
+            self._api_key = "not-needed"
 
         # Resolve model from arg → env var → hardcoded default
         resolved_model: str = model or os.environ.get("ACTE_DEFAULT_MODEL") or "gpt-4o-mini"

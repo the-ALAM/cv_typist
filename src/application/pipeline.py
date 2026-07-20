@@ -80,6 +80,8 @@ def _make_effective_llm(  # noqa: ANN202
         model=model or "gpt-4o-mini",
         provider=provider,
         api_base=api_base,
+        api_key=getattr(base_llm, "_api_key", None),
+        env_var_name=getattr(base_llm, "_env_var_name", None),
         timeout=getattr(base_llm, "_timeout", 30.0),
         progress_tracker=getattr(base_llm, "_progress", None),
     )

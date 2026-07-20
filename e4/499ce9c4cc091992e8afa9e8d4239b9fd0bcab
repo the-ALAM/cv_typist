@@ -1,0 +1,24 @@
+.gitignore
+  s_c6187266118064::t_9051d8a6421f1a 13-15,19
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.14",
+  "base_commit_sha": "e4499ce9c4cc091992e8afa9e8d4239b9fd0bcab",
+  "prompts": {},
+  "humans": {
+    "h_0e5a6b3101229c": {
+      "author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_c6187266118064": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_08420bbf6ffe4hXXeNq8YVZz4I",
+        "model": "deepseek-v4-flash-free"
+      },
+      "human_author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  }
+}

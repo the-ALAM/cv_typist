@@ -1,0 +1,31 @@
+src/entrypoints/telegram_bot.py
+  s_ac327c98f9409a::t_24ae8cab3b5c61 86-102,104-107
+  s_ac327c98f9409a::t_7d689e45602240 495,499-503,519-521
+  s_ac327c98f9409a::t_2e5f0f66924b73 562-569
+  s_ac327c98f9409a::t_a24f50b7370cff 442-446
+  s_ac327c98f9409a::t_de5dd4d6c5b41e 406-437
+  s_ac327c98f9409a::t_5834037eeb8a47 70-76
+  s_ac327c98f9409a::t_c38a8e53caa7b8 998,1001
+  s_ac327c98f9409a::t_333443dcef1d5f 113-120,124-127,133-142
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.14",
+  "base_commit_sha": "2acb18ebea70dc214e50d482b4306b5e6cd736b6",
+  "prompts": {},
+  "humans": {
+    "h_0e5a6b3101229c": {
+      "author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_ac327c98f9409a": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_07e8248a3ffeLFYIdyqPWM7mON",
+        "model": "deepseek-v4-flash-free"
+      },
+      "human_author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  }
+}

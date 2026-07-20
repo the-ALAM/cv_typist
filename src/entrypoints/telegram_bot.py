@@ -67,11 +67,13 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     """Send welcome message when the command /start is issued."""
     welcome_text = (
         "👋 Welcome to CV Typist!\n\n"
-        "I can generate a tailored CV for you based on a job description.\n\n"
-        "**How to use:**\n"
-        "Send me a job description as text and I'll generate a tailored CV PDF for you.\n"
-        "Use /history to view and re-download your past CV generations.\n\n"
-        "Type /help for more information."
+        "I generate tailored CVs from your master profile.\n\n"
+        "**Quick start:**\n"
+        "• `/generate Senior Python engineer at fintech` — AI-tailored CV\n"
+        "• `/cv` — Full CV, no AI\n"
+        "• Send any text — Quick AI generation (toggle AI mode in /settings)\n"
+        "• `/settings` — Enable cover letter, gap report, summary, etc.\n\n"
+        "Type /help for all commands."
     )
     await update.message.reply_text(welcome_text, parse_mode="Markdown")
 
@@ -80,42 +82,64 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
     """Send help message when the command /help is issued."""
     help_text = (
         "📚 **CV Typist Help**\n\n"
-        "**Commands:**\n"
-        "/start - Welcome message\n"
-        "/help - This help message\n"
-        "/edit - Edit your master profile\n"
-        "/view - View your master profile summary\n"
-        "/history - View past CV generations\n"
-        "/models - List available models per provider\n"
-        "/settings - Configure generation options\n"
-        "/stop - Cancel the current generation\n\n"
         "**Generation:**\n"
-        "- Send a job description as **text** → AI-tailored CV\n"
-        "- Use **/cv** → full CV with all experiences (no AI needed)\n\n"
+        "/generate <JD> — AI-tailored CV from a job description\n"
+        "/cv — Full CV with all experiences (no AI)\n"
+        "Send text — Quick AI generation (toggle in /settings)\n\n"
+        "**Configuration:**\n"
+        "/settings — Toggle AI mode, agentic loop, summary, cover letter, etc.\n"
+        "/set model <name> — Override LLM model\n"
+        "/set provider <name> — Override LLM provider\n"
+        "/models — List available models\n\n"
+        "**Profile:**\n"
+        "/view — View your master profile summary\n"
+        "/edit — Edit your master profile (add/remove/modify experiences, skills)\n"
+        "/cancel — Exit profile editing\n\n"
+        "**Other:**\n"
+        "/history — View and re-download past CVs\n"
+        "/stop — Cancel the current generation\n"
+        "/start — Welcome message\n"
+        "/help — This message\n\n"
         "**Tips:**\n"
-        "- Use /settings to toggle agentic loop, summary, cover letter, etc.\n"
-        "- Use /stop to abort a running generation\n"
-        "- For best results, include the full job description\n"
-        "- Processing may take 10-30 seconds"
+        "• Use /settings to enable cover letter, gap report, summary, etc.\n"
+        "• When AI mode is ON in /settings, sending text auto-generates\n"
+        "• For best results, include the full job description\n"
+        "• Processing may take 10-60 seconds with AI features"
     )
     await update.message.reply_text(help_text, parse_mode="Markdown")
 
 
 async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    """Handle text messages as job descriptions (runs as cancellable background task)."""
-    job_description = update.message.text
-    if not job_description or not job_description.strip():
+    """Handle text messages as job descriptions (runs as cancellable background task).
+
+    Respects the ``ai_mode`` setting:
+    - ON  → send text as JD to the API for AI-tailored CV
+    - OFF → generate a plain full CV ignoring the text (like /cv)
+    """
+    text = update.message.text
+    if not text or not text.strip():
         await update.message.reply_text("Please send a valid job description.")
         return
+
+    # Check AI mode
+    settings = _get_settings(context)
+    ai_mode = settings.get("ai_mode", True)
 
     # Cancel any previous task
     previous = context.user_data.get("current_task")
     if previous is not None and not previous.done():
         previous.cancel()
 
-    await update.message.reply_text("⏳ Generating your tailored CV... (use /stop to cancel)")
-
-    task = asyncio.create_task(process_job_description(update, context, job_description.strip()))
+    if ai_mode:
+        await update.message.reply_text(
+            "⏳ Generating your AI-tailored CV... (use /stop to cancel)"
+        )
+        task = asyncio.create_task(process_job_description(update, context, text.strip()))
+    else:
+        await update.message.reply_text(
+            "⏳ Generating your CV (AI mode off)... (use /stop to cancel)"
+        )
+        task = asyncio.create_task(process_job_description(update, context, ""))
     context.user_data["current_task"] = task
 
 
@@ -379,10 +403,47 @@ async def cv_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
     context.user_data["current_task"] = task
 
 
+async def generate_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Generate an AI-tailored CV from a job description (bypasses AI mode toggle).
+
+    Usage:
+        /generate Senior Python engineer at fintech
+    """
+    text = update.message.text or ""
+    # Remove the command prefix "/generate" → get the JD text
+    jd = text.split(maxsplit=1)
+    if len(jd) < 2 or not jd[1].strip():
+        await update.message.reply_text(
+            "Please include a job description.\n\n"
+            "Example:\n"
+            "  `/generate Senior Python engineer at fintech`\n\n"
+            "Or just send the JD as a text message and I'll use it.",
+            parse_mode="Markdown",
+        )
+        return
+
+    job_description = jd[1].strip()
+
+    # Cancel any previous task
+    previous = context.user_data.get("current_task")
+    if previous is not None and not previous.done():
+        previous.cancel()
+
+    await update.message.reply_text("⏳ Generating your AI-tailored CV... (use /stop to cancel)")
+
+    task = asyncio.create_task(process_job_description(update, context, job_description))
+    context.user_data["current_task"] = task
+
+
 # ── Settings ──────────────────────────────────────────────────────────────────
 
 # Generation settings keys, labels, and descriptions
 _SETTINGS_META: dict[str, dict] = {
+    "ai_mode": {
+        "label": "🤖 AI generation",
+        "desc": "When ON, sending text to the bot tailors your CV using AI. When OFF, text generates a plain full CV without AI — same as /cv.",
+        "default": True,
+    },
     "agentic": {
         "label": "🎯 Agentic loop",
         "desc": "AI iterates on layout — tries different section arrangements and content choices to best fit the job description into the page limit.",
@@ -431,12 +492,16 @@ def _ensure_config_overrides(settings: dict) -> dict:
 def _format_settings_text(settings: dict) -> str:
     """Build the settings status message with current values and descriptions."""
     overrides = settings.get("config_overrides", {})
+    raw_settings = settings  # bot-side settings live at top level
     lines = ["⚙️ **Generation Settings**\n"]
 
     for key, meta in _SETTINGS_META.items():
-        val = overrides.get(key, meta["default"])
+        if key == "ai_mode":
+            # ai_mode is a bot-side setting, not a config_override
+            val = raw_settings.get(key, meta["default"])
+        else:
+            val = overrides.get(key, meta["default"])
         status = "✅" if val else "❌"
-        # Show label and status, then description in italics
         lines.append(f"  {status} **{meta['label']}**")
         lines.append(f"  _{meta['desc']}_")
         lines.append("")
@@ -451,7 +516,9 @@ def _format_settings_text(settings: dict) -> str:
     lines.append("• Buttons below toggle options on/off")
     lines.append("• `/set model <name>` — change LLM model")
     lines.append("• `/set provider <name>` — change LLM provider")
-    lines.append("• Then send a job description to generate")
+    lines.append("• `/generate <JD>` — AI generation (bypasses AI mode toggle)")
+    lines.append("• `/cv` — full CV, no AI")
+    lines.append("• Send text or use /generate to start")
     return "\n".join(lines)
 
 
@@ -492,9 +559,14 @@ async def settings_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) 
         return
 
     settings = _get_settings(context)
-    overrides = _ensure_config_overrides(settings)
-    current = overrides.get(key, _SETTINGS_META[key]["default"])
-    overrides[key] = not current
+    if key == "ai_mode":
+        # ai_mode is a bot-side setting (not sent to API)
+        current = settings.get(key, _SETTINGS_META[key]["default"])
+        settings[key] = not current
+    else:
+        overrides = _ensure_config_overrides(settings)
+        current = overrides.get(key, _SETTINGS_META[key]["default"])
+        overrides[key] = not current
 
     text = _format_settings_text(settings)
     keyboard = _build_settings_keyboard()
@@ -923,8 +995,10 @@ def main() -> None:
     application.add_handler(CommandHandler("history", history_command))
     application.add_handler(CommandHandler("models", models_command))
     application.add_handler(CommandHandler("cv", cv_command))
+    application.add_handler(CommandHandler("generate", generate_command))
     application.add_handler(CommandHandler("stop", stop_command))
     application.add_handler(CommandHandler("settings", settings_command))
+    application.add_handler(CommandHandler("set", set_command))
 
     # ConversationHandler must be added before generic text handler
     conv_handler = ConversationHandler(

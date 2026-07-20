@@ -1,0 +1,42 @@
+src/infra/llm.py
+  s_ac327c98f9409a::t_869922e5b5e8e0 98,115-121
+  s_ac327c98f9409a::t_76879e57244511 124-125
+tests/e2e/test_telegram_bot.py
+  s_ac327c98f9409a::t_d692edf6efbf18 154-155,166-172
+src/domain/models.py
+  s_ac327c98f9409a::t_f91c719bc62197 158-159
+  s_ac327c98f9409a::t_90382b5d80faae 85-93
+src/entrypoints/telegram_bot.py
+  s_ac327c98f9409a::t_e0e8129d00505d 141-142,159-161,178-219
+  s_ac327c98f9409a::t_52e4c2436a3304 220
+src/application/pipeline.py
+  s_ac327c98f9409a::t_db3f84bb35de63 206-231
+  s_ac327c98f9409a::t_61f509ae64509d 194-198,202
+  s_ac327c98f9409a::t_713b463d6a0e0e 63-87
+  s_ac327c98f9409a::t_9988a18144bf40 339-345
+src/entrypoints/api.py
+  s_ac327c98f9409a::t_964333c8b6ee44 239-241,243,245-246,293-307
+tests/e2e/test_api_quick_generate.py
+  s_ac327c98f9409a::t_4a7771768057fa 39-49,65-66
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.14",
+  "base_commit_sha": "bb5cec59a2a2557ea148cb9491ed0b4afda298e3",
+  "prompts": {},
+  "humans": {
+    "h_0e5a6b3101229c": {
+      "author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_ac327c98f9409a": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_07e8248a3ffeLFYIdyqPWM7mON",
+        "model": "deepseek-v4-flash-free"
+      },
+      "human_author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  }
+}

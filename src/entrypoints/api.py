@@ -38,6 +38,7 @@ from ..domain.models import (
 from ..infra.cache import ContentCache
 from ..infra.llm import LiteLLMClient
 from ..infra.loader import load_config, load_master
+from ..infra.provider_models import get_available_models
 from ..infra.renderer import Renderer
 
 logger = logging.getLogger(__name__)
@@ -359,6 +360,12 @@ async def preview() -> Response:
         content="PNG preview not yet implemented",
         status_code=501,
     )
+
+
+@app.get("/models")
+async def list_models() -> dict:
+    """List available models from all configured LLM providers."""
+    return {"providers": get_available_models()}
 
 
 # ── New agent endpoints ──────────────────────────────────────────────────────

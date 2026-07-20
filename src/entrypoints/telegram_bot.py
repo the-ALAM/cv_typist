@@ -79,7 +79,8 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
         "/help - This help message\n"
         "/edit - Edit your master profile\n"
         "/view - View your master profile summary\n"
-        "/history - View past CV generations\n\n"
+        "/history - View past CV generations\n"
+        "/models - List available models per provider\n\n"
         "**Generation:**\n"
         "- Send a job description as **text** → AI-tailored CV\n"
         "- Use **/cv** → full CV with all experiences (no AI needed)\n\n"
@@ -236,6 +237,58 @@ async def history_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -
             await query.edit_message_text(
                 "❌ An error occurred while downloading your CV. Please try again."
             )
+
+
+async def models_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """List available models per provider."""
+    api_url = get_api_url()
+    await update.message.reply_chat_action("typing")
+
+    async with httpx.AsyncClient(timeout=15.0) as client:
+        try:
+            response = await client.get(f"{api_url}/models")
+            response.raise_for_status()
+            data = response.json()
+        except httpx.HTTPStatusError as exc:
+            await update.message.reply_text(f"❌ API error: {exc.response.status_code}")
+            return
+        except httpx.ConnectError:
+            await update.message.reply_text(
+                "❌ Could not connect to the API server. Please make sure it's running."
+            )
+            return
+        except Exception as exc:
+            logger.error("Failed to fetch models: %s", exc)
+            await update.message.reply_text(f"❌ An error occurred: {exc}")
+            return
+
+    providers = data.get("providers", {})
+    lines = ["🤖 **Available Models**\n"]
+    provider_names = list(providers.keys())
+
+    for name in provider_names:
+        info = providers[name]
+        display_name = name.capitalize()
+        if info.get("configured"):
+            models = info.get("models", [])
+            total = len(models)
+            shown = models[:10]
+            model_lines = "\n".join(f"`{m}`" for m in shown)
+            remainder = total - len(shown)
+            if remainder > 0:
+                model_lines += f"\n...and {remainder} more"
+            lines.append(f"**{display_name}** ✅ ({total} models)\n{model_lines}\n")
+        elif info.get("error"):
+            lines.append(f"**{display_name}** ⚠️ Error: {info['error']}\n")
+        else:
+            lines.append(f"**{display_name}** ❌ Not configured\n")
+
+    text = "\n".join(lines)
+
+    if len(text) > 4096:
+        text = text[:4080] + "\n\n*(truncated — too many models to show)*"
+
+    await update.message.reply_text(text, parse_mode="Markdown")
 
 
 async def cv_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -454,6 +507,7 @@ def main() -> None:
     application.add_handler(CommandHandler("help", help_command))
     application.add_handler(CommandHandler("view", view_command))
     application.add_handler(CommandHandler("history", history_command))
+    application.add_handler(CommandHandler("models", models_command))
     application.add_handler(CommandHandler("cv", cv_command))
 
     # ConversationHandler must be added before generic text handler

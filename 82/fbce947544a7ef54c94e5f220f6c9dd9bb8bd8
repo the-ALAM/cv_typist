@@ -1,0 +1,24 @@
+uv.lock
+  s_78c47bfe8372ad::t_2b234689955612 691,707,709-714
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.14",
+  "base_commit_sha": "82fbce947544a7ef54c94e5f220f6c9dd9bb8bd8",
+  "prompts": {},
+  "humans": {
+    "h_0e5a6b3101229c": {
+      "author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_78c47bfe8372ad": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_084baeb57ffeXOtx0Qx3s1tj8J",
+        "model": "deepseek-v4-flash-free"
+      },
+      "human_author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  }
+}

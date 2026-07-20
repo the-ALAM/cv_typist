@@ -10,8 +10,12 @@ uv sync --group dev
 
 # Copy and configure environment
 cp .env.example .env
-# Edit .env with your OPENAI_API_KEY (only needed for AI features)
+# Edit .env with your LLM API keys (only needed for AI features)
+```
 
+### CLI: Generate a CV
+
+```bash
 # Generate a PDF (no AI — sorts by priority)
 uv run python -m src.entrypoints.cli \
   --master data/master_example.yaml \
@@ -32,6 +36,13 @@ uv run python -m src.entrypoints.cli \
   --jd data/job_description.txt \
   --agentic \
   --output output/resume.pdf
+```
+
+### Dev Server: API + Telegram Bot (auto-reload)
+
+```bash
+# Start both API server and Telegram bot with file-watch auto-restart
+BOT_TOKEN=your_telegram_bot_token uv run python run.py
 ```
 
 The generated PDF appears in `output/resume.pdf`.
@@ -73,9 +84,12 @@ cv_typist/
 │   │   ├── grounding.py # GroundingGuard (hallucination detection)
 │   │   ├── loop_advisor.py  # LoopAdvisor (AI-guided loop decisions)
 │   │   └── cache.py     # File-based content cache
-│   └── entrypoints/     # Thin wrappers (CLI, API)
+│   ├── infra/progress.py# PhaseTracker (tqdm progress, LLM heartbeat timing)
+│   └── entrypoints/     # Thin wrappers (CLI, API, Telegram bot)
 │       ├── cli.py       # Typer CLI
-│       └── api.py       # FastAPI routes
+│       ├── api.py       # FastAPI routes
+│       └── telegram_bot.py  # Telegram bot (python-telegram-bot v21)
+├── run.py               # Dev entrypoint: API + bot with auto-reload
 ├── templates/
 │   └── resume.typ.j2   # Jinja2 + Typst template
 ├── data/
@@ -162,6 +176,33 @@ uv run python -m src.entrypoints.cli \
   --model gpt-4o
 ```
 
+## Telegram Bot
+
+The Telegram bot provides a conversational interface for CV generation.
+
+```bash
+# Start the bot directly
+BOT_TOKEN=your_token uv run python -m src.entrypoints.telegram_bot
+
+# Or use the dev server (API + bot with auto-restart on file changes)
+BOT_TOKEN=your_token uv run python run.py
+```
+
+### Bot Commands
+
+| Command | Description |
+|---------|-------------|
+| `/start` | Welcome message and available commands |
+| `/generate` | Upload master YAML, config YAML, and JD text to generate a CV |
+| `/settings` | Interactive settings panel (model, provider, ports, paths) |
+| `/stop` | Cancel an in-progress generation |
+| `/models` | List available models from your configured providers |
+| `/history` | Show recent generation history |
+| `/cv <filename>` | Download a previously generated CV |
+| `/set model <name>` | Override the LLM model for the next generation |
+| `/set provider <name>` | Override the LLM provider for the next generation |
+| `/help` | Help text and command reference |
+
 ## API Usage
 
 ```bash
@@ -200,6 +241,8 @@ curl http://localhost:8000/history
 | `ACTE_HISTORY_DIR` | No | `output/history` | Generation history storage |
 | `ACTE_TEMPLATES_DIR` | No | `templates` | Jinja2+Typst templates directory |
 | `ACTE_TEMPLATE_NAME` | No | `resume.typ.j2` | Template filename |
+| `BOT_TOKEN` | For Telegram bot | — | Telegram bot token |
+| `API_PORT` | No | `8800` | FastAPI server port |
 
 ## Supported LLM Providers
 
@@ -229,7 +272,7 @@ uv run python -m src.entrypoints.cli \
 # Install dev dependencies
 uv sync --group dev
 
-# Run all tests (140 passing)
+# Run all tests (289 passing)
 uv run pytest tests/ -v
 
 # Run by layer
@@ -237,6 +280,9 @@ uv run pytest tests/domain/ -v             # fast unit tests (zero I/O)
 uv run pytest tests/application/ -v         # loop + pipeline (mocked ports)
 uv run pytest tests/infra/ -v              # infra tests
 uv run pytest tests/e2e/ -v               # phase gate tests
+
+# Dev server (API + bot with auto-reload)
+BOT_TOKEN=your_token uv run python run.py
 
 # Lint
 uv run ruff check src/ tests/
@@ -255,6 +301,9 @@ uv run ruff check src/ tests/ --fix       # auto-fix
 | Data files | PyYAML |
 | API | FastAPI + Uvicorn |
 | AI | LiteLLM |
+| Progress | tqdm |
+| Config | python-dotenv |
+| Bot | python-telegram-bot v21 |
 
 ## Implementation Phases
 
@@ -265,5 +314,6 @@ uv run ruff check src/ tests/ --fix       # auto-fix
 | **3 — AI Integration** | ✅ Done | LLM scoring, rephrasing, grounding guard |
 | **4 — API & Persistence** | ✅ Done | FastAPI endpoints, caching, history |
 | **Agentic Loop** | ✅ Done | AI-guided layout adjustment strategy |
+| **5 — Telegram Bot & Dev Tools** | ✅ Done | Bot UI, `/settings`, `/stop`, `/set`, progress tracker, `run.py` |
 
 See [docs/usage.md](docs/usage.md) for detailed commands and [docs/phases.md](docs/phases.md) for the original design.

@@ -121,6 +121,12 @@ uv run pytest tests/application/test_loop.py::TestHeuristicLoopInterface -v  # s
 uv run ruff check src/ tests/        # check
 uv run ruff check src/ tests/ --fix  # auto-fix
 
+# Dev server (API + Telegram bot with auto-reload)
+BOT_TOKEN=your_token uv run python run.py
+
+# Run Telegram bot directly
+BOT_TOKEN=your_token uv run python -m src.entrypoints.telegram_bot
+
 # Run CLI
 uv run python -m src.entrypoints.cli \
   --master data/master_example.yaml \
@@ -224,6 +230,27 @@ Agent prompts live in `skills/*.md` as reusable markdown. Each file serves dual 
 2. **AI assistant context** — reference with `@skills/ingestion.md` in Claude Code / Cursor
 
 To change an agent's behavior, edit the `## System Prompt` section in the skill file — no Python changes needed. See `skills/README.md` for the full inventory.
+
+## Telegram Bot Features
+
+Telegram bot at `src/entrypoints/telegram_bot.py` provides:
+- `/generate` — upload master/config/JD to generate a CV
+- `/settings` — interactive settings panel (model, provider, ports, paths)
+- `/stop` — cancel an in-flight generation via background task cancellation
+- `/set model <name>` / `/set provider <name>` — override LLM model/provider
+- `run.py` — single entrypoint that runs both API server (uvicorn --reload) and bot
+  with file-watch auto-restart for bot process on .py changes
+
+Model/provider overrides flow from entrypoints through the pipeline to `infra/llm.py`.
+
+## Progress Tracking
+
+`src/infra/progress.py` — `PhaseTracker` provides:
+- Phase context manager with auto-timing (`with tracker.phase("Scoring"):`)
+- LLM heartbeat (`tracker.llm_request()` / `tracker.llm_response()`)
+- tqdm integration for iterables (`tracker.iter("Pruning", items)`)
+- Optional fallback counter when tqdm is not installed
+- All output goes to stderr so stdout stays clean
 
 ## Key constraints / invariants
 

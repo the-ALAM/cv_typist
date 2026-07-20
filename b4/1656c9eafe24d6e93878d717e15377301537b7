@@ -1,0 +1,144 @@
+src/domain/services/master_profile_service.py
+  s_78c47bfe8372ad::t_444831ee68b183 10
+src/infra/jd_parser.py
+  s_78c47bfe8372ad::t_444831ee68b183 44,83,99,102
+src/infra/selection.py
+  s_78c47bfe8372ad::t_2c95d5fbee39dd 77-81,84
+  s_78c47bfe8372ad::t_10239004e058f9 110-112
+  s_78c47bfe8372ad::t_b0a8ecaa2350ef 16,28-30,152,164,188,211,216,220-221
+src/entrypoints/telegram_bot.py
+  s_ac327c98f9409a::t_54d0c4c112ce68 749
+  s_ac327c98f9409a::t_0af4fbd2bddcdf 5,9-11,13-16
+  s_ac327c98f9409a::t_0f377ee0856d91 105,111-119
+  s_ac327c98f9409a::t_efeb7277137061 338,340-369,386,389,393-402,404-408,428,456-511
+  s_ac327c98f9409a::t_7e4511f21737bc 739-743,748,751-753,755-765
+  s_ac327c98f9409a::t_504f615b027e98 325-337,339,370-385,387-388,390-392,403,409-415,417-427,429-455,512-524
+  s_ac327c98f9409a::t_ad5793d3fc7a58 89-91,96-97
+  s_ac327c98f9409a::t_117b3fbc1ea5d2 596-600
+  s_ac327c98f9409a::t_ad2d7e3bfc468c 202
+  s_ac327c98f9409a::t_56736ba1de7d8f 724,727-731
+  s_ac327c98f9409a::t_b3cc80b82fd6a6 25
+  s_ac327c98f9409a::t_495f61501db9d6 528-534,537-541
+  s_ac327c98f9409a::t_175f93b50f3669 137-140,143-147,149-150,153
+  s_ac327c98f9409a::t_0c262746aaaa86 880-881,895
+  s_ac327c98f9409a::t_17a1f2832b1299 416
+  s_ac327c98f9409a::t_e0d7d66e501453 175-177,179-181,183-196,198-201,203-205
+  s_ac327c98f9409a::t_1f5ab362fa20d6 603,616-617,635,640-641
+  s_ac327c98f9409a::t_dd59b3b9013994 858-861
+  s_ac327c98f9409a::t_1410a325cb55d8 45-46
+  s_ac327c98f9409a::t_c769a6c16e035c 604-615,618-634,636-639,642-688,690-705
+  s_ac327c98f9409a::t_68cb9e9f9a680a 689
+  s_ac327c98f9409a::t_e71d504cfd71b2 601-602
+src/infra/progress.py
+  s_78c47bfe8372ad::t_5ba675d2c0c6ac 1-221
+src/infra/llm.py
+  s_78c47bfe8372ad::t_67011b8a7c2d49 106,124
+  s_78c47bfe8372ad::t_6a0b498d92583d 117-120
+  s_78c47bfe8372ad::t_5b38144d4b5513 17,23-24
+  s_78c47bfe8372ad::t_24d1d9742ff523 142-145,160-169,171,173-174,178-187,190-191
+  s_78c47bfe8372ad::t_45ec939874b00d 25
+src/entrypoints/cli.py
+  s_78c47bfe8372ad::t_3467247af0a057 50-55
+  s_78c47bfe8372ad::t_aad8e484cb50f3 294
+  s_78c47bfe8372ad::t_cb18fea8cd7ec2 447
+  s_78c47bfe8372ad::t_b9e4200913feb2 331-333,376
+  s_78c47bfe8372ad::t_b693162937cf70 473-485,489-501,514-517,524
+  s_78c47bfe8372ad::t_a09004b437daf9 22-23
+  s_78c47bfe8372ad::t_f3df454769a0a6 169
+  s_78c47bfe8372ad::t_e2042f923de01d 549-551,584
+  s_78c47bfe8372ad::t_e21fe3c4d47fcd 91-93
+  s_78c47bfe8372ad::t_7fce130867c6a7 98-103,115,156-157,170,228,242-253,257-269,284-287
+  s_78c47bfe8372ad::t_d83adf8dadac01 334-339,346-347,357-361,377
+  s_78c47bfe8372ad::t_4bcfd4d2cbc13c 19-20,30,36-47
+  s_78c47bfe8372ad::t_c083f1f3f2c64f 48-49
+pyproject.toml
+  s_78c47bfe8372ad::t_b378b28bbe6ce5 19
+  s_ac327c98f9409a::t_5e2ce0489f893e 18
+src/domain/actions.py
+  s_78c47bfe8372ad::t_444831ee68b183 35,43,52,62,71-77
+src/infra/grounding.py
+  s_78c47bfe8372ad::t_444831ee68b183 84,97,99,122,126
+src/infra/skill_loader.py
+  s_78c47bfe8372ad::t_444831ee68b183 66
+src/application/agentic_loop.py
+  s_78c47bfe8372ad::t_1f9c75074646a5 24,38-40,63,68,79-83,88-90,134-136,144-146,151-154,160-162,167-169,228-230,235-237,246-248,255-258,265,275-277,284-286
+src/domain/exceptions.py
+  s_78c47bfe8372ad::t_444831ee68b183 18,26,37,48,55
+  s_78c47bfe8372ad::t_890e04beabeb83 63
+src/infra/loop_advisor.py
+  s_78c47bfe8372ad::t_444831ee68b183 39,85,102-107
+src/infra/keyword_optimizer.py
+  s_78c47bfe8372ad::t_444831ee68b183 129,142,160,179,184,196
+src/infra/summary_writer.py
+  s_78c47bfe8372ad::t_444831ee68b183 29,93
+src/infra/template_selector.py
+  s_78c47bfe8372ad::t_444831ee68b183 21-35,40-50,55-64,69-79,111
+run.py
+  s_ac327c98f9409a::t_19c77336c6a0d6 1-16,18-35,37-173
+  s_ac327c98f9409a::t_27003f415f33c2 36
+  s_ac327c98f9409a::t_1e0b051b27ff3e 17
+src/infra/gap_analysis.py
+  s_78c47bfe8372ad::t_444831ee68b183 97,122,134
+src/infra/renderer.py
+  s_78c47bfe8372ad::t_444831ee68b183 93
+src/infra/bullet_enhancer.py
+  s_78c47bfe8372ad::t_444831ee68b183 42,84,92,106,115,120,122,127,129
+src/infra/section_orderer.py
+  s_78c47bfe8372ad::t_444831ee68b183 54-62,83-91
+src/application/loop.py
+  s_78c47bfe8372ad::t_cb269360df57d2 18,32-34,55-57,59,80-84,105-107,115,154,184-186,207,212-214,222,233-235
+  s_78c47bfe8372ad::t_f5fdb777843fd8 7,89-90,93-98,126-131,173-176,193,195-197
+src/entrypoints/api.py
+  s_ac327c98f9409a::t_832aace69564b2 500-503
+  s_ac327c98f9409a::t_809577e5a426e3 256-262
+  s_ac327c98f9409a::t_dcda049c193c0e 113-120
+src/infra/cover_letter.py
+  s_78c47bfe8372ad::t_444831ee68b183 105,115
+src/application/pipeline.py
+  s_78c47bfe8372ad::t_a8c2afeb3ccfc5 54-57,60
+  s_78c47bfe8372ad::t_e79b31df8a3f29 132,138-145,148-149,173,175-178
+  s_78c47bfe8372ad::t_758db284ae7d42 94,108-109
+  s_78c47bfe8372ad::t_5c6d6e1a9c0126 225-226,229-234,238-244,248-253,257-263
+  s_78c47bfe8372ad::t_cba25c401aff0a 19,46-48,154,168,170-172,303-305
+  s_78c47bfe8372ad::t_e2e8ce60af3cbb 16-17
+  s_78c47bfe8372ad::t_3329c8fee88d0a 63-66
+  s_78c47bfe8372ad::t_0a599fa88e7e63 287
+  s_78c47bfe8372ad::t_269b81f797f42d 61-62
+.gitignore
+  s_ac327c98f9409a::t_3b3691bb998c32 20-21
+src/domain/types.py
+  s_78c47bfe8372ad::t_444831ee68b183 16,18
+src/infra/ingestion.py
+  s_78c47bfe8372ad::t_444831ee68b183 82,133
+uv.lock
+  s_ac327c98f9409a::t_acacdf49221b4c 253,256,277,280
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.14",
+  "base_commit_sha": "b41656c9eafe24d6e93878d717e15377301537b7",
+  "prompts": {},
+  "humans": {
+    "h_0e5a6b3101229c": {
+      "author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_78c47bfe8372ad": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_084baeb57ffeXOtx0Qx3s1tj8J",
+        "model": "deepseek-v4-flash-free"
+      },
+      "human_author": "the_alam <dev.alameldeen@gmail.com>"
+    },
+    "s_ac327c98f9409a": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_07e8248a3ffeLFYIdyqPWM7mON",
+        "model": "deepseek-v4-flash-free"
+      },
+      "human_author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  }
+}

@@ -60,6 +60,31 @@ def _make_selection_agent(  # noqa: ANN202
     return SelectionAgent(llm=llm, progress_tracker=progress_tracker)
 
 
+def _make_effective_llm(  # noqa: ANN202
+    base_llm: LLMClientPort,
+    model: str | None = None,
+    provider: str | None = None,
+    api_base: str | None = None,
+) -> LLMClientPort:
+    """Return an overridden LLM client if *model* or *provider* is set,
+    otherwise return *base_llm* unchanged.
+
+    Lazy-imports ``LiteLLMClient`` so this function stays safe in the
+    ``application/`` layer at module level.
+    """
+    if model is None and provider is None and api_base is None:
+        return base_llm
+    from ..infra.llm import LiteLLMClient
+
+    return LiteLLMClient(
+        model=model or "gpt-4o-mini",
+        provider=provider,
+        api_base=api_base,
+        timeout=getattr(base_llm, "_timeout", 30.0),
+        progress_tracker=getattr(base_llm, "_progress", None),
+    )
+
+
 @contextmanager
 def _noop_phase() -> Iterator[None]:
     """No-op phase context manager for when no progress tracker is configured."""
@@ -166,16 +191,44 @@ class Pipeline:
         if config.agentic_loop and self._advisor is not None:
             from .agentic_loop import AgenticLoop
 
+            effective_llm = _make_effective_llm(
+                self._llm,
+                model=config.model,
+                provider=config.provider,
+            )
             agentic = AgenticLoop(
                 renderer=self._renderer,
                 advisor=self._advisor,
-                llm=self._llm,
+                llm=effective_llm,
                 progress_tracker=self._progress,
             )
             with p.phase("Agentic layout loop") if p is not None else _noop_phase():
-                return agentic.run(resolved, config, tmp_dir)
-        with p.phase("Fitting layout (heuristic loop)") if p is not None else _noop_phase():
-            return self._loop.run(resolved, config, tmp_dir)
+                artifact = agentic.run(resolved, config, tmp_dir)
+        else:
+            with p.phase("Fitting layout (heuristic loop)") if p is not None else _noop_phase():
+                artifact = self._loop.run(resolved, config, tmp_dir)
+
+        # Cover letter
+        if config.generate_cover_letter and self._cover_letter is not None:
+            with p.phase("Generating cover letter") if p is not None else _noop_phase():
+                try:
+                    cl = self._cover_letter.generate(resolved, parsed_jd)
+                    artifact = artifact.model_copy(update={"cover_letter": cl})
+                    logger.info("Cover letter generated")
+                except Exception as exc:
+                    logger.warning("Cover letter generation failed: %s", exc)
+
+        # Gap report
+        if config.gap_report and self._gap_analysis is not None and parsed_jd is not None:
+            with p.phase("Running gap analysis") if p is not None else _noop_phase():
+                try:
+                    report = self._gap_analysis.analyze(master, parsed_jd)
+                    artifact = artifact.model_copy(update={"gap_report": report})
+                    logger.info("Gap analysis complete: %.1f%% match", report.overall_match_pct)
+                except Exception as exc:
+                    logger.warning("Gap analysis failed: %s", exc)
+
+        return artifact
 
     def parse_jd(self, raw_jd: str) -> ParsedJD | None:
         """Parse a JD and return structured result. None if no parser available."""
@@ -283,8 +336,13 @@ class Pipeline:
             except Exception as exc:
                 logger.warning("Cache read failed: %s", exc)
 
-        # Cache miss — run SelectionAgent
-        agent = _make_selection_agent(self._llm, progress_tracker=self._progress)
+        # Cache miss — run SelectionAgent with effective LLM (may override model/provider)
+        effective_llm = _make_effective_llm(
+            self._llm,
+            model=config.model,
+            provider=config.provider,
+        )
+        agent = _make_selection_agent(effective_llm, progress_tracker=self._progress)
         resolved = agent.select(master, job_description, config)
 
         # Store in cache

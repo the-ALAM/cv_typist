@@ -236,12 +236,14 @@ async def generate(request: GenerateRequest) -> Response:
     )
 
 
-@app.post("/quick-generate", response_class=Response)
-async def quick_generate(request: QuickGenerateRequest) -> Response:
-    """Quick CV generation using default master+config. Returns PDF bytes + X-Job-Id.
+@app.post("/quick-generate")
+async def quick_generate(request: QuickGenerateRequest) -> dict:
+    """Quick CV generation using default master+config.
 
-    Falls back to non-AI rendering if the LLM is not available.
+    Returns JSON with base64-encoded PDF, plus optional cover_letter and gap_report.
     """
+    import base64
+
     pipeline = _get_pipeline()
     master = load_master(
         Path(
@@ -288,14 +290,21 @@ async def quick_generate(request: QuickGenerateRequest) -> Response:
     job_id = uuid.uuid4().hex[:12]
     _write_history(job_id, master, config, jd, artifact)
 
-    return Response(
-        content=artifact.pdf_bytes,
-        media_type="application/pdf",
-        headers={
-            "X-Job-Id": job_id,
-            "X-Page-Count": str(artifact.final_page_count),
-        },
-    )
+    result: dict = {
+        "job_id": job_id,
+        "page_count": artifact.final_page_count,
+        "pdf_base64": base64.b64encode(artifact.pdf_bytes).decode("ascii"),
+        "cover_letter": None,
+        "gap_report": None,
+    }
+
+    if artifact.cover_letter is not None:
+        result["cover_letter"] = artifact.cover_letter.model_dump(mode="json")
+
+    if artifact.gap_report is not None:
+        result["gap_report"] = artifact.gap_report.model_dump(mode="json")
+
+    return result
 
 
 @app.get("/download/{job_id}")

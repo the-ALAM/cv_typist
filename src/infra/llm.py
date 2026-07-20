@@ -95,7 +95,7 @@ class LiteLLMClient:
 
     def __init__(
         self,
-        model: str = "gpt-4o-mini",
+        model: str | None = None,
         timeout: float = 30.0,
         max_retries: int = 2,
         _sleep_fn: callable | None = None,  # noqa: ANN401
@@ -112,12 +112,17 @@ class LiteLLMClient:
         self._api_base = api_base
         if provider == "lmstudio" and api_base is None:
             self._api_base = "http://localhost:1234/v1"
-        self._model = model
-        if provider is not None and "/" not in model:
+
+        # Resolve model from arg → env var → hardcoded default
+        resolved_model: str = model or os.environ.get("ACTE_DEFAULT_MODEL") or "gpt-4o-mini"
+        resolved_provider: str | None = provider or os.environ.get("ACTE_DEFAULT_PROVIDER")
+
+        self._model = resolved_model
+        if resolved_provider is not None and "/" not in resolved_model:
             # LM Studio uses OpenAI-compatible API — prefix with openai/
             # so LiteLLM routes correctly with the custom api_base.
-            _prefix = "openai" if provider == "lmstudio" else provider
-            self._model = f"{_prefix}/{model}"
+            _prefix = "openai" if resolved_provider == "lmstudio" else resolved_provider
+            self._model = f"{_prefix}/{resolved_model}"
         self._timeout = timeout
         self._max_retries = max_retries
         self._sleep = _sleep_fn or time.sleep

@@ -82,6 +82,15 @@ class TailoredConfig(BaseModel):
     )
     generate_summary: bool = False
     generate_cover_letter: bool = False
+    gap_report: bool = False
+    model: str | None = Field(
+        default=None,
+        description="Override the LLM model name (e.g. 'gpt-4o-mini', 'openai/gpt-oss-20b')",
+    )
+    provider: str | None = Field(
+        default=None,
+        description="Override the LLM provider (e.g. 'lmstudio', 'openai', 'anthropic')",
+    )
 
 
 class ResolvedContent(BaseModel):
@@ -146,6 +155,8 @@ class GenerationArtifact(BaseModel):
     final_layout: LayoutParams
     action_log: list[dict] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
+    cover_letter: CoverLetterContent | None = None
+    gap_report: GapReport | None = None
 
 
 # ── Agent skill models ────────────────────────────────────────────────────────

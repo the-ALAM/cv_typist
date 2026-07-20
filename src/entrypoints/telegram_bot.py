@@ -138,6 +138,8 @@ async def process_job_description(
 
     Designed to be run as an asyncio.Task so /stop can cancel it.
     """
+    import base64
+
     api_url = get_api_url()
 
     # Build request payload with user's generation settings
@@ -154,8 +156,9 @@ async def process_job_description(
             )
             response.raise_for_status()
 
-            job_id = response.headers.get("X-Job-Id", "unknown")
-            pdf_bytes = response.content
+            data = response.json()
+            job_id = data.get("job_id", "unknown")
+            pdf_bytes = base64.b64decode(data["pdf_base64"])
 
             # Store in user history
             ts = datetime.now(UTC).isoformat()
@@ -171,6 +174,49 @@ async def process_job_description(
                 document=pdf_file,
                 caption=f"✅ Your tailored CV is ready! (Job #{job_id[:8]})",
             )
+
+            # Send cover letter if generated
+            cover_letter = data.get("cover_letter")
+            if cover_letter and cover_letter.get("body"):
+                lines = ["✉️ **Cover Letter**\n"]
+                if cover_letter.get("company") or cover_letter.get("role"):
+                    parts = []
+                    if cover_letter.get("role"):
+                        parts.append(cover_letter["role"])
+                    if cover_letter.get("company"):
+                        parts.append(f"@ {cover_letter['company']}")
+                    lines.append(f"*{' '.join(parts)}*\n")
+                lines.append(cover_letter["body"])
+                text = "\n".join(lines)
+                # Telegram has a 4096-char limit per message
+                if len(text) > 4000:
+                    text = text[:4000] + "\n\n*(truncated — cover letter too long)*"
+                await update.message.reply_text(text, parse_mode="Markdown")
+
+            # Send gap report if generated
+            gap_report = data.get("gap_report")
+            if gap_report and gap_report.get("items"):
+                items = gap_report["items"]
+                match_pct = gap_report.get("overall_match_pct", 0)
+                lines = [f"📊 **Gap Analysis — {match_pct:.0f}% Overall Match**\n"]
+                for item in items[:10]:  # show top 10 gaps
+                    status_emoji = {
+                        "matched": "✅",
+                        "partial": "⚠️",
+                        "unmatched": "❌",
+                    }.get(item.get("status", ""), "•")
+                    lines.append(f"{status_emoji} **{item['requirement']}**")
+                    if item.get("evidence"):
+                        lines.append(f"   _{item['evidence']}_")
+                    if item.get("suggestion"):
+                        lines.append(f"   💡 {item['suggestion']}")
+                remaining = len(items) - 10
+                if remaining > 0:
+                    lines.append(f"\n...and {remaining} more items")
+                text = "\n".join(lines)
+                if len(text) > 4000:
+                    text = text[:4000] + "\n\n*(truncated)*"
+                await update.message.reply_text(text, parse_mode="Markdown")
 
     except httpx.HTTPStatusError as exc:
         status = exc.response.status_code

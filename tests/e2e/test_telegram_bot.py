@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
 from unittest.mock import ANY, AsyncMock, MagicMock, patch
 
 import pytest
@@ -152,6 +151,8 @@ class TestTelegramBot:
     @pytest.mark.asyncio
     async def test_process_job_description_saves_history(self) -> None:
         """Test that process_job_description saves entry to user_data history."""
+        import base64
+
         from src.entrypoints.telegram_bot import process_job_description
 
         update = AsyncMock()
@@ -162,8 +163,13 @@ class TestTelegramBot:
 
         mock_response = MagicMock()
         mock_response.status_code = 200
-        mock_response.headers = {"X-Job-Id": "test_job_123"}
-        mock_response.content = b"%PDF-1.4 mock"
+        mock_response.json.return_value = {
+            "job_id": "test_job_123",
+            "page_count": 1,
+            "pdf_base64": base64.b64encode(b"%PDF-1.4 mock").decode("ascii"),
+            "cover_letter": None,
+            "gap_report": None,
+        }
         mock_response.raise_for_status = MagicMock()
 
         with patch("src.entrypoints.telegram_bot.httpx.AsyncClient") as mock_client_cls:

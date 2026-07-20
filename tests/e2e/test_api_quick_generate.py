@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import os
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -11,7 +10,6 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 
 from src.application.pipeline import Pipeline
-from src.domain.models import ExperienceItem, MasterExperience, TailoredConfig
 
 
 def _mock_pipeline() -> Pipeline:
@@ -38,11 +36,17 @@ class TestQuickGenerate:
                 json={"job_description": "Senior Python engineer at fintech"},
             )
         assert resp.status_code == 200
-        assert resp.headers["content-type"] == "application/pdf"
-        assert "X-Job-Id" in resp.headers
-        assert len(resp.headers["X-Job-Id"]) == 12
-        assert resp.headers["X-Page-Count"] == "1"
-        assert resp.content == b"%PDF-1.4 mock"
+        data = resp.json()
+        assert data["job_id"]
+        assert len(data["job_id"]) == 12
+        assert data["page_count"] == 1
+        assert data["pdf_base64"]
+        assert data["cover_letter"] is None
+        assert data["gap_report"] is None
+        # Decode and verify PDF bytes
+        import base64
+
+        assert base64.b64decode(data["pdf_base64"]) == b"%PDF-1.4 mock"
 
     @pytest.mark.asyncio
     async def test_quick_generate_writes_history(self, tmp_path: Path) -> None:
@@ -58,7 +62,8 @@ class TestQuickGenerate:
                 json={"job_description": "Data scientist role"},
             )
         assert resp.status_code == 200
-        job_id = resp.headers["X-Job-Id"]
+        data = resp.json()
+        job_id = data["job_id"]
         history_dir = tmp_path / "history"
         assert history_dir.exists()
         matching = list(history_dir.glob(f"*_{job_id}"))

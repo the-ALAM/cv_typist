@@ -18,27 +18,65 @@ logger = logging.getLogger(__name__)
 _TEMPLATE_RULES: list[tuple[set[str], str]] = [
     # ATS-friendly for corporate, enterprise, traditional industries
     (
-        {"enterprise", "corporate", "bank", "finance", "insurance", "compliance",
-         "government", "healthcare", "pharmaceutical", "legal", "consulting",
-         "ats", "applicant tracking"},
+        {
+            "enterprise",
+            "corporate",
+            "bank",
+            "finance",
+            "insurance",
+            "compliance",
+            "government",
+            "healthcare",
+            "pharmaceutical",
+            "legal",
+            "consulting",
+            "ats",
+            "applicant tracking",
+        },
         "ats-friendly-resume/main.typ",
     ),
     # Finely-crafted for creative, design-focused roles
     (
-        {"design", "creative", "ux", "ui", "product design", "brand",
-         "graphic", "art director", "visual"},
+        {
+            "design",
+            "creative",
+            "ux",
+            "ui",
+            "product design",
+            "brand",
+            "graphic",
+            "art director",
+            "visual",
+        },
         "finely-crafted-cv/main.typ",
     ),
     # Clickworthy for startup, marketing, growth roles
     (
-        {"startup", "growth", "marketing", "social media", "content",
-         "evangelist", "community", "developer relations"},
+        {
+            "startup",
+            "growth",
+            "marketing",
+            "social media",
+            "content",
+            "evangelist",
+            "community",
+            "developer relations",
+        },
         "clickworthy-resume/resume.typ",
     ),
     # Basic resume for academic, research roles
     (
-        {"research", "academic", "professor", "phd", "postdoc", "scientist",
-         "laboratory", "university", "publication"},
+        {
+            "research",
+            "academic",
+            "professor",
+            "phd",
+            "postdoc",
+            "scientist",
+            "laboratory",
+            "university",
+            "publication",
+        },
         "basic-resume/main.typ",
     ),
 ]
@@ -70,9 +108,7 @@ class TemplateSelector:
                 best_score = score
                 best_template = template
 
-        logger.debug(
-            "Template selection: score=%d, template=%s", best_score, best_template
-        )
+        logger.debug("Template selection: score=%d, template=%s", best_score, best_template)
         return best_template
 
     def _extract_terms(self, parsed_jd: ParsedJD) -> set[str]:

@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import logging
+from typing import TYPE_CHECKING
 
 from ..application.ports import LLMClientPort
 from ..domain.models import (
@@ -23,6 +24,9 @@ from ..domain.models import (
 )
 from .grounding import GroundingGuard
 from .skill_loader import load_skill_prompt_or_default
+
+if TYPE_CHECKING:
+    from .progress import PhaseTracker
 
 logger = logging.getLogger(__name__)
 
@@ -70,9 +74,14 @@ class SelectionAgent:
         resolved = agent.select(master, jd_text, config)
     """
 
-    def __init__(self, llm: LLMClientPort) -> None:
+    def __init__(
+        self,
+        llm: LLMClientPort,
+        progress_tracker: PhaseTracker | None = None,
+    ) -> None:
         self._llm = llm
         self._guard = GroundingGuard(llm=llm)
+        self._progress = progress_tracker
 
     def select(
         self,
@@ -98,7 +107,9 @@ class SelectionAgent:
         warnings: list[str] = []
         if config.allow_rephrasing:
             rephrased_items: list[ExperienceItem] = []
-            for item in scored_items:
+            p = self._progress
+            _items = p.iter("Rephrasing bullets", scored_items) if p else scored_items
+            for item in _items:
                 new_bullets = self._rephrase_bullets(item, job_description)
                 if new_bullets is not None:
                     candidate = item.model_copy(update={"bullets": new_bullets})
@@ -138,9 +149,7 @@ class SelectionAgent:
             metadata={"warnings": "; ".join(warnings)} if warnings else {},
         )
 
-    def _score_experiences(
-        self, experiences: list[ExperienceItem], jd: str
-    ) -> dict[str, float]:
+    def _score_experiences(self, experiences: list[ExperienceItem], jd: str) -> dict[str, float]:
         """Score each experience against the JD via LLM.
 
         Returns dict mapping experience ID to score in [0.0, 1.0].
@@ -152,10 +161,7 @@ class SelectionAgent:
             summary += "Bullets: " + "; ".join(exp.bullets)
             exp_summaries.append(summary)
 
-        user_msg = (
-            f"Job Description:\n{jd}\n\n"
-            f"Experiences:\n" + "\n".join(exp_summaries)
-        )
+        user_msg = f"Job Description:\n{jd}\n\nExperiences:\n" + "\n".join(exp_summaries)
 
         for attempt in range(2):
             try:
@@ -179,9 +185,7 @@ class SelectionAgent:
 
         return {exp.id: 0.0 for exp in experiences}  # unreachable but satisfies type checker
 
-    def _rephrase_bullets(
-        self, item: ExperienceItem, jd: str
-    ) -> list[str] | None:
+    def _rephrase_bullets(self, item: ExperienceItem, jd: str) -> list[str] | None:
         """Rephrase bullets for a single experience item.
 
         Returns rephrased bullets list, or None if rephrasing fails.
@@ -204,19 +208,17 @@ class SelectionAgent:
                     raise ValueError(f"Expected JSON array, got {type(rephrased).__name__}")
                 if len(rephrased) != len(item.bullets):
                     raise ValueError(
-                        f"Bullet count mismatch: got {len(rephrased)}, "
-                        f"expected {len(item.bullets)}"
+                        f"Bullet count mismatch: got {len(rephrased)}, expected {len(item.bullets)}"
                     )
                 return [str(b) for b in rephrased]
             except Exception as exc:
                 if attempt == 0:
-                    logger.warning(
-                        "Rephrasing parse failed for %s, retrying: %s", item.id, exc
-                    )
+                    logger.warning("Rephrasing parse failed for %s, retrying: %s", item.id, exc)
                     continue
                 logger.warning(
                     "Rephrasing failed for %s after retry: %s — keeping originals",
-                    item.id, exc,
+                    item.id,
+                    exc,
                 )
                 return None
 

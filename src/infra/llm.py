@@ -14,10 +14,14 @@ from __future__ import annotations
 import logging
 import os
 import time
+from typing import TYPE_CHECKING
 
 import litellm
 
 from ..domain.exceptions import SelectionError
+
+if TYPE_CHECKING:
+    from .progress import PhaseTracker
 
 logger = logging.getLogger(__name__)
 
@@ -99,6 +103,7 @@ class LiteLLMClient:
         api_key: str | None = None,
         env_var_name: str | None = None,
         api_base: str | None = None,
+        progress_tracker: PhaseTracker | None = None,
     ) -> None:
         _ensure_patches_applied()
         self._api_key = api_key
@@ -109,10 +114,14 @@ class LiteLLMClient:
             self._api_base = "http://localhost:1234/v1"
         self._model = model
         if provider is not None and "/" not in model:
-            self._model = f"{provider}/{model}"
+            # LM Studio uses OpenAI-compatible API — prefix with openai/
+            # so LiteLLM routes correctly with the custom api_base.
+            _prefix = "openai" if provider == "lmstudio" else provider
+            self._model = f"{_prefix}/{model}"
         self._timeout = timeout
         self._max_retries = max_retries
         self._sleep = _sleep_fn or time.sleep
+        self._progress = progress_tracker
 
     def complete(self, system: str, user: str) -> str:
         """Send a chat-completion request. Returns raw assistant message text.
@@ -130,6 +139,10 @@ class LiteLLMClient:
 
         last_error: Exception | None = None
         for attempt in range(self._max_retries + 1):
+            # Heartbeat before call
+            if self._progress is not None:
+                self._progress.llm_request(attempt + 1, self._max_retries)
+            call_start = time.monotonic()
             try:
                 kwargs = dict(
                     model=self._model,
@@ -144,20 +157,38 @@ class LiteLLMClient:
                 content = response.choices[0].message.content
                 if not content or not content.strip():
                     raise SelectionError("LLM returned empty response")
+
+                # Success
+                if self._progress is not None:
+                    self._progress.llm_response(success=True)
+                elapsed = time.monotonic() - call_start
+                logger.info(
+                    "LLM call succeeded in %.1fs (model=%s)",
+                    elapsed,
+                    self._model,
+                )
                 return content.strip()
+
             except SelectionError:
+                if self._progress is not None:
+                    self._progress.llm_response(success=False)
                 raise
             except Exception as exc:
                 last_error = exc
+                elapsed = time.monotonic() - call_start
+                logger.warning(
+                    "LLM call failed after %.1fs (attempt %d/%d): %s",
+                    elapsed,
+                    attempt + 1,
+                    self._max_retries + 1,
+                    exc,
+                )
+                if self._progress is not None:
+                    self._progress.llm_response(success=False)
                 if attempt < self._max_retries:
                     wait = 2**attempt
-                    logger.warning(
-                        "LLM call failed (attempt %d/%d): %s — retrying in %ds",
-                        attempt + 1,
-                        self._max_retries + 1,
-                        exc,
-                        wait,
-                    )
+                    if self._progress is not None:
+                        self._progress.llm_retry(attempt + 1, self._max_retries, wait)
                     self._sleep(wait)
 
         raise SelectionError(

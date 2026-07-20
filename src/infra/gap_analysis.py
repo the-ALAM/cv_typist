@@ -94,9 +94,7 @@ class GapAnalysisAgent:
             text = re.sub(r"\n?```\s*$", "", text)
         return text.strip()
 
-    def _build_user_message(
-        self, master: MasterExperience, parsed_jd: ParsedJD
-    ) -> str:
+    def _build_user_message(self, master: MasterExperience, parsed_jd: ParsedJD) -> str:
         """Build user prompt from master experience and parsed JD."""
         parts: list[str] = []
 
@@ -121,8 +119,7 @@ class GapAnalysisAgent:
             keywords = ", ".join(exp.keywords) if exp.keywords else "N/A"
             bullets = "; ".join(exp.bullets[:2])
             exp_summaries.append(
-                f"- {exp.role} at {exp.company} ({exp.date}): {bullets} "
-                f"[Keywords: {keywords}]"
+                f"- {exp.role} at {exp.company} ({exp.date}): {bullets} [Keywords: {keywords}]"
             )
         if exp_summaries:
             parts.append("Candidate Experiences:\n" + "\n".join(exp_summaries))
@@ -134,9 +131,7 @@ class GapAnalysisAgent:
             parts.append(f"Skills: {skills_str}")
 
         if master.education:
-            edu_str = "; ".join(
-                f"{e.degree} from {e.institution}" for e in master.education
-            )
+            edu_str = "; ".join(f"{e.degree} from {e.institution}" for e in master.education)
             parts.append(f"Education: {edu_str}")
 
         return "\n\n".join(parts)

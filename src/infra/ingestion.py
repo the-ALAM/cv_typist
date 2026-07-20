@@ -79,9 +79,7 @@ _FALLBACK_INGESTION_PROMPT = (
     "6. Return ONLY valid JSON. No explanation, no markdown."
 )
 
-INGESTION_SYSTEM_PROMPT = load_skill_prompt_or_default(
-    "ingestion", _FALLBACK_INGESTION_PROMPT
-)
+INGESTION_SYSTEM_PROMPT = load_skill_prompt_or_default("ingestion", _FALLBACK_INGESTION_PROMPT)
 
 
 def extract_text_from_pdf(pdf_path: str) -> str:
@@ -132,9 +130,7 @@ class IngestionAgent:
                 if attempt == 0:
                     logger.warning("Ingestion parse failed, retrying: %s", exc)
                     continue
-                raise IngestionError(
-                    f"Failed to parse resume text after retry: {exc}"
-                ) from exc
+                raise IngestionError(f"Failed to parse resume text after retry: {exc}") from exc
 
         raise IngestionError("Ingestion failed after all attempts")  # unreachable
 

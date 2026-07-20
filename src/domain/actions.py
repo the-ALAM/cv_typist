@@ -32,6 +32,7 @@ class PruneAction:
 @dataclass(frozen=True)
 class NoOpAction:
     """Emitted when a step has no further moves available."""
+
     kind: Literal["noop"] = "noop"
     reason: str = ""
 
@@ -39,6 +40,7 @@ class NoOpAction:
 @dataclass(frozen=True)
 class PruneSectionAction:
     """Prune an entire named template section (experiences, projects, education, skills)."""
+
     kind: Literal["prune_section"] = "prune_section"
     section: str = ""
     pruning_score: float = 0.0
@@ -47,6 +49,7 @@ class PruneSectionAction:
 @dataclass(frozen=True)
 class PruneBulletAction:
     """Prune a single bullet from an ExperienceItem."""
+
     kind: Literal["prune_bullet"] = "prune_bullet"
     experience_id: str = ""
     bullet_index: int = 0
@@ -56,6 +59,7 @@ class PruneBulletAction:
 @dataclass(frozen=True)
 class RephraseBulletAction:
     """AI shortened a bullet to save space."""
+
     kind: Literal["rephrase_bullet"] = "rephrase_bullet"
     experience_id: str = ""
     bullet_index: int = 0
@@ -64,6 +68,11 @@ class RephraseBulletAction:
 
 
 Action = Union[
-    SpacingAction, FontAction, PruneAction, NoOpAction,
-    PruneSectionAction, PruneBulletAction, RephraseBulletAction,
+    SpacingAction,
+    FontAction,
+    PruneAction,
+    NoOpAction,
+    PruneSectionAction,
+    PruneBulletAction,
+    RephraseBulletAction,
 ]

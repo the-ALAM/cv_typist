@@ -26,9 +26,7 @@ _FALLBACK_SUMMARY_PROMPT = (
     "5. Return ONLY the summary text. No explanation, no quotes, no markdown."
 )
 
-SUMMARY_SYSTEM_PROMPT = load_skill_prompt_or_default(
-    "summary_writer", _FALLBACK_SUMMARY_PROMPT
-)
+SUMMARY_SYSTEM_PROMPT = load_skill_prompt_or_default("summary_writer", _FALLBACK_SUMMARY_PROMPT)
 
 
 class SummaryWriter:
@@ -92,9 +90,7 @@ class SummaryWriter:
         exp_summaries = []
         for exp in content.experiences[:5]:  # top 5 most relevant
             bullets_str = "; ".join(exp.bullets[:3])
-            exp_summaries.append(
-                f"- {exp.role} at {exp.company} ({exp.date}): {bullets_str}"
-            )
+            exp_summaries.append(f"- {exp.role} at {exp.company} ({exp.date}): {bullets_str}")
         if exp_summaries:
             parts.append("Key Experiences:\n" + "\n".join(exp_summaries))
 

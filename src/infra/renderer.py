@@ -90,11 +90,7 @@ class Renderer:
                 f"Template {self._template_name!r} not found in {self._templates_dir}"
             ) from exc
         try:
-            personal = (
-                content.personal.model_dump()
-                if content.personal is not None
-                else None
-            )
+            personal = content.personal.model_dump() if content.personal is not None else None
             projects = (
                 [proj.model_dump() for proj in content.projects]
                 if content.projects is not None

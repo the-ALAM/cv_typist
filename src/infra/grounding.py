@@ -81,9 +81,7 @@ class GroundingGuard:
         for exp in resolved.experiences:
             original = source_map.get(exp.id)
             if original is None:
-                raise GroundingError(
-                    f"Experience {exp.id!r} not found in source master"
-                )
+                raise GroundingError(f"Experience {exp.id!r} not found in source master")
             if len(exp.bullets) != len(original.bullets):
                 raise GroundingError(
                     f"Experience {exp.id!r}: bullet count changed from "
@@ -96,13 +94,9 @@ class GroundingGuard:
                     continue
                 is_valid, reason = self.validate_bullet(orig_bullet, new_bullet)
                 if not is_valid:
-                    raise GroundingError(
-                        f"Experience {exp.id!r}, bullet {i}: {reason}"
-                    )
+                    raise GroundingError(f"Experience {exp.id!r}, bullet {i}: {reason}")
 
-    def validate_bullet(
-        self, original: str, rephrased: str
-    ) -> tuple[bool, str]:
+    def validate_bullet(self, original: str, rephrased: str) -> tuple[bool, str]:
         """Validate a single bullet rephrase.
 
         Returns (is_valid, reason). is_valid=False means the rephrased
@@ -125,15 +119,11 @@ class GroundingGuard:
 
             removed = orig_set - new_set
             if removed:
-                return False, (
-                    f"Protected {cat} entity removed: {removed!r}"
-                )
+                return False, (f"Protected {cat} entity removed: {removed!r}")
 
             invented = new_set - orig_set
             if invented:
-                return False, (
-                    f"Protected {cat} entity invented: {invented!r}"
-                )
+                return False, (f"Protected {cat} entity invented: {invented!r}")
 
         return True, ""
 

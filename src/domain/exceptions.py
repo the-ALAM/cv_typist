@@ -15,12 +15,14 @@ class ACTEError(Exception):
 
 # ── Layout / loop ──────────────────────────────────────────────────────────────
 
+
 class LayoutError(ACTEError):
     """Raised when the heuristic loop exhausts all adjustment steps and still
     cannot fit the content within TailoredConfig.max_pages."""
 
 
 # ── Rendering / compilation ────────────────────────────────────────────────────
+
 
 class RenderError(ACTEError):
     """Raised when Jinja2 templating or Typst compilation fails."""
@@ -32,6 +34,7 @@ class TemplateNotFoundError(RenderError):
 
 # ── AI / selection ─────────────────────────────────────────────────────────────
 
+
 class SelectionError(ACTEError):
     """Raised when the SelectionAgent fails to rank or return valid content."""
 
@@ -42,11 +45,13 @@ class GroundingError(ACTEError):
 
 # ── Persistence / cache ────────────────────────────────────────────────────────
 
+
 class CacheError(ACTEError):
     """Raised on cache read/write failures."""
 
 
 # ── Input validation ───────────────────────────────────────────────────────────
+
 
 class ConfigError(ACTEError):
     """Raised for invalid TailoredConfig values that pass Pydantic but are
@@ -54,6 +59,7 @@ class ConfigError(ACTEError):
 
 
 # ── Ingestion / parsing ───────────────────────────────────────────────────────
+
 
 class IngestionError(ACTEError):
     """Raised when experience ingestion from PDF/text fails."""

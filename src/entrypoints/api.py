@@ -110,6 +110,14 @@ class GenerateRequest(BaseModel):
 class QuickGenerateRequest(BaseModel):
     job_description: str
     outputs: list[str] = ["cv"]
+    config_overrides: dict = Field(
+        default_factory=dict,
+        description=(
+            "Optional overrides for TailoredConfig fields. "
+            "Supports: agentic, generate_summary, enhance_bullets, "
+            "cover_letter, gap_report, auto_template."
+        ),
+    )
 
 
 class TailorRequest(GenerateRequest):
@@ -245,6 +253,13 @@ async def quick_generate(request: QuickGenerateRequest) -> Response:
             os.environ.get("ACTE_CONFIG_PATH", str(_PROJECT_ROOT / "data" / "config_example.yaml"))
         )
     )
+    # Apply config_overrides from the request
+    for key, value in request.config_overrides.items():
+        if hasattr(config, key):
+            setattr(config, key, value)
+        else:
+            logger.warning("Ignoring unknown config override: %s", key)
+
     jd = request.job_description
 
     with tempfile.TemporaryDirectory() as tmp:
@@ -482,6 +497,10 @@ async def gap_analysis(request: GapAnalysisRequest) -> GapAnalysisResponse:
 
 def main() -> None:
     """Run the API server with port from env (API_PORT, default 8000)."""
+    from dotenv import load_dotenv
+
+    load_dotenv()
+
     import uvicorn
 
     port = int(os.environ.get("API_PORT", "8000"))

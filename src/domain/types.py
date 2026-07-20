@@ -13,9 +13,9 @@ CacheKey = NewType("CacheKey", str)
 ExperienceId = NewType("ExperienceId", str)
 
 # Scalar aliases — use these instead of bare float/str to make signatures readable
-MatchScore = float   # 0.0 – 1.0
+MatchScore = float  # 0.0 – 1.0
 PageCount = int
-FontSize = float     # points
+FontSize = float  # points
 
 # Discriminated string literal for heuristic loop actions
 Action = str  # "reduce_spacing" | "reduce_font" | "prune_item" | "done"

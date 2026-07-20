@@ -41,9 +41,7 @@ _FALLBACK_JD_PARSER_PROMPT = (
     "5. Return ONLY valid JSON. No explanation, no markdown."
 )
 
-JD_PARSER_SYSTEM_PROMPT = load_skill_prompt_or_default(
-    "jd_parser", _FALLBACK_JD_PARSER_PROMPT
-)
+JD_PARSER_SYSTEM_PROMPT = load_skill_prompt_or_default("jd_parser", _FALLBACK_JD_PARSER_PROMPT)
 
 
 class JDParserAgent:
@@ -82,9 +80,7 @@ class JDParserAgent:
                 if attempt == 0:
                     logger.warning("JD parse failed, retrying: %s", exc)
                     continue
-                raise JDParseError(
-                    f"Failed to parse job description after retry: {exc}"
-                ) from exc
+                raise JDParseError(f"Failed to parse job description after retry: {exc}") from exc
 
         raise JDParseError("JD parsing failed after all attempts")  # unreachable
 
@@ -100,12 +96,10 @@ class JDParserAgent:
         """Build ParsedJD from parsed JSON."""
         try:
             required_skills = [
-                SkillRequirement.model_validate(s)
-                for s in data.get("required_skills", [])
+                SkillRequirement.model_validate(s) for s in data.get("required_skills", [])
             ]
             preferred_skills = [
-                SkillRequirement.model_validate(s)
-                for s in data.get("preferred_skills", [])
+                SkillRequirement.model_validate(s) for s in data.get("preferred_skills", [])
             ]
 
             years_exp = data.get("years_experience")

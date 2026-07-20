@@ -13,7 +13,10 @@ from __future__ import annotations
 
 import hashlib
 import logging
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from ..domain.models import (
     CoverLetterContent,
@@ -40,15 +43,27 @@ from .ports import (
     TemplateSelectorPort,
 )
 
+if TYPE_CHECKING:
+    from ..infra.progress import PhaseTracker
+
 logger = logging.getLogger(__name__)
 
 
 # Lazy import to avoid pulling infra into application at module level.
 # SelectionAgent is constructed only when an LLM path is actually used.
-def _make_selection_agent(llm: LLMClientPort):  # noqa: ANN202
+def _make_selection_agent(  # noqa: ANN202
+    llm: LLMClientPort,
+    progress_tracker: PhaseTracker | None = None,
+):
     from ..infra.selection import SelectionAgent
 
-    return SelectionAgent(llm=llm)
+    return SelectionAgent(llm=llm, progress_tracker=progress_tracker)
+
+
+@contextmanager
+def _noop_phase() -> Iterator[None]:
+    """No-op phase context manager for when no progress tracker is configured."""
+    yield
 
 
 class Pipeline:
@@ -76,6 +91,7 @@ class Pipeline:
         gap_analysis: GapAnalysisPort | None = None,
         bullet_enhancer: BulletEnhancerPort | None = None,
         section_orderer: SectionOrdererPort | None = None,
+        progress_tracker: PhaseTracker | None = None,
     ) -> None:
         self._llm = llm
         self._renderer = renderer
@@ -89,7 +105,8 @@ class Pipeline:
         self._gap_analysis = gap_analysis
         self._bullet_enhancer = bullet_enhancer
         self._section_orderer = section_orderer
-        self._loop = HeuristicLoop(renderer)
+        self._progress = progress_tracker
+        self._loop = HeuristicLoop(renderer, progress_tracker=progress_tracker)
 
     def run(
         self,
@@ -112,27 +129,29 @@ class Pipeline:
             SelectionError: AI selection fails.
             RenderError: Typst compilation fails.
         """
+        p = self._progress
         parsed_jd: ParsedJD | None = None
 
         if job_description and job_description.strip():
             # Parse JD if parser available
             if self._jd_parser is not None:
-                try:
-                    parsed_jd = self._jd_parser.parse(job_description.strip())
-                    logger.info("JD parsed: title=%s, company=%s",
-                                parsed_jd.title, parsed_jd.company)
-                except Exception as exc:
-                    logger.warning("JD parsing failed, using raw text: %s", exc)
+                with p.phase("Parsing job description") if p is not None else _noop_phase():
+                    try:
+                        parsed_jd = self._jd_parser.parse(job_description.strip())
+                        logger.info(
+                            "JD parsed: title=%s, company=%s", parsed_jd.title, parsed_jd.company
+                        )
+                    except Exception as exc:
+                        logger.warning("JD parsing failed, using raw text: %s", exc)
 
             # AI path: score and optionally rephrase
-            resolved = self._resolve_with_ai(master, job_description.strip(), config)
+            with p.phase("Selecting and scoring experiences") if p is not None else _noop_phase():
+                resolved = self._resolve_with_ai(master, job_description.strip(), config)
         else:
             # Non-AI path: no JD provided (or empty/whitespace-only), sort by priority
             if job_description is not None:
                 logger.debug("Empty job_description provided; using non-AI path")
-            sorted_experiences = sorted(
-                master.experiences, key=lambda e: e.priority, reverse=True
-            )
+            sorted_experiences = sorted(master.experiences, key=lambda e: e.priority, reverse=True)
             resolved = ResolvedContent(
                 experiences=sorted_experiences,
                 personal=master.personal,
@@ -146,11 +165,17 @@ class Pipeline:
 
         if config.agentic_loop and self._advisor is not None:
             from .agentic_loop import AgenticLoop
+
             agentic = AgenticLoop(
-                renderer=self._renderer, advisor=self._advisor, llm=self._llm,
+                renderer=self._renderer,
+                advisor=self._advisor,
+                llm=self._llm,
+                progress_tracker=self._progress,
             )
-            return agentic.run(resolved, config, tmp_dir)
-        return self._loop.run(resolved, config, tmp_dir)
+            with p.phase("Agentic layout loop") if p is not None else _noop_phase():
+                return agentic.run(resolved, config, tmp_dir)
+        with p.phase("Fitting layout (heuristic loop)") if p is not None else _noop_phase():
+            return self._loop.run(resolved, config, tmp_dir)
 
     def parse_jd(self, raw_jd: str) -> ParsedJD | None:
         """Parse a JD and return structured result. None if no parser available."""
@@ -197,41 +222,45 @@ class Pipeline:
         config: TailoredConfig,
     ) -> ResolvedContent:
         """Apply optional agent enhancements to ResolvedContent."""
+        p = self._progress
+
         # Bullet enhancement
         if config.enhance_bullets and self._bullet_enhancer is not None:
-            try:
-                resolved = self._bullet_enhancer.enhance(resolved, parsed_jd)
-                logger.info("Bullets enhanced")
-            except Exception as exc:
-                logger.warning("Bullet enhancement failed: %s", exc)
+            with p.phase("Enhancing bullet points") if p is not None else _noop_phase():
+                try:
+                    resolved = self._bullet_enhancer.enhance(resolved, parsed_jd)
+                    logger.info("Bullets enhanced")
+                except Exception as exc:
+                    logger.warning("Bullet enhancement failed: %s", exc)
 
         # Summary generation
         if config.generate_summary and self._summary_writer is not None:
-            try:
-                summary = self._summary_writer.write(resolved, parsed_jd)
-                resolved = resolved.model_copy(update={"summary": summary})
-                logger.info("Summary generated")
-            except Exception as exc:
-                logger.warning("Summary generation failed: %s", exc)
+            with p.phase("Generating professional summary") if p is not None else _noop_phase():
+                try:
+                    summary = self._summary_writer.write(resolved, parsed_jd)
+                    resolved = resolved.model_copy(update={"summary": summary})
+                    logger.info("Summary generated")
+                except Exception as exc:
+                    logger.warning("Summary generation failed: %s", exc)
 
         # Keyword optimization
         if parsed_jd is not None and self._keyword_optimizer is not None:
-            try:
-                resolved, coverage = self._keyword_optimizer.optimize(
-                    resolved, parsed_jd
-                )
-                logger.info("Keyword coverage: %.1f%%", coverage.coverage_pct)
-            except Exception as exc:
-                logger.warning("Keyword optimization failed: %s", exc)
+            with p.phase("Optimizing keywords") if p is not None else _noop_phase():
+                try:
+                    resolved, coverage = self._keyword_optimizer.optimize(resolved, parsed_jd)
+                    logger.info("Keyword coverage: %.1f%%", coverage.coverage_pct)
+                except Exception as exc:
+                    logger.warning("Keyword optimization failed: %s", exc)
 
         # Section ordering
         if parsed_jd is not None and self._section_orderer is not None:
-            try:
-                order = self._section_orderer.order(parsed_jd)
-                resolved = resolved.model_copy(update={"section_order": order})
-                logger.info("Section order: %s", order)
-            except Exception as exc:
-                logger.warning("Section ordering failed: %s", exc)
+            with p.phase("Ordering sections") if p is not None else _noop_phase():
+                try:
+                    order = self._section_orderer.order(parsed_jd)
+                    resolved = resolved.model_copy(update={"section_order": order})
+                    logger.info("Section order: %s", order)
+                except Exception as exc:
+                    logger.warning("Section ordering failed: %s", exc)
 
         return resolved
 
@@ -255,7 +284,7 @@ class Pipeline:
                 logger.warning("Cache read failed: %s", exc)
 
         # Cache miss — run SelectionAgent
-        agent = _make_selection_agent(self._llm)
+        agent = _make_selection_agent(self._llm, progress_tracker=self._progress)
         resolved = agent.select(master, job_description, config)
 
         # Store in cache
@@ -271,7 +300,9 @@ class Pipeline:
 
     @staticmethod
     def _cache_key(
-        master: MasterExperience, job_description: str, config: TailoredConfig | None = None,
+        master: MasterExperience,
+        job_description: str,
+        config: TailoredConfig | None = None,
     ) -> str:
         """Stable hash of (master JSON, job_description, allow_rephrasing).
 

@@ -17,6 +17,8 @@ wheels/
 output/cache/
 output/history/
 output/test_full/
+output/test_better/
+output/test_progress/
 output/*.pdf
 output/*.png
 

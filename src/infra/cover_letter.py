@@ -102,9 +102,7 @@ class CoverLetterAgent:
             if required:
                 jd_parts.append(f"Key Requirements: {', '.join(required)}")
             if parsed_jd.industry_keywords:
-                jd_parts.append(
-                    f"Industry: {', '.join(parsed_jd.industry_keywords[:5])}"
-                )
+                jd_parts.append(f"Industry: {', '.join(parsed_jd.industry_keywords[:5])}")
             if jd_parts:
                 parts.append("Job:\n" + "\n".join(jd_parts))
         elif content.job_description:
@@ -114,9 +112,7 @@ class CoverLetterAgent:
         exp_summaries = []
         for exp in content.experiences[:4]:
             bullets_str = "; ".join(exp.bullets[:2])
-            exp_summaries.append(
-                f"- {exp.role} at {exp.company}: {bullets_str}"
-            )
+            exp_summaries.append(f"- {exp.role} at {exp.company}: {bullets_str}")
         if exp_summaries:
             parts.append("Key Experiences:\n" + "\n".join(exp_summaries))
 

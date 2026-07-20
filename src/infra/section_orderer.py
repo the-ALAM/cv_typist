@@ -51,8 +51,15 @@ class SectionOrderer:
     def _is_academic(self, parsed_jd: ParsedJD) -> bool:
         """Check if the role is academic/research."""
         academic_terms = {
-            "research", "academic", "professor", "scientist", "phd",
-            "postdoc", "laboratory", "university", "publication",
+            "research",
+            "academic",
+            "professor",
+            "scientist",
+            "phd",
+            "postdoc",
+            "laboratory",
+            "university",
+            "publication",
         }
         return self._has_terms(parsed_jd, academic_terms)
 
@@ -73,8 +80,15 @@ class SectionOrderer:
         if parsed_jd.years_experience is not None and parsed_jd.years_experience >= 7:
             return True
         senior_terms = {
-            "senior", "lead", "principal", "staff", "director", "manager",
-            "head", "vp", "architect",
+            "senior",
+            "lead",
+            "principal",
+            "staff",
+            "director",
+            "manager",
+            "head",
+            "vp",
+            "architect",
         }
         return self._has_terms(parsed_jd, senior_terms)
 

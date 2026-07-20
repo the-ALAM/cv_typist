@@ -21,6 +21,7 @@ from __future__ import annotations
 import dataclasses
 import logging
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from ..domain.actions import (
     FontAction,
@@ -33,6 +34,9 @@ from ..domain.actions import (
 from ..domain.models import GenerationArtifact, LayoutParams, ResolvedContent, TailoredConfig
 from ..domain.state import GenerationState
 from .ports import LLMClientPort, LoopAdvisorPort, RendererPort
+
+if TYPE_CHECKING:
+    from ..infra.progress import PhaseTracker
 
 logger = logging.getLogger(__name__)
 
@@ -56,10 +60,12 @@ class AgenticLoop:
         renderer: RendererPort,
         advisor: LoopAdvisorPort,
         llm: LLMClientPort,
+        progress_tracker: PhaseTracker | None = None,
     ) -> None:
         self._renderer = renderer
         self._advisor = advisor
         self._llm = llm
+        self._progress = progress_tracker
 
     def run(
         self,
@@ -70,13 +76,18 @@ class AgenticLoop:
         """Run the agentic loop."""
         pdf_bytes, page_count = self._renderer.render(content, LayoutParams(), tmp_dir)
         state = GenerationState(
-            layout=LayoutParams(), content=content,
-            page_count=page_count, actions=(), warnings=(),
+            layout=LayoutParams(),
+            content=content,
+            page_count=page_count,
+            actions=(),
+            warnings=(),
         )
         if state.page_count <= config.max_pages:
             return self._make_artifact(state, pdf_bytes)
 
-        for _ in range(MAX_ITERATIONS):
+        p = self._progress
+        _iter = p.iter("Advisor iterations", range(MAX_ITERATIONS)) if p else range(MAX_ITERATIONS)
+        for _ in _iter:
             actions_taken = [a.kind for a in state.actions]
             try:
                 suggestion = self._advisor.suggest_action(
@@ -120,7 +131,9 @@ class AgenticLoop:
     # ── adjustment strategies ────────────────────────────────────────────────
 
     def _apply_spacing(
-        self, state: GenerationState, tmp_dir: Path,
+        self,
+        state: GenerationState,
+        tmp_dir: Path,
     ) -> tuple[bytes, GenerationState]:
         action = SpacingAction(
             delta_margin_pt=SPACING_MARGIN_DELTA_PT,
@@ -128,23 +141,32 @@ class AgenticLoop:
         )
         candidate_layout = state._apply_layout(action)
         pdf_bytes, page_count = self._renderer.render(
-            state.content, candidate_layout, tmp_dir,
+            state.content,
+            candidate_layout,
+            tmp_dir,
         )
         return pdf_bytes, state.apply_action(action, page_count)
 
     def _apply_font(
-        self, state: GenerationState, config: TailoredConfig, tmp_dir: Path,
+        self,
+        state: GenerationState,
+        config: TailoredConfig,
+        tmp_dir: Path,
     ) -> tuple[bytes, GenerationState]:
         new_size = max(config.min_font_size_pt, state.layout.font_size_pt - 0.5)
         action = FontAction(new_font_size_pt=new_size)
         candidate_layout = state._apply_layout(action)
         pdf_bytes, page_count = self._renderer.render(
-            state.content, candidate_layout, tmp_dir,
+            state.content,
+            candidate_layout,
+            tmp_dir,
         )
         return pdf_bytes, state.apply_action(action, page_count)
 
     def _apply_rephrase(
-        self, state: GenerationState, tmp_dir: Path,
+        self,
+        state: GenerationState,
+        tmp_dir: Path,
     ) -> tuple[bytes, GenerationState]:
         """Ask LLM to shorten the longest bullet, then re-render."""
         longest_exp_id = ""
@@ -203,12 +225,16 @@ class AgenticLoop:
             rephrased=shortened,
         )
         pdf_bytes, page_count = self._renderer.render(
-            new_content, state.layout, tmp_dir,
+            new_content,
+            state.layout,
+            tmp_dir,
         )
         return pdf_bytes, state.apply_action(action, page_count, new_content)
 
     def _apply_prune_section(
-        self, state: GenerationState, tmp_dir: Path,
+        self,
+        state: GenerationState,
+        tmp_dir: Path,
     ) -> tuple[bytes, GenerationState]:
         for section in SECTION_PRUNE_ORDER:
             section_data = getattr(state.content, section, None)
@@ -217,22 +243,26 @@ class AgenticLoop:
             action = PruneSectionAction(section=section, pruning_score=0.3)
             new_content = state.content.without_section(section)
             pdf_bytes, page_count = self._renderer.render(
-                new_content, state.layout, tmp_dir,
+                new_content,
+                state.layout,
+                tmp_dir,
             )
             return pdf_bytes, state.apply_action(action, page_count, new_content)
         noop = NoOpAction(reason="no-sections-left")
         return b"", state.apply_action(noop, state.page_count)
 
     def _apply_prune_experience(
-        self, state: GenerationState, config: TailoredConfig, tmp_dir: Path,
+        self,
+        state: GenerationState,
+        config: TailoredConfig,
+        tmp_dir: Path,
     ) -> tuple[bytes, GenerationState]:
         if len(state.content.experiences) <= 1:
             noop = NoOpAction(reason="only-one-experience")
             return b"", state.apply_action(noop, state.page_count)
 
         scores = {
-            exp.id: state.pruning_score(exp.id, config.alpha)
-            for exp in state.content.experiences
+            exp.id: state.pruning_score(exp.id, config.alpha) for exp in state.content.experiences
         }
         worst_id = min(scores, key=scores.__getitem__)
         action = PruneAction(
@@ -242,14 +272,18 @@ class AgenticLoop:
         new_experiences = [e for e in state.content.experiences if e.id != worst_id]
         new_content = state.content.model_copy(update={"experiences": new_experiences})
         pdf_bytes, page_count = self._renderer.render(
-            new_content, state.layout, tmp_dir,
+            new_content,
+            state.layout,
+            tmp_dir,
         )
         return pdf_bytes, state.apply_action(action, page_count, new_content)
 
     # ── helpers ──────────────────────────────────────────────────────────────
 
     def _make_artifact(
-        self, state: GenerationState, pdf_bytes: bytes,
+        self,
+        state: GenerationState,
+        pdf_bytes: bytes,
     ) -> GenerationArtifact:
         return GenerationArtifact(
             pdf_bytes=pdf_bytes,

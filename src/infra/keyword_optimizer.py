@@ -126,9 +126,7 @@ class KeywordOptimizer:
             parts.append(content.summary)
         return " ".join(parts)
 
-    def _enhance_skills(
-        self, content: ResolvedContent, missing: list[str]
-    ) -> ResolvedContent:
+    def _enhance_skills(self, content: ResolvedContent, missing: list[str]) -> ResolvedContent:
         """Add missing keywords to skills section where they fit."""
         if not content.skills or not missing:
             return content
@@ -141,9 +139,7 @@ class KeywordOptimizer:
         for keyword in missing:
             keyword_lower = keyword.lower()
             # Check if already present
-            all_skills_lower = {
-                s.lower() for items in skills.values() for s in items
-            }
+            all_skills_lower = {s.lower() for items in skills.values() for s in items}
             if keyword_lower in all_skills_lower:
                 continue
 
@@ -161,9 +157,7 @@ class KeywordOptimizer:
             return content.model_copy(update={"skills": skills})
         return content
 
-    def _enhance_bullets(
-        self, content: ResolvedContent, missing: list[str]
-    ) -> ResolvedContent:
+    def _enhance_bullets(self, content: ResolvedContent, missing: list[str]) -> ResolvedContent:
         """Use LLM to inject missing keywords into bullets where natural."""
         if not missing or not content.experiences:
             return content
@@ -182,18 +176,12 @@ class KeywordOptimizer:
             for i, bullet in enumerate(exp.bullets):
                 if injected >= 3:
                     break
-                remaining_missing = [
-                    k for k in top_missing
-                    if k.lower() not in bullet.lower()
-                ]
+                remaining_missing = [k for k in top_missing if k.lower() not in bullet.lower()]
                 if not remaining_missing:
                     continue
 
                 try:
-                    user_msg = (
-                        f"Bullet: {bullet}\n"
-                        f"Missing keywords: {', '.join(remaining_missing)}"
-                    )
+                    user_msg = f"Bullet: {bullet}\nMissing keywords: {', '.join(remaining_missing)}"
                     response = self._llm.complete(
                         system=KEYWORD_INJECT_SYSTEM_PROMPT,
                         user=user_msg,
@@ -205,8 +193,6 @@ class KeywordOptimizer:
                 except Exception as exc:
                     logger.warning("Keyword injection failed for bullet: %s", exc)
 
-            enhanced_experiences.append(
-                exp.model_copy(update={"bullets": new_bullets})
-            )
+            enhanced_experiences.append(exp.model_copy(update={"bullets": new_bullets}))
 
         return content.model_copy(update={"experiences": enhanced_experiences})

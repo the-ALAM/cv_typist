@@ -63,9 +63,7 @@ def load_skill_prompt(skill_name: str, section: str = "System Prompt") -> str:
         markdown = skill_path.read_text(encoding="utf-8")
         content = _extract_section(markdown, section)
         if not content:
-            logger.debug(
-                "Section %r not found in %s", section, skill_path.name
-            )
+            logger.debug("Section %r not found in %s", section, skill_path.name)
         return content
     except Exception as exc:
         logger.warning("Failed to load skill %s: %s", skill_name, exc)

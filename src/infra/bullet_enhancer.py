@@ -39,9 +39,7 @@ _FALLBACK_ENHANCE_PROMPT = (
     "6. Return ONLY a valid JSON array of strings. No explanation, no markdown."
 )
 
-ENHANCE_SYSTEM_PROMPT = load_skill_prompt_or_default(
-    "bullet_enhancer", _FALLBACK_ENHANCE_PROMPT
-)
+ENHANCE_SYSTEM_PROMPT = load_skill_prompt_or_default("bullet_enhancer", _FALLBACK_ENHANCE_PROMPT)
 
 
 class BulletEnhancer:
@@ -83,9 +81,7 @@ class BulletEnhancer:
 
         return content.model_copy(update={"experiences": enhanced_experiences})
 
-    def _enhance_bullets(
-        self, exp: ExperienceItem, parsed_jd: ParsedJD | None
-    ) -> list[str] | None:
+    def _enhance_bullets(self, exp: ExperienceItem, parsed_jd: ParsedJD | None) -> list[str] | None:
         """Enhance bullets for a single experience. Returns None on failure."""
         bullets_json = json.dumps(exp.bullets)
         user_parts = [
@@ -93,9 +89,7 @@ class BulletEnhancer:
             f"Original bullets (JSON array):\n{bullets_json}",
         ]
         if parsed_jd and parsed_jd.raw_text:
-            user_parts.insert(
-                0, f"Job Description Context:\n{parsed_jd.raw_text[:300]}"
-            )
+            user_parts.insert(0, f"Job Description Context:\n{parsed_jd.raw_text[:300]}")
 
         user_msg = "\n\n".join(user_parts)
 
@@ -109,6 +103,7 @@ class BulletEnhancer:
                 text = response.strip()
                 if text.startswith("```"):
                     import re
+
                     text = re.sub(r"^```(?:json)?\s*\n?", "", text)
                     text = re.sub(r"\n?```\s*$", "", text)
 
@@ -117,30 +112,21 @@ class BulletEnhancer:
                     raise ValueError(f"Expected JSON array, got {type(enhanced).__name__}")
                 if len(enhanced) != len(exp.bullets):
                     raise ValueError(
-                        f"Bullet count mismatch: got {len(enhanced)}, "
-                        f"expected {len(exp.bullets)}"
+                        f"Bullet count mismatch: got {len(enhanced)}, expected {len(exp.bullets)}"
                     )
                 return [str(b) for b in enhanced]
             except Exception as exc:
                 if attempt == 0:
-                    logger.warning(
-                        "Bullet enhancement failed for %s, retrying: %s", exp.id, exc
-                    )
+                    logger.warning("Bullet enhancement failed for %s, retrying: %s", exp.id, exc)
                     continue
-                logger.warning(
-                    "Bullet enhancement failed for %s after retry: %s", exp.id, exc
-                )
+                logger.warning("Bullet enhancement failed for %s after retry: %s", exp.id, exc)
                 return None
 
         return None
 
-    def _validate_grounding(
-        self, original: ExperienceItem, enhanced: ExperienceItem
-    ) -> bool:
+    def _validate_grounding(self, original: ExperienceItem, enhanced: ExperienceItem) -> bool:
         """Check that enhanced bullets pass grounding validation."""
-        for orig_bullet, new_bullet in zip(
-            original.bullets, enhanced.bullets, strict=True
-        ):
+        for orig_bullet, new_bullet in zip(original.bullets, enhanced.bullets, strict=True):
             if orig_bullet == new_bullet:
                 continue
             try:

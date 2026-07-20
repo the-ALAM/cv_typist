@@ -36,9 +36,7 @@ Rules:
 5. Return ONLY a valid JSON object: {"action": "<action_name>", "reason": "<brief reason>"}
 """
 
-ADVISOR_SYSTEM_PROMPT = load_skill_prompt_or_default(
-    "loop_advisor", _FALLBACK_ADVISOR_PROMPT
-)
+ADVISOR_SYSTEM_PROMPT = load_skill_prompt_or_default("loop_advisor", _FALLBACK_ADVISOR_PROMPT)
 
 
 class LoopAdvisor:
@@ -84,8 +82,7 @@ class LoopAdvisor:
             f"- Pages: {page_count} (target: {max_pages})\n"
             f"- Font: {layout.font_size_pt}pt, Margin: {layout.margin_pt}pt, "
             f"Gutter: {layout.gutter_pt}pt\n"
-            f"- Experiences ({len(content.experiences)}):\n"
-            + "\n".join(exp_summary) + "\n"
+            f"- Experiences ({len(content.experiences)}):\n" + "\n".join(exp_summary) + "\n"
             f"- Sections present: {', '.join(sections_present) or 'none'}\n"
             f"- Actions already taken: {actions_taken or 'none'}\n"
             f"\nWhat single adjustment should I make?"
@@ -102,8 +99,12 @@ class LoopAdvisor:
                 reason = parsed.get("reason", "")
                 logger.info("Advisor suggests %r: %s", action, reason)
                 valid_actions = {
-                    "spacing", "font", "rephrase_bullet",
-                    "prune_section", "prune_experience", "done",
+                    "spacing",
+                    "font",
+                    "rephrase_bullet",
+                    "prune_section",
+                    "prune_experience",
+                    "done",
                 }
                 if action in valid_actions:
                     return action

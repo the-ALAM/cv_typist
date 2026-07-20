@@ -7,11 +7,11 @@ from typing import Any
 
 from ..models import (
     EditOperation,
+    EducationItem,
     ExperienceItem,
     MasterExperience,
     PersonalInfo,
     ProjectItem,
-    EducationItem,
 )
 
 

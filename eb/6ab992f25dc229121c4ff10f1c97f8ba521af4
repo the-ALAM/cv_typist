@@ -1,0 +1,38 @@
+src/entrypoints/telegram_bot.py
+  s_375912569c4c37::t_6f5cb0e2df4f6b 242-293
+  s_375912569c4c37::t_120c90d9be0e86 82-83
+  s_375912569c4c37::t_67f885b0acc58f 510
+src/entrypoints/api.py
+  s_f80358f04df709::t_14a6cdcc8bb407 365-368
+  s_f80358f04df709::t_433fd72793119c 41
+  s_f80358f04df709::t_28c6644e5c0a48 369-370
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.14",
+  "base_commit_sha": "eb6ab992f25dc229121c4ff10f1c97f8ba521af4",
+  "prompts": {},
+  "humans": {
+    "h_0e5a6b3101229c": {
+      "author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_375912569c4c37": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_080967d99ffeezNWKMsUz92Ilj",
+        "model": "deepseek-v4-flash-free"
+      },
+      "human_author": "the_alam <dev.alameldeen@gmail.com>"
+    },
+    "s_f80358f04df709": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_08097ac44ffedlbqKYlxFKzh8p",
+        "model": "deepseek-v4-flash-free"
+      },
+      "human_author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  }
+}

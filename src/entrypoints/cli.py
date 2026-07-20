@@ -58,6 +58,11 @@ def quick_apply(
     env_var_name: str | None = typer.Option(
         None, "--env-var-name", help="Env var name for API key", hidden=True
     ),
+    api_base: str | None = typer.Option(
+        None,
+        "--api-base",
+        help="Custom API base URL (e.g., http://localhost:1234/v1 for LM Studio)",
+    ),
     generate_summary: bool = typer.Option(False, help="Generate professional summary"),
     enhance_bullets: bool = typer.Option(False, help="Enhance bullet points for impact"),
     cover_letter: bool = typer.Option(False, help="Also generate a cover letter"),
@@ -120,7 +125,11 @@ def quick_apply(
         from ..infra.llm import LiteLLMClient
 
         llm = LiteLLMClient(
-            model=model, provider=provider, api_key=api_key, env_var_name=env_var_name
+            model=model,
+            provider=provider,
+            api_key=api_key,
+            env_var_name=env_var_name,
+            api_base=api_base,
         )
 
         # Construct optional agents
@@ -265,6 +274,11 @@ def generate(
     env_var_name: str | None = typer.Option(
         None, "--env-var-name", help="Env var name for API key", hidden=True
     ),
+    api_base: str | None = typer.Option(
+        None,
+        "--api-base",
+        help="Custom API base URL (e.g., http://localhost:1234/v1 for LM Studio)",
+    ),
     agentic: bool = typer.Option(False, help="Use AI-guided agentic loop"),
     auto_template: bool = typer.Option(False, help="Auto-select template based on JD"),
     generate_summary: bool = typer.Option(False, help="Generate professional summary"),
@@ -295,7 +309,11 @@ def generate(
         from ..infra.llm import LiteLLMClient
 
         llm = LiteLLMClient(
-            model=model, provider=provider, api_key=api_key, env_var_name=env_var_name
+            model=model,
+            provider=provider,
+            api_key=api_key,
+            env_var_name=env_var_name,
+            api_base=api_base,
         )
 
         # Construct optional agents
@@ -457,6 +475,11 @@ def ingest(
     env_var_name: str | None = typer.Option(
         None, "--env-var-name", help="Env var name for API key", hidden=True
     ),
+    api_base: str | None = typer.Option(
+        None,
+        "--api-base",
+        help="Custom API base URL (e.g., http://localhost:1234/v1 for LM Studio)",
+    ),
 ) -> None:
     """Ingest a PDF or text file and generate a master experience YAML.
 
@@ -483,7 +506,13 @@ def ingest(
         raise typer.Exit(1)
 
     typer.echo(f"🔍 Parsing {len(text)} characters of text...")
-    llm = LiteLLMClient(model=model, provider=provider, api_key=api_key, env_var_name=env_var_name)
+    llm = LiteLLMClient(
+        model=model,
+        provider=provider,
+        api_key=api_key,
+        env_var_name=env_var_name,
+        api_base=api_base,
+    )
     agent = IngestionAgent(llm=llm)
     master = agent.ingest(text)
 

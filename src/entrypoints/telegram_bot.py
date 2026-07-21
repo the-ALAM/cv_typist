@@ -444,7 +444,7 @@ _SETTINGS_META: dict[str, dict] = {
         "desc": "When ON, sending text to the bot tailors your CV using AI. When OFF, text generates a plain full CV without AI — same as /cv.",
         "default": True,
     },
-    "agentic": {
+    "agentic_loop": {
         "label": "🎯 Agentic loop",
         "desc": "AI iterates on layout — tries different section arrangements and content choices to best fit the job description into the page limit.",
         "default": False,
@@ -459,7 +459,7 @@ _SETTINGS_META: dict[str, dict] = {
         "desc": "Rewrites bullet points using stronger action verbs and quantified impact.",
         "default": False,
     },
-    "cover_letter": {
+    "generate_cover_letter": {
         "label": "✉️ Cover letter",
         "desc": "Generates a tailored cover letter alongside your CV.",
         "default": False,

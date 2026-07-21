@@ -1,0 +1,24 @@
+src/infra/llm.py
+  s_ac327c98f9409a::t_5c2a14aed26438 113-118,120,123
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.14",
+  "base_commit_sha": "8996162fdda6792f2dcf7c65d9bc0c471ca453bb",
+  "prompts": {},
+  "humans": {
+    "h_0e5a6b3101229c": {
+      "author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_ac327c98f9409a": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_07e8248a3ffeLFYIdyqPWM7mON",
+        "model": "deepseek-v4-flash-free"
+      },
+      "human_author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  }
+}

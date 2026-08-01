@@ -1,5 +1,6 @@
 
 # context
+i get alot of opportunities to apply to interesting jobs that i see as a good fit to my skillset and experience. but having to curate from my experiences to create a single pdf for a single company is redundant and takes so much time from me and i wanted to automate this and in the future be able to send a message from my phone to this service with a copy or screenshots of the job description and have the system that knows me and what i did create a suitable cv or resume tailored to that job.
 i need to apply for a wide range of jobs and i have a wide range of experiences which i want to tailor to each application
 i wanna split it into two phases
 first phase is to define the cv template and the config file which will be used to generate the cv under the defined constraints

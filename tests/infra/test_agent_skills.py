@@ -17,7 +17,6 @@ from src.domain.models import (
     SkillRequirement,
 )
 
-
 # ── Shared fixtures ──────────────────────────────────────────────────────────
 
 @pytest.fixture

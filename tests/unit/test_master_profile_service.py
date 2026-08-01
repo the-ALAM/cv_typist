@@ -3,15 +3,14 @@
 from __future__ import annotations
 
 import pytest
-from pathlib import Path
 
 from src.domain.models import (
     EditOperation,
-    MasterExperience,
+    EducationItem,
     ExperienceItem,
+    MasterExperience,
     PersonalInfo,
     ProjectItem,
-    EducationItem,
 )
 from src.domain.services.master_profile_service import MasterProfileService
 

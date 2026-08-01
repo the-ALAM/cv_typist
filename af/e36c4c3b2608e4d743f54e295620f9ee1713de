@@ -1,0 +1,54 @@
+"backlog/tasks/cvt-19 - Deterministic-Fast-Path-JD-Parse-Scoring-Selection.md"
+  s_4e7cf3b5e3f0a2::t_8eff776f741b16 1-50
+"backlog/tasks/cvt-24 - Output-Timestamped-Run-Folders-with-CV-Cover-Letter-Gap-Report-MD.md"
+  s_4e7cf3b5e3f0a2::t_e7ad4461df2061 1-51
+"backlog/tasks/cvt-20 - Pipeline-Fast-Path-Integration-Endpoints.md"
+  s_4e7cf3b5e3f0a2::t_9c96c5ac079f10 1-48
+"backlog/tasks/cvt-25 - GAN-Optimization-Agent-Optional-Skill.md"
+  s_4e7cf3b5e3f0a2::t_a21944d804b5df 1-53
+"backlog/tasks/cvt-23 - Telegram-CLI-Parity-edit-Single-Command-JD-Upload-Progress.md"
+  s_4e7cf3b5e3f0a2::t_390152207c1ffe 1-51
+"backlog/tasks/cvt-18 - Telegram-JD-Upload-Multi-Message-Progress.md"
+  s_4e7cf3b5e3f0a2::t_ea662f5a91fc15 1-58
+"backlog/tasks/cvt-22 - Golden-Dataset-Regression-Tests.md"
+  s_4e7cf3b5e3f0a2::t_d09ae49e6df85f 1-46
+"backlog/tasks/cvt-21 - Grounding-Guard-Strengthen-LLM-Output-Validation.md"
+  s_4e7cf3b5e3f0a2::t_883424b573633b 1-47
+"backlog/archive/tasks/cvt-11 - GAN-Critic-Agent.md"
+  s_4e7cf3b5e3f0a2::t_01dcccefc3b572 1-50
+"backlog/archive/tasks/cvt-12 - GAN-Generator-Agent.md"
+  s_4e7cf3b5e3f0a2::t_cf8047530b48dd 1-52
+"backlog/archive/tasks/cvt-13 - GAN-Orchestrator-Loop.md"
+  s_4e7cf3b5e3f0a2::t_f10139d34c3349 1-53
+"backlog/archive/tasks/cvt-14 - Pipeline-GAN-Mode-Integration.md"
+  s_4e7cf3b5e3f0a2::t_a2ae70cb514b86 1-49
+"backlog/archive/tasks/cvt-15 - Automated-Agentic-Testing-Flywheel.md"
+  s_4e7cf3b5e3f0a2::t_f09748839c3918 1-81
+"backlog/archive/tasks/cvt-16 - Telegram-edit-Single-Command-Mode-JD-Upload.md"
+  s_4e7cf3b5e3f0a2::t_38e5ea53e16995 1-69
+"backlog/archive/tasks/cvt-17 - CLI-GAN-Flags-Progress.md"
+  s_4e7cf3b5e3f0a2::t_cc09c37e4e5a94 1-45
+"backlog/archive/tasks/cvt-19 - SectionOrderer-LLM-Aware-JD-Ordering.md"
+  s_4e7cf3b5e3f0a2::t_7c8bcab15e00c5 1-45
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.19",
+  "base_commit_sha": "afe36c4c3b2608e4d743f54e295620f9ee1713de",
+  "prompts": {},
+  "humans": {
+    "h_0e5a6b3101229c": {
+      "author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_4e7cf3b5e3f0a2": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_07e1d6a0bffe020U5v60gjuJEW",
+        "model": "nemotron-3-ultra-free"
+      },
+      "human_author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  }
+}

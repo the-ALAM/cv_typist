@@ -1,0 +1,14 @@
+.gitignore
+  h_0e5a6b3101229c 35-37
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.19",
+  "base_commit_sha": "254853b78311ce7e67bd984cd77711fbb30f0d68",
+  "prompts": {},
+  "humans": {
+    "h_0e5a6b3101229c": {
+      "author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  }
+}

@@ -9,3 +9,4 @@ and also make it directly edit the template to remove or rephrase content instea
 2026-07-19 Post-Render QA Agent
 2026-07-19 Interview Prep Agent
 2026-07-19 Application Tracker Agent - Track which JDs have been applied to, with which CV variant, and outcomes
+2026-07-21 use NarayaRouter 1 million tokens per day

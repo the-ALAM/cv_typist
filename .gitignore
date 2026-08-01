@@ -32,3 +32,6 @@ output/*.png
 # .memory/ tracked in git (not ignored), but never .env inside it
 .memory/.env
 
+.codegraph/*
+.codegraph/daemon.pid
+output/*

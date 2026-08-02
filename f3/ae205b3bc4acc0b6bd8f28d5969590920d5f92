@@ -1,0 +1,64 @@
+.claude/settings.json
+  s_5e75ef32a71cad::t_e1970ea5df1805 1-10
+CLAUDE.md
+  s_5e75ef32a71cad::t_b08f1853e8c42a 130-132
+  s_5e75ef32a71cad::t_0a9b789b77ae80 22-27
+src/infra/jd_parser.py
+  s_5e75ef32a71cad::t_92bdaa39b47982 3-7,24-38
+  s_5e75ef32a71cad::t_2fce481ec23fea 65-92,110-113,117-119,125,129
+  s_5e75ef32a71cad::t_08862cf0565f1d 39
+tools/security_guards.py
+  s_5e75ef32a71cad::t_62903316165714 1-220
+tests/infra/test_security_guards.py
+  s_5e75ef32a71cad::t_e9f230e8196485 1-77,80-149
+  s_5e75ef32a71cad::t_f843f96ebd757b 78-79
+skills/jd_parser.md
+  s_5e75ef32a71cad::t_868a1fcf828f28 9-26
+src/entrypoints/telegram_bot.py
+  s_5e75ef32a71cad::t_e28b8d9acada9c 164-167,171-174
+  s_5e75ef32a71cad::t_0e47f0c4ae873f 175-177
+  s_5e75ef32a71cad::t_3b29b9cdf891a9 178
+src/entrypoints/api.py
+  s_5e75ef32a71cad::t_14dbb8ea3e669d 242
+  s_5e75ef32a71cad::t_7dde3b319f0307 30
+  s_5e75ef32a71cad::t_f2017f533410f7 102-114
+  s_5e75ef32a71cad::t_504cd4a095b049 283
+  s_5e75ef32a71cad::t_4d1c8fb4fc3310 39
+  s_5e75ef32a71cad::t_3b6bd7d60ce49b 501-503,513
+  s_5e75ef32a71cad::t_ec1c993e07a0ab 542-546
+  s_5e75ef32a71cad::t_53b882e46ec413 441-464
+  s_5e75ef32a71cad::t_65c617aeb0bce0 524-528
+  s_5e75ef32a71cad::t_4f0b558000f630 356
+  s_5e75ef32a71cad::t_ec945014d3230a 483-485
+  s_5e75ef32a71cad::t_9c092366ecd957 121-123,127-129
+tests/infra/test_jd_parser_security.py
+  s_5e75ef32a71cad::t_c8fb48067d57ee 17
+  s_5e75ef32a71cad::t_aeee9cb279e322 1-16,18-130
+.github/workflows/ci.yml
+  s_5e75ef32a71cad::t_bb8fed6aad7b70 1-42,44-53,55-58
+  s_5e75ef32a71cad::t_39b6a8d4e89b83 43,54
+"backlog/tasks/cvt-33 - Phase-8-Security-Model-Untrusted-Input-Tool-Allowlist-CI-Guards.md"
+  s_5e75ef32a71cad::t_976df2243424a9 37-69
+  s_5e75ef32a71cad::t_5f63f76543cc32 70-72
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.20",
+  "base_commit_sha": "f3ae205b3bc4acc0b6bd8f28d5969590920d5f92",
+  "prompts": {},
+  "humans": {
+    "h_0e5a6b3101229c": {
+      "author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_5e75ef32a71cad": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_03bcdfa2fffedwBHdCq2GKSHBi",
+        "model": "deepseek-v4-flash-free"
+      },
+      "human_author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  }
+}

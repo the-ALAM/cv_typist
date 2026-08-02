@@ -9,6 +9,8 @@ from typing import Any
 
 from pydantic import BaseModel, Field, model_validator
 
+from .verification import VerificationResult
+
 
 class ExperienceItem(BaseModel):
     id: str
@@ -157,6 +159,7 @@ class GenerationArtifact(BaseModel):
     warnings: list[str] = Field(default_factory=list)
     cover_letter: CoverLetterContent | None = None
     gap_report: GapReport | None = None
+    verification: VerificationResult | None = None
 
 
 # ── Agent skill models ────────────────────────────────────────────────────────

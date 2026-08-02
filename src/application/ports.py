@@ -21,8 +21,10 @@ from ..domain.models import (
     LayoutParams,
     MasterExperience,
     ParsedJD,
+    PersonalInfo,
     ResolvedContent,
 )
+from ..domain.verification import VerificationResult
 
 
 @runtime_checkable
@@ -40,6 +42,26 @@ class RendererPort(Protocol):
         Raises:
             RenderError: if Jinja2 or Typst compilation fails.
         """
+        ...
+
+
+@runtime_checkable
+class VerifierPort(Protocol):
+    """Verifies generated PDF bytes against ATS text-layer checks."""
+
+    def verify_pdf_output(
+        self,
+        pdf_bytes: bytes,
+        expected_pages: int,
+        jd_keywords: list[str] | list[tuple[str, float]] | None = None,
+        template_manifest: dict | None = None,
+        *,
+        contact: PersonalInfo | None = None,
+        section_order: list[str] | None = None,
+        candidate_skills: list[str] | None = None,
+        synonym_map: dict[str, list[str]] | None = None,
+    ) -> VerificationResult:
+        """Return a VerificationResult with per-check and keyword outcomes."""
         ...
 
 

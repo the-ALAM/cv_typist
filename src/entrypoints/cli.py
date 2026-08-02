@@ -25,13 +25,108 @@ from pathlib import Path
 
 import typer
 
-from ..domain.models import ResolvedContent
+from ..domain.models import MasterExperience, ResolvedContent
+from ..domain.verification import KeywordStatus, VerificationResult
 from ..infra.loader import default_profile_path, load_config, load_master
 from ..infra.profile_editor import ProfileEditor
 from ..infra.progress import PhaseTracker
 from ..infra.renderer import Renderer
+from ..infra.verifier import PdfVerifier, verify_pdf_output
 
 app = typer.Typer(name="cv-typist", help="Agentic CV tailoring engine (ACTE)")
+
+
+def _content_from_master(master: MasterExperience) -> ResolvedContent:
+    """Build ResolvedContent from a master profile, sorted by priority (no AI)."""
+    sorted_experiences = sorted(master.experiences, key=lambda e: e.priority, reverse=True)
+    return ResolvedContent(
+        experiences=sorted_experiences,
+        personal=master.personal,
+        skills=master.skills,
+        projects=master.projects,
+        education=master.education,
+    )
+
+
+def _print_verification(result: VerificationResult) -> None:
+    """Pretty-print a VerificationResult to the terminal."""
+    typer.echo("\n🔍 PDF Verification:")
+    icons = {"passed": "✅", "failed": "❌", "skipped": "⏭"}
+    for check in result.checks:
+        typer.echo(f"  {icons.get(check.status.value, '❓')} {check.name}: {check.details}")
+    if result.keyword_matches:
+        typer.echo("  Keyword coverage:")
+        kw_icons = {
+            KeywordStatus.COVERED: "✅",
+            KeywordStatus.SYNONYM_ONLY: "🟡",
+            KeywordStatus.MISSING_HAVE: "⚠",
+            KeywordStatus.MISSING_GAP: "❌",
+        }
+        for match in result.keyword_matches:
+            note = f" — {match.note}" if match.note else ""
+            typer.echo(
+                f"    {kw_icons.get(match.status, '❓')} {match.keyword}"
+                f" ({match.status.value}){note}"
+            )
+    for warning in result.warnings:
+        typer.echo(f"  ⚠ {warning}", err=True)
+    typer.echo(f"  Result: {'✅ PASS' if result.passed else '❌ FAIL'}")
+
+
+def _run_verify_only(
+    *,
+    output: Path,
+    master_data: MasterExperience,
+    config_data,
+    jd: Path | None,
+    model: str,
+    provider: str | None,
+    api_key: str | None,
+    env_var_name: str | None,
+    api_base: str | None,
+    timeout: float,
+) -> None:
+    """Verify an existing PDF without regenerating. Exits non-zero on failure."""
+    if not output.exists():
+        typer.echo(f"❌ --output {output} not found", err=True)
+        raise typer.Exit(1)
+
+    from ..application.loop import derive_candidate_skills
+
+    content = _content_from_master(master_data)
+
+    jd_keywords: list[str] | list[tuple[str, float]] | None = None
+    if jd is not None:
+        try:
+            from ..infra.jd_parser import JDParserAgent
+            from ..infra.llm import LiteLLMClient
+
+            llm = LiteLLMClient(
+                model=model,
+                provider=provider,
+                api_key=api_key,
+                env_var_name=env_var_name,
+                api_base=api_base,
+                timeout=timeout,
+            )
+            parsed = JDParserAgent(llm=llm).parse(jd.read_text(encoding="utf-8").strip())
+            jd_keywords = [
+                *( (skill.name, 1.0) for skill in parsed.required_skills if skill.name ),
+                *( (skill.name, 0.5) for skill in parsed.preferred_skills if skill.name ),
+            ]
+        except Exception as exc:
+            typer.echo(f"⚠ JD parsing failed for verification: {exc}", err=True)
+
+    result = verify_pdf_output(
+        output.read_bytes(),
+        config_data.max_pages,
+        jd_keywords,
+        contact=content.personal,
+        section_order=content.section_order,
+        candidate_skills=derive_candidate_skills(content),
+    )
+    _print_verification(result)
+    raise typer.Exit(0 if result.passed else 1)
 
 
 def _configure_logging(verbose: bool) -> None:
@@ -329,6 +424,9 @@ def generate(
     enhance_bullets: bool = typer.Option(False, help="Enhance bullet points for impact"),
     cover_letter: bool = typer.Option(False, help="Also generate a cover letter"),
     gap_report: bool = typer.Option(False, help="Generate gap analysis report"),
+    verify_only: bool = typer.Option(
+        False, "--verify-only", help="Verify the existing PDF at --output without regenerating"
+    ),
     timeout: float = typer.Option(
         30.0, "--timeout", help="LLM call timeout in seconds (increase for slow local models)"
     ),
@@ -343,6 +441,7 @@ def generate(
 
     Without --jd: renders all experiences sorted by priority (no AI).
     With --jd: uses AI SelectionAgent to rank/rephrase, then HeuristicLoop to fit.
+    With --verify-only: runs verification on the existing --output PDF and exits.
     """
     _configure_logging(verbose)
 
@@ -355,12 +454,28 @@ def generate(
     if enhance_bullets:
         config_data = config_data.model_copy(update={"enhance_bullets": True})
 
+    if verify_only:
+        _run_verify_only(
+            output=output,
+            master_data=master_data,
+            config_data=config_data,
+            jd=jd,
+            model=model,
+            provider=provider,
+            api_key=api_key,
+            env_var_name=env_var_name,
+            api_base=api_base,
+            timeout=timeout,
+        )
+        return
+
     tracker = PhaseTracker(
         verbose=verbose or agentic,
         quiet=quiet,
         model_name=model,
     )
     renderer = Renderer(templates_dir=templates_dir, template_name=template_name)
+    verifier = PdfVerifier()
 
     if jd is not None:
         # AI path: use full Pipeline
@@ -445,6 +560,7 @@ def generate(
             gap_analysis=gap_analysis_agent,
             bullet_enhancer=bullet_enhancer_agent,
             section_orderer=section_orderer,
+            verifier=verifier,
             progress_tracker=tracker,
         )
 
@@ -458,7 +574,7 @@ def generate(
                 pipeline._renderer = renderer
                 pipeline._loop = __import__(
                     "src.application.loop", fromlist=["HeuristicLoop"]
-                ).HeuristicLoop(renderer)
+                ).HeuristicLoop(renderer, verifier=verifier)
 
         with tempfile.TemporaryDirectory() as tmp:
             artifact = pipeline.run(master_data, job_description, config_data, Path(tmp))
@@ -504,15 +620,12 @@ def generate(
         # Non-AI path: sort by priority, render with heuristic loop
         from ..application.loop import HeuristicLoop
 
-        sorted_experiences = sorted(master_data.experiences, key=lambda e: e.priority, reverse=True)
-        content = ResolvedContent(
-            experiences=sorted_experiences,
-            personal=master_data.personal,
-            skills=master_data.skills,
-            projects=master_data.projects,
-            education=master_data.education,
+        content = _content_from_master(master_data)
+        loop = HeuristicLoop(
+            renderer=renderer,
+            progress_tracker=tracker if not quiet else None,
+            verifier=verifier,
         )
-        loop = HeuristicLoop(renderer=renderer, progress_tracker=tracker if not quiet else None)
         with tracker.phase("Fitting layout (heuristic loop)") if not quiet else _noop_ctx():
             with tempfile.TemporaryDirectory() as tmp:
                 artifact = loop.run(content, config_data, Path(tmp))
@@ -526,6 +639,8 @@ def generate(
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_bytes(pdf_bytes)
     typer.echo(f"✓ Written {page_count}-page PDF to {output}")
+    if artifact.verification is not None:
+        _print_verification(artifact.verification)
 
 
 @app.command()

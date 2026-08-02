@@ -33,7 +33,8 @@ from ..domain.actions import (
 )
 from ..domain.models import GenerationArtifact, LayoutParams, ResolvedContent, TailoredConfig
 from ..domain.state import GenerationState
-from .ports import LLMClientPort, LoopAdvisorPort, RendererPort
+from .loop import derive_candidate_skills, derive_fallback_keywords
+from .ports import LLMClientPort, LoopAdvisorPort, RendererPort, VerifierPort
 
 if TYPE_CHECKING:
     from ..infra.progress import PhaseTracker
@@ -61,17 +62,20 @@ class AgenticLoop:
         advisor: LoopAdvisorPort,
         llm: LLMClientPort,
         progress_tracker: PhaseTracker | None = None,
+        verifier: VerifierPort | None = None,
     ) -> None:
         self._renderer = renderer
         self._advisor = advisor
         self._llm = llm
         self._progress = progress_tracker
+        self._verifier = verifier
 
     def run(
         self,
         content: ResolvedContent,
         config: TailoredConfig,
         tmp_dir: Path,
+        jd_keywords: list[str] | list[tuple[str, float]] | None = None,
     ) -> GenerationArtifact:
         """Run the agentic loop."""
         pdf_bytes, page_count = self._renderer.render(content, LayoutParams(), tmp_dir)
@@ -83,7 +87,7 @@ class AgenticLoop:
             warnings=(),
         )
         if state.page_count <= config.max_pages:
-            return self._make_artifact(state, pdf_bytes)
+            return self._finish(state, pdf_bytes, config, jd_keywords)
 
         p = self._progress
         _iter = p.iter("Advisor iterations", range(MAX_ITERATIONS)) if p else range(MAX_ITERATIONS)
@@ -119,14 +123,14 @@ class AgenticLoop:
                 state = state.apply_action(noop, state.page_count)
 
             if state.page_count <= config.max_pages:
-                return self._make_artifact(state, pdf_bytes)
+                return self._finish(state, pdf_bytes, config, jd_keywords)
 
         if state.page_count > config.max_pages:
             state = state.add_warning(
                 "Agentic loop: cannot fit within max_pages; emitting oversized PDF"
             )
 
-        return self._make_artifact(state, pdf_bytes)
+        return self._finish(state, pdf_bytes, config, jd_keywords)
 
     # ── adjustment strategies ────────────────────────────────────────────────
 
@@ -279,6 +283,33 @@ class AgenticLoop:
         return pdf_bytes, state.apply_action(action, page_count, new_content)
 
     # ── helpers ──────────────────────────────────────────────────────────────
+
+    def _finish(
+        self,
+        state: GenerationState,
+        pdf_bytes: bytes,
+        config: TailoredConfig,
+        jd_keywords: list[str] | list[tuple[str, float]] | None,
+    ) -> GenerationArtifact:
+        """Final gate: verify the rendered PDF, then build the artifact."""
+        artifact = self._make_artifact(state, pdf_bytes)
+        if self._verifier is None:
+            return artifact
+        content = state.content
+        result = self._verifier.verify_pdf_output(
+            pdf_bytes,
+            expected_pages=config.max_pages,
+            jd_keywords=jd_keywords if jd_keywords is not None else derive_fallback_keywords(content),
+            contact=content.personal,
+            section_order=content.section_order,
+            candidate_skills=derive_candidate_skills(content),
+        )
+        artifact = artifact.model_copy(update={"verification": result})
+        if result.warnings:
+            artifact = artifact.model_copy(
+                update={"warnings": artifact.warnings + list(result.warnings)}
+            )
+        return artifact
 
     def _make_artifact(
         self,

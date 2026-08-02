@@ -41,6 +41,7 @@ from .ports import (
     SectionOrdererPort,
     SummaryWriterPort,
     TemplateSelectorPort,
+    VerifierPort,
 )
 
 if TYPE_CHECKING:
@@ -118,6 +119,7 @@ class Pipeline:
         gap_analysis: GapAnalysisPort | None = None,
         bullet_enhancer: BulletEnhancerPort | None = None,
         section_orderer: SectionOrdererPort | None = None,
+        verifier: VerifierPort | None = None,
         progress_tracker: PhaseTracker | None = None,
     ) -> None:
         self._llm = llm
@@ -132,8 +134,9 @@ class Pipeline:
         self._gap_analysis = gap_analysis
         self._bullet_enhancer = bullet_enhancer
         self._section_orderer = section_orderer
+        self._verifier = verifier
         self._progress = progress_tracker
-        self._loop = HeuristicLoop(renderer, progress_tracker=progress_tracker)
+        self._loop = HeuristicLoop(renderer, progress_tracker=progress_tracker, verifier=verifier)
 
     def run(
         self,
@@ -190,6 +193,15 @@ class Pipeline:
         # Apply optional enhancements
         resolved = self._apply_enhancements(resolved, parsed_jd, config)
 
+        # JD skill names (with priority) for ATS keyword verification.
+        # None → loops fall back to content-derived keywords.
+        jd_keywords = None
+        if parsed_jd is not None:
+            jd_keywords = [
+                *( (skill.name, 1.0) for skill in parsed_jd.required_skills if skill.name ),
+                *( (skill.name, 0.5) for skill in parsed_jd.preferred_skills if skill.name ),
+            ]
+
         if config.agentic_loop and self._advisor is not None:
             from .agentic_loop import AgenticLoop
 
@@ -203,12 +215,13 @@ class Pipeline:
                 advisor=self._advisor,
                 llm=effective_llm,
                 progress_tracker=self._progress,
+                verifier=self._verifier,
             )
             with p.phase("Agentic layout loop") if p is not None else _noop_phase():
-                artifact = agentic.run(resolved, config, tmp_dir)
+                artifact = agentic.run(resolved, config, tmp_dir, jd_keywords=jd_keywords)
         else:
             with p.phase("Fitting layout (heuristic loop)") if p is not None else _noop_phase():
-                artifact = self._loop.run(resolved, config, tmp_dir)
+                artifact = self._loop.run(resolved, config, tmp_dir, jd_keywords=jd_keywords)
 
         # Cover letter
         if config.generate_cover_letter and self._cover_letter is not None:

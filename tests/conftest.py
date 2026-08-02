@@ -12,7 +12,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from src.application.ports import CachePort, LLMClientPort, RendererPort
+from src.application.ports import CachePort, LLMClientPort, LoopAdvisorPort, RendererPort
 from src.domain.models import (
     ExperienceItem,
     LayoutParams,
@@ -100,6 +100,14 @@ def mock_llm() -> LLMClientPort:
 @pytest.fixture
 def mock_cache() -> CachePort:
     return MagicMock(spec=CachePort)
+
+
+@pytest.fixture
+def mock_advisor() -> LoopAdvisorPort:
+    """LoopAdvisorPort mock that suggests 'done' (no further actions)."""
+    advisor = MagicMock(spec=LoopAdvisorPort)
+    advisor.suggest_action.return_value = "done"
+    return advisor
 
 
 # ── Filesystem fixtures ───────────────────────────────────────────────────────

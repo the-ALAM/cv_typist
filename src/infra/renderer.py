@@ -18,6 +18,8 @@ from pypdf import PdfReader
 
 from ..domain.exceptions import RenderError, TemplateNotFoundError
 from ..domain.models import LayoutParams, ResolvedContent
+from ..domain.verification import VerificationResult
+from .verifier import verify_pdf_output
 
 logger = logging.getLogger(__name__)
 
@@ -128,3 +130,27 @@ class Renderer:
         """Uses pypdf to count pages from PDF bytes."""
         reader = PdfReader(io.BytesIO(pdf_bytes))
         return len(reader.pages)
+
+    def verify(
+        self,
+        pdf_bytes: bytes,
+        expected_pages: int,
+        jd_keywords: list[str] | list[tuple[str, float]] | None = None,
+        template_manifest: dict | None = None,
+        *,
+        contact=None,
+        section_order: list[str] | None = None,
+        candidate_skills: list[str] | None = None,
+        synonym_map: dict[str, list[str]] | None = None,
+    ) -> VerificationResult:
+        """Convenience wrapper around :func:`verify_pdf_output`."""
+        return verify_pdf_output(
+            pdf_bytes,
+            expected_pages,
+            jd_keywords,
+            template_manifest,
+            contact=contact,
+            section_order=section_order,
+            candidate_skills=candidate_skills,
+            synonym_map=synonym_map,
+        )

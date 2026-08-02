@@ -294,8 +294,94 @@ class TestDegradedMode:
         assert "jane@example.com" in text
 
 
-# ── PdfVerifier port adapter ─────────────────────────────────────────────────
+# ── template style rules / known pitfalls ──────────────────────────────────
 
+
+class TestTemplateRules:
+    MANIFEST = {
+        "style_rules": {
+            "bullet font must match body font": "required: Typst",
+            "links must be visible": "absent: hidden links",
+            "two-column layout": "advisory: keep contact compact",
+            "email format": "regex: jane@example\\.com",
+        },
+        "known_pitfalls": [
+            "orphaned entry titles need a hanging indent",
+            "links must be visible",
+        ],
+    }
+
+    def test_required_rule_pass(self) -> None:
+        result = verify_pdf_output(
+            build_pdf(["Typst bullet with matching font"]), expected_pages=1,
+            template_manifest=self.MANIFEST,
+        )
+        by_name = {c.name: c.status for c in result.checks}
+        assert by_name["style_rule_bullet font must match body font"] == CheckStatus.PASSED
+
+    def test_required_rule_fail(self) -> None:
+        result = verify_pdf_output(
+            build_pdf(["no required token here"]), expected_pages=1,
+            template_manifest=self.MANIFEST,
+        )
+        by_name = {c.name: c.status for c in result.checks}
+        assert by_name["style_rule_bullet font must match body font"] == CheckStatus.FAILED
+
+    def test_absent_rule_pass(self) -> None:
+        result = verify_pdf_output(
+            build_pdf(["clean text, no forbidden phrase"]), expected_pages=1,
+            template_manifest=self.MANIFEST,
+        )
+        by_name = {c.name: c.status for c in result.checks}
+        assert by_name["style_rule_links must be visible"] == CheckStatus.PASSED
+
+    def test_absent_rule_fail(self) -> None:
+        result = verify_pdf_output(
+            build_pdf(["hidden links in this text"]), expected_pages=1,
+            template_manifest=self.MANIFEST,
+        )
+        by_name = {c.name: c.status for c in result.checks}
+        assert by_name["style_rule_links must be visible"] == CheckStatus.FAILED
+
+    def test_advisory_rule_always_passes(self) -> None:
+        result = verify_pdf_output(
+            build_pdf(["whatever"]), expected_pages=1,
+            template_manifest=self.MANIFEST,
+        )
+        by_name = {c.name: c.status for c in result.checks}
+        assert by_name["style_rule_two-column layout"] == CheckStatus.PASSED
+
+    def test_regex_rule(self) -> None:
+        result = verify_pdf_output(
+            build_pdf(["email: jane@example.com"]), expected_pages=1,
+            template_manifest=self.MANIFEST,
+        )
+        by_name = {c.name: c.status for c in result.checks}
+        assert by_name["style_rule_email format"] == CheckStatus.PASSED
+
+    def test_known_pitfalls_present_fails(self) -> None:
+        result = verify_pdf_output(
+            build_pdf(["orphaned entry titles need a hanging indent"]), expected_pages=1,
+            template_manifest=self.MANIFEST,
+        )
+        by_name = {c.name: c.status for c in result.checks}
+        assert by_name["known_pitfalls"] == CheckStatus.FAILED
+
+    def test_known_pitfalls_absent_passes(self) -> None:
+        result = verify_pdf_output(
+            build_pdf(["clean well-formatted output"]), expected_pages=1,
+            template_manifest=self.MANIFEST,
+        )
+        by_name = {c.name: c.status for c in result.checks}
+        assert by_name["known_pitfalls"] == CheckStatus.PASSED
+
+    def test_no_manifest_skips_template_rules(self) -> None:
+        result = verify_pdf_output(build_pdf(["clean text"]), expected_pages=1)
+        names = {c.name for c in result.checks}
+        assert not any(n.startswith("style_rule_") or n == "known_pitfalls" for n in names)
+
+
+# ── PdfVerifier port adapter ─────────────────────────────────────────────────
 
 class TestPdfVerifierAdapter:
     def test_delegates_to_function(self) -> None:

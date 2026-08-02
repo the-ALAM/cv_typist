@@ -80,6 +80,14 @@ class TailoredConfig(BaseModel):
     output_format: str = "pdf"
     agentic_loop: bool = False
     auto_template: bool = False
+    active_template: str | None = Field(
+        default=None,
+        description=(
+            "Registered template name (see templates/<name>/manifest.toml). When set, "
+            "the renderer compiles with the template's compile_cmd and verification "
+            "reads its style_rules and known_pitfalls."
+        ),
+    )
     section_order: list[str] | None = (
         None  # e.g., ["skills", "experience", "projects", "education"]
     )

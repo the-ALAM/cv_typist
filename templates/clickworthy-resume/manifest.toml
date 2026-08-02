@@ -1,0 +1,22 @@
+name = "clickworthy-resume"
+source_ext = ".typ"
+source_file = "cv.typ"
+compile_cmd = "typst compile {file}"
+page_limit = 2
+
+known_pitfalls = [
+    "publications section must render from the bib file",
+    "contact icons must stay on one line",
+]
+
+[style_rules]
+"no em-dashes" = "absent: —"
+"theme color applies to headings" = "advisory: theme color applies to headings"
+"bullet font matches body font" = "advisory: bullet font matches body font"
+
+[section_headings]
+"summary" = "Summary"
+"skills" = "Skills"
+"experience" = "Experience"
+"projects" = "Projects"
+"education" = "Education"

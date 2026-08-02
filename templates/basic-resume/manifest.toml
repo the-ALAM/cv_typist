@@ -1,0 +1,22 @@
+name = "basic-resume"
+source_ext = ".typ"
+source_file = "main.typ"
+compile_cmd = "typst compile {file}"
+page_limit = 2
+
+known_pitfalls = [
+    "orphaned entry titles need a hanging indent",
+    "rows must not overlap on us-letter",
+]
+
+[style_rules]
+"no em-dashes" = "absent: —"
+"section headings left-aligned" = "advisory: section headings left-aligned"
+"bullet font matches body font" = "advisory: bullet font matches body font"
+
+[section_headings]
+"summary" = "Summary"
+"skills" = "Skills"
+"experience" = "Work Experience"
+"projects" = "Projects"
+"education" = "Education"

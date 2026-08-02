@@ -240,6 +240,92 @@ def _check_text_integrity(text: str) -> VerificationCheck:
     )
 
 
+def _apply_style_rule(rule: str, spec: str, norm_text: str) -> VerificationCheck:
+    """Interpret a single style-rule spec against normalised text.
+
+    Spec prefixes:
+        required:<text>  — text must appear
+        absent:<text>    — text must NOT appear
+        regex:<pattern>  — regex must match
+        anything else    — advisory only (PASSED, surfaced as info)
+    """
+    stripped = spec.strip()
+    if stripped.lower().startswith("required:"):
+        needle = _normalise(stripped[len("required:") :])
+        if needle and needle in norm_text:
+            return VerificationCheck(
+                name=f"style_rule_{rule}", status=CheckStatus.PASSED,
+                details=f"required text {needle!r} present",
+            )
+        return VerificationCheck(
+            name=f"style_rule_{rule}", status=CheckStatus.FAILED,
+            details=f"required text {needle!r} missing",
+        )
+    if stripped.lower().startswith("absent:"):
+        needle = _normalise(stripped[len("absent:") :])
+        if needle and needle in norm_text:
+            return VerificationCheck(
+                name=f"style_rule_{rule}", status=CheckStatus.FAILED,
+                details=f"forbidden text {needle!r} present",
+            )
+        return VerificationCheck(
+            name=f"style_rule_{rule}", status=CheckStatus.PASSED,
+            details=f"forbidden text {needle!r} absent",
+        )
+    if stripped.lower().startswith("regex:"):
+        pattern = stripped[len("regex:") :].strip()
+        try:
+            matched = re.search(pattern, norm_text) is not None
+        except re.error as exc:
+            return VerificationCheck(
+                name=f"style_rule_{rule}", status=CheckStatus.SKIPPED,
+                details=f"invalid regex {pattern!r}: {exc}",
+            )
+        return VerificationCheck(
+            name=f"style_rule_{rule}",
+            status=CheckStatus.PASSED if matched else CheckStatus.FAILED,
+            details=f"regex {pattern!r} matched" if matched else f"regex {pattern!r} did not match",
+        )
+    return VerificationCheck(
+        name=f"style_rule_{rule}", status=CheckStatus.PASSED,
+        details=f"advisory: {spec}",
+    )
+
+
+def _check_template_rules(text: str, template_manifest: dict | None) -> list[VerificationCheck]:
+    """Run targeted checks from the active template's style_rules/known_pitfalls."""
+    if not template_manifest:
+        return []
+    norm_text = _normalise(text)
+    checks: list[VerificationCheck] = []
+
+    style_rules = template_manifest.get("style_rules")
+    if isinstance(style_rules, dict):
+        for rule, spec in style_rules.items():
+            checks.append(_apply_style_rule(str(rule), str(spec), norm_text))
+
+    pitfalls = template_manifest.get("known_pitfalls")
+    if isinstance(pitfalls, list) and pitfalls:
+        present = [p for p in pitfalls if _normalise(str(p)) in norm_text]
+        if present:
+            checks.append(
+                VerificationCheck(
+                    name="known_pitfalls",
+                    status=CheckStatus.FAILED,
+                    details="known pitfalls present: " + "; ".join(str(p) for p in present),
+                )
+            )
+        else:
+            checks.append(
+                VerificationCheck(
+                    name="known_pitfalls",
+                    status=CheckStatus.PASSED,
+                    details=f"{len(pitfalls)} known pitfalls checked, none present",
+                )
+            )
+    return checks
+
+
 def _build_keyword_matches(
     text: str,
     jd_keywords: Sequence[str] | Sequence[tuple[str, float]] | None,
@@ -334,7 +420,10 @@ def verify_pdf_output(
         expected_pages: maximum acceptable page count (config.max_pages).
         jd_keywords: JD skill names to check coverage for. Each item may be a
             plain name (priority 1.0) or a ``(name, priority)`` tuple.
-        template_manifest: optional ``{"section_headings": {...}}`` override.
+        template_manifest: optional ``{"section_headings": {...},
+            "style_rules": {rule: spec}, "known_pitfalls": [...]}`` override.
+            style_rules specs may be prefixed ``required:``/``absent:``/``regex:``;
+            other values are advisory. known_pitfalls phrases must be absent.
         contact: expected personal contact details (email/phone).
         section_order: ordered section keys to verify reading order.
         candidate_skills: skills the candidate actually has (for missing-have
@@ -374,6 +463,7 @@ def verify_pdf_output(
         checks.append(_check_contact(text, contact))
         checks.append(_check_reading_order(text, section_order, template_manifest, warnings))
         checks.append(_check_text_integrity(text))
+        checks.extend(_check_template_rules(text, template_manifest))
 
     keyword_matches, keyword_check = _build_keyword_matches(
         text, jd_keywords, candidate_skills, synonym_map

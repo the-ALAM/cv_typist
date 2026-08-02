@@ -18,7 +18,9 @@ from pypdf import PdfReader
 
 from ..domain.exceptions import RenderError, TemplateNotFoundError
 from ..domain.models import LayoutParams, ResolvedContent
+from ..domain.template import TemplateManifest
 from ..domain.verification import VerificationResult
+from .template_registry import run_compile
 from .verifier import verify_pdf_output
 
 logger = logging.getLogger(__name__)
@@ -56,9 +58,11 @@ class Renderer:
         self,
         templates_dir: Path,
         template_name: str = "resume.typ.j2",
+        manifest: TemplateManifest | None = None,
     ) -> None:
         self._template_name = template_name
         self._templates_dir = templates_dir
+        self._manifest = manifest
         self._env = Environment(
             loader=FileSystemLoader(str(templates_dir)),
             undefined=StrictUndefined,
@@ -74,12 +78,18 @@ class Renderer:
     ) -> tuple[bytes, int]:
         """Render content with layout. Returns (pdf_bytes, page_count).
 
+        When a registered template manifest is configured, its compile command
+        overrides the default (typst binding) compilation.
+
         Raises:
             TemplateNotFoundError: template file cannot be found.
-            RenderError: Jinja2 or Typst compilation fails.
+            RenderError: Jinja2 or template compilation fails.
         """
         typ_source = self._render_template(content, layout)
-        pdf_bytes = self._compile_typst(typ_source, tmp_dir)
+        if self._manifest is not None:
+            pdf_bytes = self._compile_via_manifest(typ_source, tmp_dir)
+        else:
+            pdf_bytes = self._compile_typst(typ_source, tmp_dir)
         page_count = self._count_pages(pdf_bytes)
         return pdf_bytes, page_count
 
@@ -126,6 +136,22 @@ class Renderer:
             raise TypstCompilationError(f"Typst compilation failed: {exc}") from exc
         return pdf_bytes
 
+    def _compile_via_manifest(self, source: str, tmp_dir: Path) -> bytes:
+        """Compile rendered source using the active template's compile_cmd.
+
+        The source is written to tmp_dir with the manifest's source_ext, then
+        compiled from that (scratch) dir so relative asset/font references
+        resolve. The manifest's compile_cmd overrides the default typst path.
+        """
+        assert self._manifest is not None
+        source_path = tmp_dir / f"resume{self._manifest.source_ext}"
+        source_path.write_text(source, encoding="utf-8")
+        try:
+            pdf_path = run_compile(self._manifest.compile_cmd, source_path, tmp_dir)
+        except Exception as exc:
+            raise RenderError(f"Template compile failed: {exc}") from exc
+        return pdf_path.read_bytes()
+
     def _count_pages(self, pdf_bytes: bytes) -> int:
         """Uses pypdf to count pages from PDF bytes."""
         reader = PdfReader(io.BytesIO(pdf_bytes))
@@ -143,7 +169,14 @@ class Renderer:
         candidate_skills: list[str] | None = None,
         synonym_map: dict[str, list[str]] | None = None,
     ) -> VerificationResult:
-        """Convenience wrapper around :func:`verify_pdf_output`."""
+        """Convenience wrapper around :func:`verify_pdf_output`.
+
+        When the renderer has an active template manifest and no explicit
+        template_manifest is passed, the manifest's style_rules and
+        known_pitfalls are fed to verification automatically.
+        """
+        if template_manifest is None and self._manifest is not None:
+            template_manifest = self._manifest.to_verifier_dict()
         return verify_pdf_output(
             pdf_bytes,
             expected_pages,

@@ -1,0 +1,22 @@
+name = "ats-friendly-resume"
+source_ext = ".typ"
+source_file = "main.typ"
+compile_cmd = "typst compile {file}"
+page_limit = 2
+
+known_pitfalls = [
+    "links must be visible",
+    "orphaned entry titles need a hanging indent",
+]
+
+[style_rules]
+"no em-dashes" = "absent: —"
+"bullet font matches body font" = "advisory: bullet font matches body font"
+"no decorative icons" = "advisory: avoid decorative icons for ATS parsing"
+
+[section_headings]
+"summary" = "Summary"
+"skills" = "Technical Skills"
+"experience" = "Experience"
+"projects" = "Projects"
+"education" = "Education"

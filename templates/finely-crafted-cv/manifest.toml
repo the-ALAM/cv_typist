@@ -1,0 +1,19 @@
+name = "finely-crafted-cv"
+source_ext = ".typ"
+source_file = "main.typ"
+compile_cmd = "typst compile {file}"
+page_limit = 2
+
+known_pitfalls = [
+    "icon-contact-header must not wrap to multiple lines",
+    "qr code must not overlap body text",
+]
+
+[style_rules]
+"no em-dashes" = "absent: —"
+"icons align with contact text" = "advisory: icons must align with contact text"
+"bullet font matches body font" = "advisory: bullet font matches body font"
+
+[section_headings]
+"experience" = "Experience"
+"education" = "Education"

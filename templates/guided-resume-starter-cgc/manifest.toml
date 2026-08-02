@@ -1,0 +1,23 @@
+name = "guided-resume-starter-cgc"
+source_ext = ".typ"
+source_file = "resume.typ"
+compile_cmd = "typst compile {file}"
+page_limit = 2
+
+known_pitfalls = [
+    "starter guide comments must not leak into the rendered PDF",
+    "volunteering section must be preserved when present",
+]
+
+[style_rules]
+"no em-dashes" = "absent: —"
+"guided starter comments stripped" = "advisory: strip guide comments from the rendered PDF"
+"bullet font matches body font" = "advisory: bullet font matches body font"
+
+[section_headings]
+"summary" = "Summary"
+"skills" = "Skills"
+"experience" = "Experience"
+"projects" = "Projects"
+"education" = "Education"
+"volunteering" = "Volunteering"

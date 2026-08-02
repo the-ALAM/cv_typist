@@ -32,6 +32,14 @@ class TemplateNotFoundError(RenderError):
     """Raised when the requested .typ.j2 template cannot be located."""
 
 
+class TemplateManifestError(ACTEError):
+    """Raised when a template manifest.toml is missing, malformed, or invalid."""
+
+
+class TemplateCompileError(ACTEError):
+    """Raised when a registered template's compile command fails."""
+
+
 # ── AI / selection ─────────────────────────────────────────────────────────────
 
 

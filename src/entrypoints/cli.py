@@ -27,17 +27,26 @@ import typer
 
 from ..domain.evaluation import EligibilityStatus, JobEvaluation
 from ..domain.models import MasterExperience, ResolvedContent
+from ..domain.template import TemplateManifest
 from ..domain.verification import (
     CheckStatus,
     KeywordStatus,
     VerificationCheck,
     VerificationResult,
 )
-from ..infra.loader import default_profile_path, load_config, load_master
+from ..infra.loader import default_profile_path, load_config, load_master, save_config
 from ..infra.profile_editor import ProfileEditor
 from ..infra.progress import PhaseTracker
 from ..infra.renderer import Renderer
 from ..infra.style_verifier import verify_style
+from ..infra.template_registry import (
+    DEFAULT_COMPILE_CMDS,
+    TemplateRegistry,
+    dummy_placeholder_values,
+    redact_personal_data,
+    run_compile,
+    substitute_placeholders,
+)
 from ..infra.verifier import PdfVerifier, verify_pdf_output
 
 app = typer.Typer(name="cv-typist", help="Agentic CV tailoring engine (ACTE)")
@@ -164,6 +173,7 @@ def _run_verify_only(
     api_base: str | None,
     timeout: float,
     require_style: bool = False,
+    templates_dir: Path = Path("templates"),
 ) -> None:
     """Verify an existing PDF without regenerating. Exits non-zero on failure."""
     if not output.exists():
@@ -173,6 +183,9 @@ def _run_verify_only(
     from ..application.loop import derive_candidate_skills
 
     content = _content_from_master(master_data)
+
+    manifest = _active_manifest(config_data, templates_dir, "resume.typ.j2")
+    template_manifest = manifest.to_verifier_dict() if manifest is not None else None
 
     jd_keywords: list[str] | list[tuple[str, float]] | None = None
     if jd is not None:
@@ -200,6 +213,7 @@ def _run_verify_only(
         output.read_bytes(),
         config_data.max_pages,
         jd_keywords,
+        template_manifest=template_manifest,
         contact=content.personal,
         section_order=content.section_order,
         candidate_skills=derive_candidate_skills(content),
@@ -219,6 +233,39 @@ def _run_style_check_only(output: Path) -> None:
     _print_style_checks(checks)
     failed = any(c.status == CheckStatus.FAILED for c in checks)
     raise typer.Exit(1 if failed else 0)
+
+
+def _active_manifest(
+    config_data, templates_dir: Path, template_name: str
+) -> TemplateManifest | None:
+    """Load the config's active template manifest, if any.
+
+    Returns None when no active_template is configured or the template is
+    missing/unusable (logged as a warning). The caller falls back to the
+    default renderer.
+    """
+    active = getattr(config_data, "active_template", None)
+    if not active:
+        return None
+    registry = TemplateRegistry(templates_dir)
+    manifest = registry.active(active)
+    if manifest is None:
+        typer.echo(
+            f"⚠ active_template {active!r} not found in {templates_dir}; using default {template_name}",
+            err=True,
+        )
+        return None
+    return manifest
+
+
+def _build_renderer(
+    templates_dir: Path, template_name: str, config_data
+) -> Renderer:
+    """Build a Renderer honoring the config's active template (if configured)."""
+    manifest = _active_manifest(config_data, templates_dir, template_name)
+    if manifest is not None:
+        typer.echo(f"📋 Active template: {manifest.name} ({manifest.compile_cmd})")
+    return Renderer(templates_dir=templates_dir, template_name=template_name, manifest=manifest)
 
 
 def _configure_logging(verbose: bool) -> None:
@@ -596,7 +643,7 @@ def quick_apply(
     # Build renderer with default template
     templates_dir = Path("templates")
     template_name = "resume.typ.j2"
-    renderer = Renderer(templates_dir=templates_dir, template_name=template_name)
+    renderer = _build_renderer(templates_dir, template_name, config_data)
 
     tracker = PhaseTracker(verbose=verbose, quiet=quiet, model_name=model)
 
@@ -864,6 +911,7 @@ def generate(
             api_base=api_base,
             timeout=timeout,
             require_style=style_check,
+            templates_dir=templates_dir,
         )
         return
 
@@ -875,7 +923,7 @@ def generate(
         quiet=quiet,
         model_name=model,
     )
-    renderer = Renderer(templates_dir=templates_dir, template_name=template_name)
+    renderer = _build_renderer(templates_dir, template_name, config_data)
     verifier = PdfVerifier()
 
     if jd is not None:
@@ -1403,6 +1451,137 @@ def profile_edit(
             raise typer.Exit(1) from e
 
     typer.echo(f"✓ Profile saved to {profile}")
+
+
+@app.command()
+def add_template(
+    source: Path = typer.Option(
+        ..., "--source", exists=True, help="Template source file (.typ or .tex) to register"
+    ),
+    name: str | None = typer.Option(
+        None, "--name", help="Template name (default: source file stem)"
+    ),
+    source_ext: str | None = typer.Option(
+        None, "--source-ext", help="Source extension (default: from --source suffix)"
+    ),
+    compile_cmd: str | None = typer.Option(
+        None,
+        "--compile-cmd",
+        help="Compile command containing {file} (default by extension: typst/lualatex)",
+    ),
+    fonts_dir: str | None = typer.Option(
+        None, "--fonts-dir", help="Fonts directory relative to the template dir"
+    ),
+    style_rule: list[str] = typer.Option(
+        [], "--style-rule", help="Style rule KEY=VALUE (repeatable; required:/absent:/regex:/advisory)"
+    ),
+    pitfall: list[str] = typer.Option(
+        [], "--pitfall", help="Known pitfall phrase (repeatable)"
+    ),
+    page_limit: int = typer.Option(1, "--page-limit", help="Recommended maximum page count"),
+    redact: list[str] = typer.Option(
+        [],
+        "--redact",
+        help="Redact personal data VALUE=PLACEHOLDER into [PLACEHOLDER] tokens (repeatable)",
+    ),
+    templates_dir: Path = typer.Option(
+        Path("templates"), "--templates-dir", help="Templates directory"
+    ),
+    config: Path | None = typer.Option(
+        None, "--config", exists=True, help="Config YAML/JSON to set active_template on save"
+    ),
+    verbose: bool = typer.Option(
+        False, "--verbose", "-v", help="Show detailed progress and logs"
+    ),
+) -> None:
+    """Register a template with a manifest and mandatory test compile.
+
+    Interviews for the manifest fields (or reads them from flags), redacts any
+    personal data into [PLACEHOLDER] tokens so the template is safe to
+    commit/share, runs a mandatory test compile with placeholder substitution,
+    then saves templates/<name>/ + manifest.toml. With --config, sets
+    active_template in the config file.
+
+    Examples:
+        cv-typist add-template --source templates/ats-friendly-resume/main.typ \\
+            --name ats --compile-cmd "typst compile {file}" --config data/config.yaml
+    """
+    _configure_logging(verbose)
+
+    resolved_ext = source_ext or source.suffix or ".typ"
+    if not resolved_ext.startswith("."):
+        resolved_ext = "." + resolved_ext
+    resolved_cmd = compile_cmd or DEFAULT_COMPILE_CMDS.get(resolved_ext)
+    if resolved_cmd is None:
+        typer.echo(
+            f"❌ No default compile command for {resolved_ext!r}; pass --compile-cmd", err=True
+        )
+        raise typer.Exit(1)
+
+    template_name = name or source.stem
+    source_text = source.read_text(encoding="utf-8")
+
+    # Parse redaction pairs VALUE=PLACEHOLDER → {value: placeholder}
+    redactions: dict[str, str] = {}
+    for item in redact:
+        if "=" not in item:
+            typer.echo(f"❌ --redact must be VALUE=PLACEHOLDER, got {item!r}", err=True)
+            raise typer.Exit(1)
+        value, placeholder = item.split("=", 1)
+        redactions[value.strip()] = placeholder.strip().strip("[]")
+
+    sanitized_source = redact_personal_data(source_text, redactions)
+
+    style_rules: dict[str, str] = {}
+    for item in style_rule:
+        if "=" not in item:
+            typer.echo(f"❌ --style-rule must be KEY=VALUE, got {item!r}", err=True)
+            raise typer.Exit(1)
+        key, value = item.split("=", 1)
+        style_rules[key.strip()] = value.strip()
+
+    manifest = TemplateManifest(
+        name=template_name,
+        source_ext=resolved_ext,
+        compile_cmd=resolved_cmd,
+        fonts_dir=fonts_dir,
+        style_rules=style_rules,
+        page_limit=page_limit,
+        known_pitfalls=list(pitfall),
+    )
+    manifest.validate()
+
+    # Mandatory test compile with placeholder substitution.
+    typer.echo(f"🧪 Test-compiling {template_name!r} with {resolved_cmd!r} ...")
+    test_source = substitute_placeholders(sanitized_source, dummy_placeholder_values(sanitized_source))
+    with tempfile.TemporaryDirectory() as tmp:
+        scratch = Path(tmp)
+        test_file = scratch / f"test{resolved_ext}"
+        test_file.write_text(test_source, encoding="utf-8")
+        try:
+            pdf_path = run_compile(resolved_cmd, test_file, scratch)
+        except Exception as exc:
+            typer.echo(f"❌ Test compile FAILED: {exc}", err=True)
+            raise typer.Exit(1) from None
+        typer.echo(f"✅ Test compile OK → {pdf_path.name}")
+
+    # Save template directory + manifest.
+    template_dir = templates_dir / template_name
+    template_dir.mkdir(parents=True, exist_ok=True)
+    manifest_path = template_dir / "manifest.toml"
+    manifest_path.write_text(manifest.to_toml(), encoding="utf-8")
+    source_name = f"main{resolved_ext}"
+    (template_dir / source_name).write_text(sanitized_source, encoding="utf-8")
+    typer.echo(f"✓ Registered template → {template_dir}")
+    typer.echo(f"  manifest: {manifest_path}")
+    typer.echo(f"  source:   {template_dir / source_name}")
+
+    # Optionally set active_template in a config file.
+    if config is not None:
+        config_data = load_config(config)
+        config_data = config_data.model_copy(update={"active_template": template_name})
+        save_config(config_data, config)
+        typer.echo(f"✓ active_template = {template_name!r} saved to {config}")
 
 
 if __name__ == "__main__":

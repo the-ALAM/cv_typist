@@ -9,6 +9,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field, model_validator
 
+from .review import ReviewFeedback
 from .verification import VerificationResult
 
 
@@ -93,6 +94,7 @@ class TailoredConfig(BaseModel):
         default=None,
         description="Override the LLM provider (e.g. 'lmstudio', 'openai', 'anthropic')",
     )
+    review: bool = False
 
 
 class ResolvedContent(BaseModel):
@@ -160,6 +162,7 @@ class GenerationArtifact(BaseModel):
     cover_letter: CoverLetterContent | None = None
     gap_report: GapReport | None = None
     verification: VerificationResult | None = None
+    review_feedback: ReviewFeedback | None = None
 
 
 # ── Agent skill models ────────────────────────────────────────────────────────

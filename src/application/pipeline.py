@@ -27,6 +27,7 @@ from ..domain.models import (
     ResolvedContent,
     TailoredConfig,
 )
+from ..domain.review import StructuredEdit
 from .loop import HeuristicLoop
 from .ports import (
     BulletEnhancerPort,
@@ -38,6 +39,7 @@ from .ports import (
     LLMClientPort,
     LoopAdvisorPort,
     RendererPort,
+    ReviewerPort,
     SectionOrdererPort,
     SummaryWriterPort,
     TemplateSelectorPort,
@@ -94,6 +96,177 @@ def _noop_phase() -> Iterator[None]:
     yield
 
 
+# ── Review draft helpers ────────────────────────────────────────────────────────
+
+
+def serialize_review_draft(content: ResolvedContent) -> str:
+    """Render a ResolvedContent as a plain-text CV draft for the reviewer.
+
+    Every field is emitted verbatim (no reformatting) so Part A edits that use
+    an exact substring of this draft map back onto the structured fields.
+    """
+    parts: list[str] = []
+
+    personal = content.personal
+    if personal:
+        header = [v for v in (personal.name, personal.location, personal.email) if v]
+        if header:
+            parts.append("PROFILE\n" + "\n".join(header))
+
+    if content.summary:
+        parts.append("SUMMARY\n" + content.summary)
+
+    if content.experiences:
+        exp_lines: list[str] = []
+        for exp in content.experiences:
+            exp_lines.append(f"{exp.role} | {exp.company} | {exp.date}")
+            for bullet in exp.bullets:
+                exp_lines.append(f"  - {bullet}")
+        parts.append("EXPERIENCE\n" + "\n".join(exp_lines))
+
+    if content.skills:
+        skill_lines = [
+            f"{category}: {', '.join(skills)}"
+            for category, skills in content.skills.items()
+        ]
+        parts.append("SKILLS\n" + "\n".join(skill_lines))
+
+    if content.projects:
+        proj_lines: list[str] = []
+        for proj in content.projects:
+            proj_lines.append(f"{proj.name} | {proj.date}")
+            for bullet in proj.bullets:
+                proj_lines.append(f"  - {bullet}")
+        parts.append("PROJECTS\n" + "\n".join(proj_lines))
+
+    if content.education:
+        edu_lines = [
+            f"{edu.degree} | {edu.institution} | {edu.date}"
+            for edu in content.education
+        ]
+        parts.append("EDUCATION\n" + "\n".join(edu_lines))
+
+    return "\n\n".join(parts)
+
+
+def _cv_locations(content: ResolvedContent) -> list[tuple[str, str]]:
+    """Collect (path, text) pairs for every editable CV string field."""
+    locations: list[tuple[str, str]] = []
+    if content.summary:
+        locations.append(("summary", content.summary))
+    for i, exp in enumerate(content.experiences):
+        for field, value in (("role", exp.role), ("company", exp.company), ("date", exp.date)):
+            locations.append((f"experiences.{i}.{field}", value))
+        for j, bullet in enumerate(exp.bullets):
+            locations.append((f"experiences.{i}.bullets.{j}", bullet))
+    for i, proj in enumerate(content.projects or []):
+        for field, value in (("name", proj.name), ("date", proj.date), ("tech_used", proj.tech_used)):
+            if value:
+                locations.append((f"projects.{i}.{field}", value))
+        for j, bullet in enumerate(proj.bullets):
+            locations.append((f"projects.{i}.bullets.{j}", bullet))
+    for i, edu in enumerate(content.education or []):
+        for field, value in (("institution", edu.institution), ("degree", edu.degree), ("date", edu.date)):
+            locations.append((f"education.{i}.{field}", value))
+    if content.skills:
+        for category, skills in content.skills.items():
+            for j, skill in enumerate(skills):
+                locations.append((f"skills.{category}.{j}", skill))
+    return locations
+
+
+def _replace_at_path(content: ResolvedContent, path: str, old: str, new: str) -> ResolvedContent:
+    """Return a copy of content with `old` → `new` applied at a dot path.
+
+    Paths look like ``experiences.0.bullets.2`` or ``skills.Languages.0``.
+    The leaf is a string; intermediate nodes are pydantic models, lists, or
+    dicts.
+    """
+    parts = path.split(".")
+
+    def walk(node: object, idx: int) -> object:
+        if idx == len(parts):
+            return node.replace(old, new)  # type: ignore[union-attr]
+        head = parts[idx]
+        if isinstance(node, list):
+            new_list = list(node)
+            new_list[int(head)] = walk(node[int(head)], idx + 1)
+            return new_list
+        if isinstance(node, dict):
+            new_dict = dict(node)
+            new_dict[head] = walk(node[head], idx + 1)
+            return new_dict
+        return node.model_copy(update={head: walk(getattr(node, head), idx + 1)})  # type: ignore[union-attr]
+
+    return walk(content, 0)  # type: ignore[return-value]
+
+
+def _apply_cv_edit(
+    content: ResolvedContent,
+    edit: StructuredEdit,
+) -> tuple[ResolvedContent | None, str | None]:
+    """Apply a single 'cv' edit. Returns (new_content, note) or (None, note)."""
+    matches = [
+        (path, value)
+        for path, value in _cv_locations(content)
+        if edit.old_string in value
+    ]
+    if not matches:
+        return None, f"Skipped CV edit (unmatched): {edit.old_string[:40]!r}"
+    if len(matches) > 1:
+        return None, f"Skipped CV edit (ambiguous): {edit.old_string[:40]!r}"
+    path, value = matches[0]
+    if value.count(edit.old_string) > 1:
+        return None, f"Skipped CV edit (ambiguous): {edit.old_string[:40]!r}"
+    new_content = _replace_at_path(content, path, edit.old_string, edit.new_string)
+    return new_content, f"Applied CV edit [{edit.reason.value}]: {edit.old_string[:40]!r}"
+
+
+def apply_structured_edits(
+    content: ResolvedContent,
+    cover_letter_body: str | None,
+    edits: list[StructuredEdit],
+) -> tuple[ResolvedContent, str | None, list[str]]:
+    """Apply Part A edits to the CV content and/or cover letter body.
+
+    Returns ``(new_content, new_cover_letter_body, notes)``. Edits are matched
+    as exact substrings of the serialized draft; ambiguous or unmatched edits
+    are skipped with a note. ``new_cover_letter_body`` is None when no cover
+    letter edit applied (or no cover letter draft was provided).
+    """
+    new_content = content
+    new_cl_body = cover_letter_body
+    notes: list[str] = []
+
+    for edit in edits:
+        if edit.file == "cover_letter":
+            if new_cl_body is None:
+                notes.append(
+                    f"Skipped cover-letter edit (no cover letter draft): "
+                    f"{edit.old_string[:40]!r}"
+                )
+                continue
+            count = new_cl_body.count(edit.old_string)
+            if count == 0:
+                notes.append(f"Skipped cover-letter edit (unmatched): {edit.old_string[:40]!r}")
+            elif count > 1:
+                notes.append(f"Skipped cover-letter edit (ambiguous): {edit.old_string[:40]!r}")
+            else:
+                new_cl_body = new_cl_body.replace(edit.old_string, edit.new_string)
+                notes.append(
+                    f"Applied cover-letter edit [{edit.reason.value}]: "
+                    f"{edit.old_string[:40]!r}"
+                )
+            continue
+
+        replaced, note = _apply_cv_edit(new_content, edit)
+        if replaced is not None:
+            new_content = replaced
+        notes.append(note)  # type: ignore[arg-type]
+
+    return new_content, new_cl_body, notes
+
+
 class Pipeline:
     """Orchestrates: cache check → AI selection → heuristic layout → bytes.
 
@@ -120,6 +293,7 @@ class Pipeline:
         bullet_enhancer: BulletEnhancerPort | None = None,
         section_orderer: SectionOrdererPort | None = None,
         verifier: VerifierPort | None = None,
+        reviewer: ReviewerPort | None = None,
         progress_tracker: PhaseTracker | None = None,
     ) -> None:
         self._llm = llm
@@ -135,6 +309,7 @@ class Pipeline:
         self._bullet_enhancer = bullet_enhancer
         self._section_orderer = section_orderer
         self._verifier = verifier
+        self._reviewer = reviewer
         self._progress = progress_tracker
         self._loop = HeuristicLoop(renderer, progress_tracker=progress_tracker, verifier=verifier)
 
@@ -144,6 +319,7 @@ class Pipeline:
         job_description: str | None,
         config: TailoredConfig,
         tmp_dir: Path,
+        profile_sources: dict[str, str] | None = None,
     ) -> GenerationArtifact:
         """Run the full pipeline. Returns GenerationArtifact.
 
@@ -153,7 +329,15 @@ class Pipeline:
           3. Cache miss → SelectionAgent, store result, then HeuristicLoop.
           4. No JD → build ResolvedContent from master sorted by priority.
           5. Apply optional enhancements (summary, keywords, bullet enhancement).
-          6. Return GenerationArtifact.
+          6. Optionally run the drafter→reviewer pass: review the drafted CV
+             (+ cover letter), apply Part A edits, re-render when CV edits were
+             applied, and attach `review_feedback` to the artifact.
+          7. Return GenerationArtifact.
+
+        Args:
+            profile_sources: mapping of label → source text (e.g.
+                candidate_profile / master_profile / project_context) inlined
+                into the reviewer's fresh context. Required for the review pass.
 
         Raises:
             SelectionError: AI selection fails.
@@ -202,26 +386,7 @@ class Pipeline:
                 *( (skill.name, 0.5) for skill in parsed_jd.preferred_skills if skill.name ),
             ]
 
-        if config.agentic_loop and self._advisor is not None:
-            from .agentic_loop import AgenticLoop
-
-            effective_llm = _make_effective_llm(
-                self._llm,
-                model=config.model,
-                provider=config.provider,
-            )
-            agentic = AgenticLoop(
-                renderer=self._renderer,
-                advisor=self._advisor,
-                llm=effective_llm,
-                progress_tracker=self._progress,
-                verifier=self._verifier,
-            )
-            with p.phase("Agentic layout loop") if p is not None else _noop_phase():
-                artifact = agentic.run(resolved, config, tmp_dir, jd_keywords=jd_keywords)
-        else:
-            with p.phase("Fitting layout (heuristic loop)") if p is not None else _noop_phase():
-                artifact = self._loop.run(resolved, config, tmp_dir, jd_keywords=jd_keywords)
+        artifact = self._run_layout_loop(resolved, config, tmp_dir, jd_keywords)
 
         # Cover letter
         if config.generate_cover_letter and self._cover_letter is not None:
@@ -232,6 +397,72 @@ class Pipeline:
                     logger.info("Cover letter generated")
                 except Exception as exc:
                     logger.warning("Cover letter generation failed: %s", exc)
+
+        # Application review: drafter → reviewer → apply Part A → re-render → verify.
+        # The review runs after the cover letter exists so both drafts are audited;
+        # CV edits re-run the layout loop so the final PDF + verification reflect
+        # the reviewed content. A degraded/failed reviewer preserves the drafter
+        # output and surfaces a warning.
+        if (
+            config.review
+            and self._reviewer is not None
+            and parsed_jd is not None
+            and profile_sources
+        ):
+            with p.phase("Reviewing application draft") if p is not None else _noop_phase():
+                try:
+                    cl_draft = (
+                        artifact.cover_letter.body
+                        if artifact.cover_letter is not None
+                        else None
+                    )
+                    feedback = self._reviewer.review(
+                        cv_draft=serialize_review_draft(resolved),
+                        cover_letter_draft=cl_draft,
+                        parsed_jd=parsed_jd,
+                        profile_sources=profile_sources,
+                    )
+                    edited_resolved, edited_cl_body, notes = apply_structured_edits(
+                        resolved, cl_draft, feedback.part_a
+                    )
+                    for note in notes:
+                        logger.info("Review edit: %s", note)
+
+                    if edited_resolved != resolved:
+                        logger.info("Review applied CV edits; re-rendering")
+                        artifact = self._run_layout_loop(
+                            edited_resolved, config, tmp_dir, jd_keywords
+                        )
+                        resolved = edited_resolved
+
+                    if edited_cl_body is not None and artifact.cover_letter is not None:
+                        artifact = artifact.model_copy(
+                            update={
+                                "cover_letter": artifact.cover_letter.model_copy(
+                                    update={"body": edited_cl_body}
+                                )
+                            }
+                        )
+
+                    artifact = artifact.model_copy(update={"review_feedback": feedback})
+
+                    extra_warnings = [
+                        note for note in notes if note.startswith("Skipped")
+                    ]
+                    if feedback.degraded:
+                        extra_warnings.extend(feedback.warnings)
+                    if extra_warnings:
+                        artifact = artifact.model_copy(
+                            update={"warnings": artifact.warnings + extra_warnings}
+                        )
+                except Exception as exc:
+                    logger.warning("Application review failed: %s", exc)
+                    artifact = artifact.model_copy(
+                        update={
+                            "warnings": artifact.warnings
+                            + [f"Application review failed: {exc}"]
+                        }
+                    )
 
         # Gap report
         if config.gap_report and self._gap_analysis is not None and parsed_jd is not None:
@@ -282,6 +513,39 @@ class Pipeline:
         except Exception as exc:
             logger.warning("Gap analysis failed: %s", exc)
             return None
+
+    def _run_layout_loop(
+        self,
+        resolved: ResolvedContent,
+        config: TailoredConfig,
+        tmp_dir: Path,
+        jd_keywords: list[str] | list[tuple[str, float]] | None,
+    ) -> GenerationArtifact:
+        """Run the layout loop (heuristic or agentic) and return the artifact.
+
+        Re-invoked after the review pass applies CV edits so verification
+        reflects the reviewed content.
+        """
+        p = self._progress
+        if config.agentic_loop and self._advisor is not None:
+            from .agentic_loop import AgenticLoop
+
+            effective_llm = _make_effective_llm(
+                self._llm,
+                model=config.model,
+                provider=config.provider,
+            )
+            agentic = AgenticLoop(
+                renderer=self._renderer,
+                advisor=self._advisor,
+                llm=effective_llm,
+                progress_tracker=self._progress,
+                verifier=self._verifier,
+            )
+            with p.phase("Agentic layout loop") if p is not None else _noop_phase():
+                return agentic.run(resolved, config, tmp_dir, jd_keywords=jd_keywords)
+        with p.phase("Fitting layout (heuristic loop)") if p is not None else _noop_phase():
+            return self._loop.run(resolved, config, tmp_dir, jd_keywords=jd_keywords)
 
     def _apply_enhancements(
         self,

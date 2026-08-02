@@ -24,6 +24,7 @@ from ..domain.models import (
     PersonalInfo,
     ResolvedContent,
 )
+from ..domain.review import ReviewFeedback
 from ..domain.verification import VerificationResult
 
 
@@ -242,6 +243,32 @@ class BulletEnhancerPort(Protocol):
 
         Raises:
             SelectionError: on LLM failure.
+        """
+        ...
+
+
+@runtime_checkable
+class ReviewerPort(Protocol):
+    """Reviews a drafted CV (+ cover letter) against the JD and candidate profile.
+
+    The reviewer operates with a fresh context: drafts, ParsedJD, and the three
+    profile sources are inlined into a single completion. Returns Part A
+    structured edits (applied deterministically) and Part B narrative
+    suggestions (surfaced for human/drafter judgment).
+    """
+
+    def review(
+        self,
+        cv_draft: str,
+        cover_letter_draft: str | None,
+        parsed_jd: ParsedJD,
+        profile_sources: dict[str, str],
+    ) -> ReviewFeedback:
+        """Return Part A edits + Part B suggestions.
+
+        Raises:
+            SelectionError: on LLM failure. Implementations may degrade to
+            ReviewFeedback(degraded=True) instead of raising.
         """
         ...
 

@@ -65,6 +65,65 @@ def _print_style_checks(checks: list[VerificationCheck]) -> None:
     typer.echo(f"  Style: {'✅ PASS' if passed else '❌ FAIL'}")
 
 
+def _read_review_profile_sources(master: Path) -> dict[str, str]:
+    """Read the three inline profile sources for the application reviewer.
+
+    Returns a mapping of label → source text: candidate profile (the markdown
+    single source of truth), the master profile file, and project context
+    (CLAUDE.md). Missing files are simply omitted.
+    """
+    from ..infra.loader import default_profile_path
+
+    sources: dict[str, str] = {}
+
+    profile = default_profile_path()
+    if profile.exists():
+        sources["candidate_profile"] = profile.read_text(encoding="utf-8")
+
+    if master.exists():
+        sources["master_profile"] = master.read_text(encoding="utf-8")
+
+    claude = Path("CLAUDE.md")
+    if claude.exists():
+        sources["project_context"] = claude.read_text(encoding="utf-8")
+
+    return sources
+
+
+def _print_review_summary(feedback) -> None:
+    """Pretty-print a ReviewFeedback to the terminal."""
+    from ..domain.review import ReviewEditReason
+
+    typer.echo("\n🔍 Application Review:")
+    if feedback.degraded:
+        typer.echo("  ⚠ Review degraded — see warnings below")
+
+    if feedback.part_a:
+        typer.echo("  Suggested Part A edits:")
+        for edit in feedback.part_a:
+            label = edit.reason.value if isinstance(edit.reason, ReviewEditReason) else edit.reason
+            typer.echo(f"    • [{edit.file}] ({label}): {edit.old_string!r} → {edit.new_string!r}")
+
+    part_b = feedback.part_b
+    sections = (
+        ("Missed keywords", part_b.missed_keywords),
+        ("Company angles", part_b.company_angles),
+        ("Action reframing", part_b.action_reframing),
+        ("Tone / style", part_b.tone_style),
+    )
+    for title, items in sections:
+        if items:
+            typer.echo(f"  {title}:")
+            for item in items:
+                typer.echo(f"    • {item}")
+
+    if feedback.research_notes:
+        typer.echo(f"  Research notes: {feedback.research_notes}")
+
+    for warning in feedback.warnings:
+        typer.echo(f"  ⚠ {warning}", err=True)
+
+
 def _print_verification(result: VerificationResult) -> None:
     """Pretty-print a VerificationResult to the terminal."""
     typer.echo("\n🔍 PDF Verification:")
@@ -724,6 +783,11 @@ def generate(
     enhance_bullets: bool = typer.Option(False, help="Enhance bullet points for impact"),
     cover_letter: bool = typer.Option(False, help="Also generate a cover letter"),
     gap_report: bool = typer.Option(False, help="Generate gap analysis report"),
+    review: bool = typer.Option(
+        False,
+        "--review",
+        help="Run the application reviewer after drafting (requires --jd)",
+    ),
     evaluate: bool = typer.Option(
         False,
         "--evaluate",
@@ -803,6 +867,9 @@ def generate(
         )
         return
 
+    if review and jd is None:
+        typer.echo("⚠ --review requires --jd; review will be skipped", err=True)
+
     tracker = PhaseTracker(
         verbose=verbose or agentic,
         quiet=quiet,
@@ -865,11 +932,21 @@ def generate(
         gap_analysis_agent = None
         bullet_enhancer_agent = None
         section_orderer = None
+        reviewer_agent = None
+        review_sources: dict[str, str] = {}
 
         # Always parse JD when available (cheap LLM call, huge downstream benefit)
         from ..infra.jd_parser import JDParserAgent
 
         jd_parser = JDParserAgent(llm=llm)
+
+        if review:
+            from ..infra.application_reviewer import ApplicationReviewer
+
+            reviewer_agent = ApplicationReviewer(llm=llm)
+            config_data = config_data.model_copy(update={"review": True})
+            review_sources = _read_review_profile_sources(master)
+            typer.echo(f"🔍 Application review enabled ({len(review_sources)} profile sources)")
 
         if generate_summary:
             from ..infra.summary_writer import SummaryWriter
@@ -917,6 +994,7 @@ def generate(
             bullet_enhancer=bullet_enhancer_agent,
             section_orderer=section_orderer,
             verifier=verifier,
+            reviewer=reviewer_agent,
             progress_tracker=tracker,
         )
 
@@ -933,7 +1011,13 @@ def generate(
                 ).HeuristicLoop(renderer, verifier=verifier)
 
         with tempfile.TemporaryDirectory() as tmp:
-            artifact = pipeline.run(master_data, job_description, config_data, Path(tmp))
+            artifact = pipeline.run(
+                master_data,
+                job_description,
+                config_data,
+                Path(tmp),
+                profile_sources=review_sources or None,
+            )
 
         pdf_bytes = artifact.pdf_bytes
         page_count = artifact.final_page_count
@@ -995,6 +1079,8 @@ def generate(
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_bytes(pdf_bytes)
     typer.echo(f"✓ Written {page_count}-page PDF to {output}")
+    if artifact.review_feedback is not None:
+        _print_review_summary(artifact.review_feedback)
     if artifact.verification is not None:
         _print_verification(artifact.verification)
     if style_check and artifact.verification is not None and not artifact.verification.style_passed:

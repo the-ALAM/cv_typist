@@ -22,6 +22,7 @@ This directory contains **agent skill definitions** as markdown files. Each file
 | `section_orderer.md` | SectionOrderer | No | Layout |
 | `cover_letter.md` | CoverLetterAgent | Yes | Companion |
 | `gap_analysis.md` | GapAnalysisAgent | Yes | Advisory |
+| `application_reviewer.md` | ApplicationReviewer | Yes | Review |
 
 ## Markdown Structure Convention
 

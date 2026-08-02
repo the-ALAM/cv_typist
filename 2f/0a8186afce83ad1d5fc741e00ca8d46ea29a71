@@ -1,0 +1,50 @@
+src/infra/style_verifier.py
+  s_f5e6dbab4914b1::t_99bf8a6d17d708 275
+  s_f5e6dbab4914b1::t_43686a4fc35f58 1-274,276-385
+src/entrypoints/cli.py
+  s_f5e6dbab4914b1::t_9dbcf0b946f0a7 767-768,772-779
+  s_f5e6dbab4914b1::t_6f7ecc9c69d3ee 1000-1002
+  s_f5e6dbab4914b1::t_8fa1a0006ca1de 747-751
+  s_f5e6dbab4914b1::t_6debba6f2932e2 802
+  s_f5e6dbab4914b1::t_a798407b239300 30-35
+  s_f5e6dbab4914b1::t_fe8f9c1d784dbf 58-67,90-91
+  s_f5e6dbab4914b1::t_44fd92e9270af1 40
+  s_f5e6dbab4914b1::t_94c64511ea8f98 107
+  s_f5e6dbab4914b1::t_235fc1390b6cf0 149-162
+  s_f5e6dbab4914b1::t_4245a247fe0ddb 688-699
+  s_f5e6dbab4914b1::t_e9009807175749 780
+src/infra/verifier.py
+  s_f5e6dbab4914b1::t_952947ccfb6dad 9
+  s_f5e6dbab4914b1::t_1d160f527d870d 37
+  s_f5e6dbab4914b1::t_8e575fb9579b56 386
+tests/infra/test_style_verifier.py
+  s_f5e6dbab4914b1::t_3a33e0f8c2db41 1-113,118-277,279-288
+  s_f5e6dbab4914b1::t_a61fe2fb2f5ced 114-117
+  s_f5e6dbab4914b1::t_51b7fa15ddc360 278
+skills/03-writing-style.md
+  s_f5e6dbab4914b1::t_f40a695b619d74 1-82
+src/domain/verification.py
+  s_f5e6dbab4914b1::t_fa90a5e5d332e2 55-58,63,72-74
+  s_f5e6dbab4914b1::t_d6e07866d64d7c 75
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.20",
+  "base_commit_sha": "2f0a8186afce83ad1d5fc741e00ca8d46ea29a71",
+  "prompts": {},
+  "humans": {
+    "h_0e5a6b3101229c": {
+      "author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_f5e6dbab4914b1": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_03b67105fffeXCuhFZ1rXp9dzr",
+        "model": "deepseek-v4-flash-free"
+      },
+      "human_author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  }
+}

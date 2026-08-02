@@ -1,0 +1,85 @@
+src/application/ports.py
+  s_bc206396a36d65::t_21baafe96f6ed1 24,27
+  s_bc206396a36d65::t_8446b04155a1b8 49-67
+  s_bc206396a36d65::t_2a12eb90970d5e 48
+src/infra/renderer.py
+  s_bc206396a36d65::t_a2b5a78557be6b 133-156
+  s_bc206396a36d65::t_72e5e9941cfdcd 21-22
+src/infra/verifier.py
+  s_812d562811aef0::t_f9c7d8524cfb81 194,200
+  s_bc206396a36d65::t_9642b11ca0b73c 1-193,195-199,201-263,265-414
+  s_bc206396a36d65::t_1a32128b7c0441 264
+tests/conftest.py
+  s_812d562811aef0::t_34c36dc45773c3 105-112
+  s_812d562811aef0::t_ebed303d1899d1 15
+src/entrypoints/cli.py
+  s_bc206396a36d65::t_1f20e8371ec5d8 427-429,444,457-470
+  s_bc206396a36d65::t_352b2d497bb40b 563,577
+  s_bc206396a36d65::t_54ab602d28527b 28-29,34,39-73
+  s_bc206396a36d65::t_1aa12a64ca3fe6 76-131
+  s_bc206396a36d65::t_342b8dfeff6c82 623-627,642-643
+  s_bc206396a36d65::t_7321fe190dc55f 478
+  s_bc206396a36d65::t_abc8ad4a945616 74-75
+  s_bc206396a36d65::t_4fae1364c3300f 471
+src/domain/models.py
+  s_bc206396a36d65::t_0f3465f36e703f 162
+  s_bc206396a36d65::t_486a6aa6b31d15 12-13
+src/application/agentic_loop.py
+  s_bc206396a36d65::t_d88f3eb94823e5 65,71,78,90
+  s_bc206396a36d65::t_73b7d1143ed36a 126,133
+  s_bc206396a36d65::t_3aedb6ba9a9936 287-313
+  s_bc206396a36d65::t_29359c9c37edae 36-37
+tests/infra/test_verifier.py
+  s_bc206396a36d65::t_2c03db28a71004 1-168,176,178-364
+  s_bc206396a36d65::t_04bfd1b4db6ef5 169-175,177
+src/domain/verification.py
+  s_bc206396a36d65::t_481205d7bd59fb 1-10,12-15,17-31,33-81
+  s_812d562811aef0::t_8243cb95c7baad 11,16,32
+src/application/loop.py
+  s_bc206396a36d65::t_02101247dacaa5 234
+  s_bc206396a36d65::t_3c7ab245ed5517 272,276-305
+  s_812d562811aef0::t_be9dbb0c9b1ca8 181
+  s_bc206396a36d65::t_75da9c4c8ec285 262
+  s_bc206396a36d65::t_0ab9c310f0dbe2 134
+  s_bc206396a36d65::t_9d64e5c356ba98 158
+  s_bc206396a36d65::t_e52968fc1fd1c5 90-93,97,106,110-117,119
+  s_bc206396a36d65::t_048117e578d738 17,31,39-69
+  s_bc206396a36d65::t_25d7ad961929cb 210
+  s_bc206396a36d65::t_7fea93a72221ca 70-71
+  s_bc206396a36d65::t_b63dde8bea309e 306
+src/application/pipeline.py
+  s_bc206396a36d65::t_58db615cb90327 196-204,218,221,224
+  s_bc206396a36d65::t_ad500c208beeb1 44
+  s_bc206396a36d65::t_9aace534696273 122,137,139
+tests/application/test_loop_verification.py
+  s_bc206396a36d65::t_174d3e418d81d5 1-156
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.20",
+  "base_commit_sha": "8c936ca3934ba4938eeaf4b1d251537e3cbe15f3",
+  "prompts": {},
+  "humans": {
+    "h_0e5a6b3101229c": {
+      "author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_812d562811aef0": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_041a931ccffeUtsOrnwHd64XFF",
+        "model": "nemotron-3-ultra-free"
+      },
+      "human_author": "the_alam <dev.alameldeen@gmail.com>"
+    },
+    "s_bc206396a36d65": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_03c809262ffe4X3VEY3FhsQGPx",
+        "model": "deepseek-v4-flash-free"
+      },
+      "human_author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  }
+}

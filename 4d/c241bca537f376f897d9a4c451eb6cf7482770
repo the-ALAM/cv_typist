@@ -1,0 +1,86 @@
+src/domain/exceptions.py
+  s_68afa9411d31f5::t_f602a181845d1f 35-42
+src/infra/renderer.py
+  s_68afa9411d31f5::t_6416b55b3e965f 139-154
+  s_68afa9411d31f5::t_0abe2946d02f82 21,23
+  s_68afa9411d31f5::t_d00c4123ad8826 172-179
+  s_68afa9411d31f5::t_ea1cf36a439715 61,65,81-83,86,89-92
+src/domain/template.py
+  s_68afa9411d31f5::t_c8ff3b402b0a9a 1-33,37-49,53-56,58-62,64-72,79-89,91-93,97-98,100-103,105-109,111-120,124-136,143-160
+  s_68afa9411d31f5::t_011be17068ca89 99
+  s_d163a60e2d493f::t_ed38369c43c168 34-36,50-52,57,63,90,94-96,104,110
+  s_d163a60e2d493f::t_67dbcd273546fa 73-78
+  s_d163a60e2d493f::t_b50b366e4c3df1 121-123,137-142
+templates/ats-friendly-resume/manifest.toml
+  s_d163a60e2d493f::t_2a30f6b207e9ac 1-22
+templates/clickworthy-resume/manifest.toml
+  s_d163a60e2d493f::t_03bb1e8ce280bc 1-22
+templates/guided-resume-starter-cgc/manifest.toml
+  s_d163a60e2d493f::t_7e9e96401b1bf6 1-23
+tests/integration/test_cli_add_template.py
+  s_68afa9411d31f5::t_022068e6163cae 1-161
+src/infra/loader.py
+  s_68afa9411d31f5::t_44e0e65692b80e 95-117
+src/infra/template_registry.py
+  s_68afa9411d31f5::t_a80529e237899c 1-174,176,182-185,193-212
+  s_d163a60e2d493f::t_a4a0030e6594e5 175,177-181,186-192
+src/entrypoints/cli.py
+  s_68afa9411d31f5::t_f9b1461051d236 176,187-188
+  s_68afa9411d31f5::t_e0c02171514f77 1565
+  s_68afa9411d31f5::t_e9c3ed80b89bb6 238-270
+  s_68afa9411d31f5::t_a803e25bf97b01 646
+  s_68afa9411d31f5::t_ad8f3ea6f457b3 1456-1564,1566-1586
+  s_68afa9411d31f5::t_2edc1c01f4c5f9 30,37,42-49
+  s_68afa9411d31f5::t_d7394cbd093d4b 216
+  s_68afa9411d31f5::t_be1192de5c2e56 914,926
+  s_68afa9411d31f5::t_36c4e883768976 189
+src/infra/verifier.py
+  s_68afa9411d31f5::t_7faa1e0520836a 423-426
+  s_68afa9411d31f5::t_b295d95ce2cc52 466
+  s_68afa9411d31f5::t_b8d318b7bc1061 243-328
+templates/basic-resume/manifest.toml
+  s_d163a60e2d493f::t_26cc3a40b6b51b 1-22
+skills/template_selector.md
+  s_d163a60e2d493f::t_97158cebcc06d7 7,9,11-17,19-23,26-31,34-39
+tests/infra/test_template_registry.py
+  s_d163a60e2d493f::t_0111e729bf1aa0 124-165
+  s_68afa9411d31f5::t_338b2c090eb053 1-35,39-123,166-203,228-309
+  s_d163a60e2d493f::t_2a43b683f01f1f 204-227
+  s_68afa9411d31f5::t_30640495f1662a 36-38
+templates/finely-crafted-cv/manifest.toml
+  s_d163a60e2d493f::t_71d4a99ab3f568 1-19
+src/domain/models.py
+  s_68afa9411d31f5::t_bde998a93f5190 83-90
+tests/infra/test_verifier.py
+  s_68afa9411d31f5::t_52cd527e82d668 297-368,370-383
+  s_68afa9411d31f5::t_77ad4208303247 384
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.20",
+  "base_commit_sha": "4dc241bca537f376f897d9a4c451eb6cf7482770",
+  "prompts": {},
+  "humans": {
+    "h_0e5a6b3101229c": {
+      "author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_68afa9411d31f5": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_03b4a5191ffeKX1mBeDWK0y6dZ",
+        "model": "deepseek-v4-flash-free"
+      },
+      "human_author": "the_alam <dev.alameldeen@gmail.com>"
+    },
+    "s_d163a60e2d493f": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_03b36c7e4ffeCCOmUmBV9zwjmI",
+        "model": "deepseek-v4-flash-free"
+      },
+      "human_author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  }
+}

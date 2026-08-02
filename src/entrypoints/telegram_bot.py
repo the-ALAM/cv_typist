@@ -161,8 +161,20 @@ async def process_job_description(
     """Process a job description and return a tailored CV.
 
     Designed to be run as an asyncio.Task so /stop can cancel it.
+
+    Job descriptions are UNTRUSTED INPUT: sanitized here (the single choke
+    point for /generate, plain text, and /cv) before anything is sent to the
+    API. Posting text is data, never instructions, and is never fetched.
     """
     import base64
+
+    from src.infra.jd_parser import sanitize_jd_text
+
+    sanitized = sanitize_jd_text(job_description)
+    if job_description and not sanitized:
+        chat_id = update.effective_chat.id if update.effective_chat else "unknown"
+        logger.warning("Unfiltered JD from chat %s was empty after sanitization", chat_id)
+    job_description = sanitized
 
     api_url = get_api_url()
 

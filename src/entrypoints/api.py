@@ -27,7 +27,7 @@ from typing import Any
 
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Query
 from fastapi.responses import Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from ..application.pipeline import Pipeline
 from ..domain.models import (
@@ -36,6 +36,7 @@ from ..domain.models import (
     TailoredConfig,
 )
 from ..infra.cache import ContentCache
+from ..infra.jd_parser import sanitize_jd_text
 from ..infra.llm import LiteLLMClient
 from ..infra.loader import load_config, load_master
 from ..infra.provider_models import get_available_models
@@ -98,17 +99,34 @@ def set_pipeline(pipeline: Pipeline) -> None:
 _JOBS: dict[str, dict[str, Any]] = {}
 
 
+def _sanitize_jd(jd: str | None) -> str | None:
+    """Sanitize untrusted job-description input before the pipeline touches it.
+
+    Job postings are data, never instructions. This single choke point strips
+    control characters / injection camouflage and caps length; URL inputs are
+    treated as content, never fetched.
+    """
+    if not jd:
+        return None
+    cleaned = sanitize_jd_text(jd)
+    return cleaned or None
+
+
 # ── Request / response schemas ────────────────────────────────────────────────
 
 
 class GenerateRequest(BaseModel):
     master: dict
     config: dict
-    job_description: str | None = None
+    job_description: str | None = Field(
+        default=None, max_length=200_000, description="Untrusted job posting (sanitized before use)"
+    )
 
 
 class QuickGenerateRequest(BaseModel):
-    job_description: str
+    job_description: str = Field(
+        max_length=200_000, description="Untrusted job posting (sanitized before use)"
+    )
     outputs: list[str] = ["cv"]
     config_overrides: dict = Field(
         default_factory=dict,
@@ -221,7 +239,7 @@ async def generate(request: GenerateRequest) -> Response:
     pipeline = _get_pipeline()
     master = MasterExperience.model_validate(request.master)
     config = TailoredConfig.model_validate(request.config)
-    jd = request.job_description if request.job_description else None
+    jd = _sanitize_jd(request.job_description)
 
     with tempfile.TemporaryDirectory() as tmp:
         artifact = pipeline.run(master, jd, config, Path(tmp))
@@ -262,7 +280,7 @@ async def quick_generate(request: QuickGenerateRequest) -> dict:
         else:
             logger.warning("Ignoring unknown config override: %s", key)
 
-    jd = request.job_description
+    jd = _sanitize_jd(request.job_description)
 
     with tempfile.TemporaryDirectory() as tmp:
         try:
@@ -335,7 +353,7 @@ async def tailor(request: TailorRequest, background_tasks: BackgroundTasks) -> J
             pipeline = _get_pipeline()
             master = MasterExperience.model_validate(req.master)
             config = TailoredConfig.model_validate(req.config)
-            jd = req.job_description if req.job_description else None
+            jd = _sanitize_jd(req.job_description)
 
             with tempfile.TemporaryDirectory() as tmp:
                 artifact = pipeline.run(master, jd, config, Path(tmp))
@@ -420,7 +438,30 @@ async def ingest(request: IngestRequest) -> IngestResponse:
 
 
 class ParseJDRequest(BaseModel):
-    job_description: str
+    job_description: str = Field(
+        min_length=1,
+        max_length=200_000,
+        description="Untrusted job posting text. Never fetched or executed.",
+    )
+    source: str = Field(
+        default="text",
+        description="Where the posting came from: 'text' or 'url'. URL inputs are "
+        "treated as content only and are never fetched.",
+    )
+
+    @field_validator("source")
+    @classmethod
+    def _validate_source(cls, value: str) -> str:
+        if value not in {"text", "url"}:
+            raise ValueError("source must be 'text' or 'url'")
+        return value
+
+    @field_validator("job_description")
+    @classmethod
+    def _sanitize_job_description(cls, value: str) -> str:
+        # Job postings are untrusted input: strip control chars / injection
+        # camouflage and cap length before anything downstream sees them.
+        return sanitize_jd_text(value)
 
 
 class ParseJDResponse(BaseModel):
@@ -439,7 +480,9 @@ async def parse_jd(request: ParseJDRequest) -> ParseJDResponse:
 
 class CoverLetterRequest(BaseModel):
     master: dict
-    job_description: str | None = None
+    job_description: str | None = Field(
+        default=None, max_length=200_000, description="Untrusted job posting (sanitized before use)"
+    )
 
 
 class CoverLetterResponse(BaseModel):
@@ -455,8 +498,9 @@ async def generate_cover_letter(request: CoverLetterRequest) -> CoverLetterRespo
     master = MasterExperience.model_validate(request.master)
 
     parsed_jd = None
-    if request.job_description:
-        parsed_jd = pipeline.parse_jd(request.job_description)
+    jd = _sanitize_jd(request.job_description)
+    if jd:
+        parsed_jd = pipeline.parse_jd(jd)
 
     from ..domain.models import ResolvedContent
 
@@ -466,7 +510,7 @@ async def generate_cover_letter(request: CoverLetterRequest) -> CoverLetterRespo
         skills=master.skills,
         projects=master.projects,
         education=master.education,
-        job_description=request.job_description,
+        job_description=jd,
     )
 
     cover = pipeline.generate_cover_letter(content, parsed_jd)
@@ -477,7 +521,11 @@ async def generate_cover_letter(request: CoverLetterRequest) -> CoverLetterRespo
 
 class GapAnalysisRequest(BaseModel):
     master: dict
-    job_description: str
+    job_description: str = Field(
+        min_length=1,
+        max_length=200_000,
+        description="Untrusted job posting (sanitized before use)",
+    )
 
 
 class GapAnalysisResponse(BaseModel):
@@ -491,7 +539,11 @@ async def gap_analysis(request: GapAnalysisRequest) -> GapAnalysisResponse:
     pipeline = _get_pipeline()
     master = MasterExperience.model_validate(request.master)
 
-    parsed_jd = pipeline.parse_jd(request.job_description)
+    jd = _sanitize_jd(request.job_description)
+    if jd is None:
+        raise HTTPException(status_code=422, detail="job_description is empty after sanitization")
+
+    parsed_jd = pipeline.parse_jd(jd)
     if parsed_jd is None:
         raise HTTPException(status_code=500, detail="JD parsing failed")
 

@@ -22,6 +22,9 @@ output/test_progress/
 output/*.pdf
 output/*.png
 
+# Generated profile cache — SSOT is skills/01-candidate-profile.md
+data/master.yaml
+
 # Environment secrets
 .env
 

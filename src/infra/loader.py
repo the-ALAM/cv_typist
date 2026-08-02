@@ -1,8 +1,14 @@
-"""Loader — reads YAML/JSON master experience and config files from disk.
+"""Loader — reads master experience and config from disk.
 
-Responsibilities absorbed from: src/loader.py, src/parser.py
+Primary path: `skills/01-candidate-profile.md` (single source of truth).
+`load_master` on a `.md` path delegates to `profile_loader`, which parses the
+markdown and generates a validated `MasterExperience` at load time — no separate
+`data/master.yaml` to maintain.
 
-Dependency rule: domain/ + pyyaml + stdlib.
+Legacy path: `.yaml` / `.json` files are still accepted so existing configs and
+tests keep working.
+
+Dependency rule: domain/ + profile_loader + pyyaml + stdlib.
 """
 
 from __future__ import annotations
@@ -14,14 +20,28 @@ import yaml
 
 from ..domain.exceptions import ConfigError
 from ..domain.models import MasterExperience, TailoredConfig
+from . import profile_loader
+
+_SKILLS_DIR = Path(__file__).resolve().parent.parent.parent / "skills"
+_DEFAULT_PROFILE = _SKILLS_DIR / "01-candidate-profile.md"
+
+
+def default_profile_path() -> Path:
+    """Return the canonical candidate-profile path (single source of truth)."""
+    return _DEFAULT_PROFILE
 
 
 def load_master(path: Path) -> MasterExperience:
-    """Parse a YAML or JSON file into a validated MasterExperience.
+    """Load a MasterExperience from a markdown profile or YAML/JSON file.
+
+    - `.md` profile → parsed by `profile_loader` (generates MasterExperience).
+    - `.yaml` / `.json` → legacy YAML/JSON parsing.
 
     Raises:
         ConfigError: if the file cannot be parsed or fails schema validation.
     """
+    if path.suffix.lower() == ".md":
+        return profile_loader.load_profile(path).master
     try:
         data = _read_file(path)
         return MasterExperience.model_validate(data)
@@ -43,15 +63,20 @@ def load_config(path: Path) -> TailoredConfig:
 
 
 def save_master(master: MasterExperience, path: Path) -> None:
-    """Save master experience to YAML file.
+    """Save master experience to a YAML/JSON file.
 
-    Args:
-        master: Master experience to save
-        path: Path to save to
+    Markdown profiles are the single source of truth and must not be overwritten
+    here — use `cv-typist profile-edit` or `profile_loader.save_profile` instead.
 
     Raises:
-        ConfigError: if the file cannot be written
+        ConfigError: if the file cannot be written, or if the target is a `.md`
+            profile (the write-back path for markdown is the profile editor).
     """
+    if path.suffix.lower() == ".md":
+        raise ConfigError(
+            f"{path} is a candidate-profile markdown file (the single source of truth). "
+            "Edit it with `cv-typist profile-edit` instead of save_master."
+        )
     try:
         data = master.model_dump()
         suffix = path.suffix.lower()

@@ -151,9 +151,13 @@ uv run python -m src.entrypoints.cli \
 # Ingest a resume to generate master YAML
 uv run python -m src.entrypoints.cli ingest --input resume.pdf --output data/master.yaml
 
+# Edit the candidate profile (single source of truth)
+uv run python -m src.entrypoints.cli profile-edit --validate
+uv run python -m src.entrypoints.cli profile-edit --command "add skill Rust to Languages"
+
 # Generate with new agent features
 uv run python -m src.entrypoints.cli generate \
-  --master data/master.yaml --config data/config.yaml --jd data/jd.txt \
+  --master skills/01-candidate-profile.md --config data/config.yaml --jd data/jd.txt \
   --generate-summary --enhance-bullets --cover-letter --gap-report --auto-template \
   --output output/resume.pdf
 ```
@@ -201,9 +205,9 @@ Jinja2 renders Typst source; `typst-py` compiles it to PDF; `pypdf` counts pages
 ### Key data flow
 
 ```
-YAML files
-  → infra/loader.py (Pydantic validation)
-  → MasterExperience + TailoredConfig
+Candidate profile (skills/01-candidate-profile.md)
+  → infra/profile_loader.py (markdown → MasterExperience at load)
+  → MasterExperience + TailoredConfig (legacy .yaml/.json also accepted)
   → [Phase 3] infra/selection.py → ResolvedContent   ← AI boundary
   → application/loop.py (HeuristicLoop)
   → infra/renderer.py (Jinja2 + Typst)
@@ -211,6 +215,25 @@ YAML files
 ```
 
 `ResolvedContent` is the hard boundary: everything above it is AI/selection; everything below is layout.
+
+### Candidate Profile (Single Source of Truth)
+
+All user facts live in **one** file: `skills/01-candidate-profile.md` (structured markdown with
+YAML frontmatter). It is parsed at load time by `src/infra/profile_loader.py` into a validated
+`MasterExperience` (+ optional `TailoredConfig`) — there is **no** `data/master.yaml` to maintain.
+
+- **Write-back rule:** when the user confirms, corrects, or supplies a fact in chat, update
+  `skills/01-candidate-profile.md` **only**. The YAML is regenerated from it on next load.
+- **Source tags:** every fact carries `[source: user_confirmed]` / `[source: document_ingest]` /
+  `[source: imported]`; facts without a tag default to `imported`.
+- **Edit via CLI:** `cv-typist profile-edit` (interactive, `--validate`, or `--command`).
+  Edits are validated and recorded as `[source: user_confirmed]`.
+- **Grounding audit:** the verification loop checks against `01-candidate-profile.md` and the
+  YAML generated from it (in sync by construction) plus operational facts in this file only.
+  `src/infra/profile_loader.validate_profile` surfaces consistency warnings (duplicate ids,
+  empty entries, invalid priority, out-of-range config).
+- `src/infra/loader.load_master` accepts `.md` (SSOT) and legacy `.yaml`/`.json`.
+  `save_master` refuses `.md` paths — the profile editor is the write-back path.
 
 ## Implementation Phases
 

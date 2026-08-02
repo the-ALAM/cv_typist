@@ -26,7 +26,8 @@ from pathlib import Path
 import typer
 
 from ..domain.models import ResolvedContent
-from ..infra.loader import load_config, load_master
+from ..infra.loader import default_profile_path, load_config, load_master
+from ..infra.profile_editor import ProfileEditor
 from ..infra.progress import PhaseTracker
 from ..infra.renderer import Renderer
 
@@ -678,6 +679,170 @@ def edit_master(
             except Exception as e:
                 typer.echo(f"❌ Unexpected error: {e}", err=True)
                 raise typer.Exit(1)
+
+
+def _run_profile_command(editor: ProfileEditor, raw: str) -> list[str]:
+    """Execute a single profile-editor command; returns output lines."""
+    raw = raw.strip()
+    parts = raw.split(maxsplit=2)
+    verb = parts[0].lower() if parts else ""
+
+    if verb in ("quit", "exit", "q"):
+        return ["quit"]
+    if verb in ("help",):
+        return [
+            "Commands:",
+            "  list                                     show profile summary",
+            "  show <section>                           show a section (identity, experience, skills, ...)",
+            "  validate                                 check profile consistency",
+            "  set <path> <value>                       e.g. identity.email, experience.exp-001.role,",
+            "                                           skills.Languages, career_goals, config.max_pages",
+            "  add skill <skill> [to <category>]        add a skill",
+            "  remove skill <skill> [from <category>]   remove a skill",
+            "  add experience <company> [as <role>]     add an experience",
+            "  remove experience <id-or-company>        remove an experience",
+            "  quit                                     exit editor",
+        ]
+    if verb in ("list",):
+        return editor.section_summary()
+    if verb in ("show",):
+        if len(parts) < 2:
+            return ["Usage: show <section>"]
+        return editor.show_section(parts[1])
+    if verb in ("validate",):
+        warnings = editor.validate()
+        if warnings:
+            return ["⚠ Profile warnings:"] + [f"  - {w}" for w in warnings]
+        return ["✓ Profile is consistent"]
+
+    if len(parts) < 2:
+        raise ValueError(f"Could not parse command: {raw!r}")
+
+    if verb == "set":
+        if len(parts) < 3:
+            raise ValueError("Usage: set <path> <value>")
+        result = editor.set(parts[1], parts[2])
+        warnings = editor.validate()
+        output = [f"✓ {result}"]
+        output += [f"  ⚠ {w}" for w in warnings]
+        return output
+
+    if verb in ("add", "remove"):
+        if len(parts) < 2:
+            raise ValueError(f"Usage: {verb} <target> ...")
+        target = parts[1]
+        rest = parts[2].strip() if len(parts) > 2 else ""
+        if target == "skill":
+            body = rest
+            if " to " in body.lower():
+                skill, category = body.rsplit(" to ", 1)
+                skill, category = skill.strip(), category.strip()
+            elif " from " in body.lower():
+                skill, category = body.rsplit(" from ", 1)
+                skill, category = skill.strip(), category.strip()
+            else:
+                skill, category = body, "General"
+            result = (
+                editor.add_skill(skill, category)
+                if verb == "add"
+                else editor.remove_skill(skill, category)
+            )
+        elif target == "experience":
+            if verb == "add":
+                if " as " in rest.lower():
+                    company, role = rest.rsplit(" as ", 1)
+                    result = editor.add_experience(company.strip(), role.strip())
+                else:
+                    result = editor.add_experience(rest)
+            else:
+                result = editor.remove_experience(rest)
+        else:
+            raise ValueError(
+                f"Unknown {verb} target {target!r}; expected 'skill' or 'experience'"
+            )
+        warnings = editor.validate()
+        output = [f"✓ {result}"]
+        output += [f"  ⚠ {w}" for w in warnings]
+        return output
+
+    raise ValueError(f"Could not parse command: {raw!r}")
+
+
+@app.command()
+def profile_edit(
+    profile: Path = typer.Option(
+        default_profile_path(),
+        "--profile",
+        exists=True,
+        help="Candidate profile markdown (single source of truth)",
+    ),
+    validate: bool = typer.Option(
+        False, "--validate", help="Validate the profile and exit (no editing)"
+    ),
+    command: str | None = typer.Option(
+        None, "--command", help="Single command to execute (non-interactive)"
+    ),
+) -> None:
+    """Edit the candidate-profile markdown (single source of truth).
+
+    The profile lives at skills/01-candidate-profile.md and is the only place
+    user facts are stored; downstream YAML is regenerated on next load. Every
+    edit is validated and recorded as [source: user_confirmed].
+
+    Examples:
+        cv-typist profile-edit
+        cv-typist profile-edit --validate
+        cv-typist profile-edit --command "set identity.email jordan@example.com"
+        cv-typist profile-edit --command "add skill Rust to Languages"
+    """
+    editor = ProfileEditor(profile)
+
+    if validate:
+        warnings = editor.validate()
+        if warnings:
+            for w in warnings:
+                typer.echo(f"⚠ {w}", err=True)
+            raise typer.Exit(1)
+        typer.echo(f"✓ {profile} is consistent")
+        return
+
+    if command:
+        try:
+            output = _run_profile_command(editor, command)
+            if output and output[0].lower() == "quit":
+                return
+            editor.save()
+            for line in output:
+                typer.echo(line)
+            typer.echo(f"✓ Saved to {profile}")
+        except Exception as e:
+            typer.echo(f"❌ Error: {e}", err=True)
+            raise typer.Exit(1) from e
+        return
+
+    typer.echo("🔧 Profile Editor (single source of truth)")
+    typer.echo(f"Profile: {profile}")
+    typer.echo("Type 'help' for commands, 'quit' to exit")
+    typer.echo()
+
+    while True:
+        try:
+            user_input = typer.prompt("profile-edit")
+            if not user_input.strip():
+                continue
+            output = _run_profile_command(editor, user_input)
+            if output and output[0].lower() == "quit":
+                break
+            editor.save()
+            for line in output:
+                typer.echo(line)
+        except ValueError as e:
+            typer.echo(f"❌ Error: {e}", err=True)
+        except Exception as e:
+            typer.echo(f"❌ Unexpected error: {e}", err=True)
+            raise typer.Exit(1) from e
+
+    typer.echo(f"✓ Profile saved to {profile}")
 
 
 if __name__ == "__main__":

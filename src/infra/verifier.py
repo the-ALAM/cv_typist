@@ -6,6 +6,7 @@ Runs post-render verification on generated PDF bytes:
   * section reading order
   * no (cid:NNN) markers or replacement characters
   * JD keyword coverage
+  * writing-style guardrails (advisory, via skills/03-writing-style.md)
 
 pdftotext (poppler) is the preferred text-layer extractor. If it is missing
 or fails, the verifier degrades gracefully: text-layer checks are skipped,
@@ -33,6 +34,7 @@ from ..domain.verification import (
     VerificationCheck,
     VerificationResult,
 )
+from .style_verifier import verify_style
 
 logger = logging.getLogger(__name__)
 
@@ -381,6 +383,7 @@ def verify_pdf_output(
     return VerificationResult(
         checks=checks,
         keyword_matches=keyword_matches,
+        style_checks=verify_style(text),
         extracted_text=text,
         degraded=degraded,
         warnings=warnings,

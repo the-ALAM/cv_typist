@@ -52,10 +52,15 @@ class VerificationResult(BaseModel):
 
     `passed` is True when every check that ran passed; SKIPPED checks
     (graceful degradation, missing optional data) do not fail the gate.
+
+    `style_checks` are advisory: they surface writing-style violations
+    (em-dashes, clichés, unverified company claims) without failing the
+    ATS gate. Use `style_passed` when the caller wants to gate on style.
     """
 
     checks: list[VerificationCheck] = Field(default_factory=list)
     keyword_matches: list[KeywordMatch] = Field(default_factory=list)
+    style_checks: list[VerificationCheck] = Field(default_factory=list)
     extracted_text: str = ""
     degraded: bool = False
     warnings: list[str] = Field(default_factory=list)
@@ -63,6 +68,10 @@ class VerificationResult(BaseModel):
     @property
     def passed(self) -> bool:
         return all(c.status != CheckStatus.FAILED for c in self.checks)
+
+    @property
+    def style_passed(self) -> bool:
+        return all(c.status != CheckStatus.FAILED for c in self.style_checks)
 
     @property
     def failed_checks(self) -> list[VerificationCheck]:

@@ -27,11 +27,17 @@ import typer
 
 from ..domain.evaluation import EligibilityStatus, JobEvaluation
 from ..domain.models import MasterExperience, ResolvedContent
-from ..domain.verification import KeywordStatus, VerificationResult
+from ..domain.verification import (
+    CheckStatus,
+    KeywordStatus,
+    VerificationCheck,
+    VerificationResult,
+)
 from ..infra.loader import default_profile_path, load_config, load_master
 from ..infra.profile_editor import ProfileEditor
 from ..infra.progress import PhaseTracker
 from ..infra.renderer import Renderer
+from ..infra.style_verifier import verify_style
 from ..infra.verifier import PdfVerifier, verify_pdf_output
 
 app = typer.Typer(name="cv-typist", help="Agentic CV tailoring engine (ACTE)")
@@ -47,6 +53,16 @@ def _content_from_master(master: MasterExperience) -> ResolvedContent:
         projects=master.projects,
         education=master.education,
     )
+
+
+def _print_style_checks(checks: list[VerificationCheck]) -> None:
+    """Pretty-print writing-style checks and a pass/fail verdict."""
+    typer.echo("\n✍  Style Check:")
+    icons = {"passed": "✅", "failed": "❌", "skipped": "⏭"}
+    for check in checks:
+        typer.echo(f"  {icons.get(check.status.value, '❓')} {check.name}: {check.details}")
+    passed = all(c.status != CheckStatus.FAILED for c in checks)
+    typer.echo(f"  Style: {'✅ PASS' if passed else '❌ FAIL'}")
 
 
 def _print_verification(result: VerificationResult) -> None:
@@ -71,6 +87,8 @@ def _print_verification(result: VerificationResult) -> None:
             )
     for warning in result.warnings:
         typer.echo(f"  ⚠ {warning}", err=True)
+    if result.style_checks:
+        _print_style_checks(result.style_checks)
     typer.echo(f"  Result: {'✅ PASS' if result.passed else '❌ FAIL'}")
 
 
@@ -86,6 +104,7 @@ def _run_verify_only(
     env_var_name: str | None,
     api_base: str | None,
     timeout: float,
+    require_style: bool = False,
 ) -> None:
     """Verify an existing PDF without regenerating. Exits non-zero on failure."""
     if not output.exists():
@@ -127,7 +146,20 @@ def _run_verify_only(
         candidate_skills=derive_candidate_skills(content),
     )
     _print_verification(result)
-    raise typer.Exit(0 if result.passed else 1)
+    ok = result.passed and (not require_style or result.style_passed)
+    raise typer.Exit(0 if ok else 1)
+
+
+def _run_style_check_only(output: Path) -> None:
+    """Run deterministic writing-style validation on an existing text document."""
+    if not output.exists():
+        typer.echo(f"❌ --output {output} not found", err=True)
+        raise typer.Exit(1)
+    text = output.read_text(encoding="utf-8")
+    checks = verify_style(text)
+    _print_style_checks(checks)
+    failed = any(c.status == CheckStatus.FAILED for c in checks)
+    raise typer.Exit(1 if failed else 0)
 
 
 def _configure_logging(verbose: bool) -> None:
@@ -653,8 +685,18 @@ def quick_apply(
 
 @app.command()
 def generate(
-    master: Path = typer.Option(..., exists=True, help="Master experience YAML/JSON"),
-    config: Path = typer.Option(..., exists=True, help="TailoredConfig YAML/JSON"),
+    master: Path = typer.Option(
+        Path("data/master_example.yaml"),
+        "--master",
+        exists=True,
+        help="Master experience YAML/JSON",
+    ),
+    config: Path = typer.Option(
+        Path("data/config_example.yaml"),
+        "--config",
+        exists=True,
+        help="TailoredConfig YAML/JSON",
+    ),
     output: Path = typer.Option(Path("output/resume.pdf"), help="Output PDF path"),
     templates_dir: Path = typer.Option(Path("templates"), help="Templates directory"),
     template_name: str = typer.Option(
@@ -702,6 +744,11 @@ def generate(
     verify_only: bool = typer.Option(
         False, "--verify-only", help="Verify the existing PDF at --output without regenerating"
     ),
+    style_check: bool = typer.Option(
+        False,
+        "--style-check",
+        help="Run deterministic writing-style validation (em-dashes, cliches, source citations)",
+    ),
     timeout: float = typer.Option(
         30.0, "--timeout", help="LLM call timeout in seconds (increase for slow local models)"
     ),
@@ -717,8 +764,19 @@ def generate(
     Without --jd: renders all experiences sorted by priority (no AI).
     With --jd: uses AI SelectionAgent to rank/rephrase, then HeuristicLoop to fit.
     With --verify-only: runs verification on the existing --output PDF and exits.
+    With --style-check: runs deterministic writing-style validation; combined with
+    --verify-only against a text document it validates the file directly.
     """
     _configure_logging(verbose)
+
+    if verify_only and style_check and output.suffix.lower() in (
+        ".txt",
+        ".md",
+        ".text",
+        ".markdown",
+    ):
+        _run_style_check_only(output)
+        return
 
     master_data = load_master(master)
     config_data = load_config(config)
@@ -741,6 +799,7 @@ def generate(
             env_var_name=env_var_name,
             api_base=api_base,
             timeout=timeout,
+            require_style=style_check,
         )
         return
 
@@ -938,6 +997,9 @@ def generate(
     typer.echo(f"✓ Written {page_count}-page PDF to {output}")
     if artifact.verification is not None:
         _print_verification(artifact.verification)
+    if style_check and artifact.verification is not None and not artifact.verification.style_passed:
+        typer.echo("❌ Style check FAILED — fix writing before submitting.", err=True)
+        raise typer.Exit(1)
 
 
 @app.command()

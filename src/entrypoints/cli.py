@@ -25,6 +25,7 @@ from pathlib import Path
 
 import typer
 
+from ..domain.evaluation import EligibilityStatus, JobEvaluation
 from ..domain.models import MasterExperience, ResolvedContent
 from ..domain.verification import KeywordStatus, VerificationResult
 from ..infra.loader import default_profile_path, load_config, load_master
@@ -147,6 +148,263 @@ def _configure_logging(verbose: bool) -> None:
 def _noop_ctx() -> Iterator[None]:
     """No-op context manager for when progress is suppressed."""
     yield
+
+
+def _run_evaluation(
+    *,
+    jd_text: str,
+    profile: Path,
+    master_path: Path | None,
+    citizenship: list[str],
+    visa: list[str],
+    clearance: list[str],
+    model: str,
+    provider: str | None,
+    api_key: str | None,
+    env_var_name: str | None,
+    api_base: str | None,
+    timeout: float,
+    salary_data: Path | None,
+) -> JobEvaluation:
+    """Run the full evaluation (eligibility gate + scoring + salary).
+
+    Returns a JobEvaluation. The eligibility gate is deterministic; scoring is
+    LLM-backed with graceful neutral-50 degradation. Salary lookup is optional.
+    """
+    from ..domain.evaluation import CandidateEligibility
+    from ..infra.jd_parser import JDParserAgent
+    from ..infra.job_evaluator import JobEvaluator
+    from ..infra.llm import LiteLLMClient
+    from ..infra.profile_loader import load_profile
+
+    profile_data = load_profile(profile)
+    master_data = profile_data.master if master_path is None else load_master(master_path)
+    candidate = CandidateEligibility(
+        citizenship=citizenship,
+        visa_classes=visa,
+        security_clearances=clearance,
+    )
+
+    llm = LiteLLMClient(
+        model=model,
+        provider=provider,
+        api_key=api_key,
+        env_var_name=env_var_name,
+        api_base=api_base,
+        timeout=timeout,
+    )
+
+    parsed_jd = None
+    try:
+        parsed_jd = JDParserAgent(llm=llm).parse(jd_text)
+    except Exception as exc:
+        typer.echo(f"⚠ JD parsing failed for evaluation: {exc}", err=True)
+
+    evaluator = JobEvaluator(llm=llm)
+    evaluation = evaluator.evaluate(
+        jd_text,
+        master_data,
+        profile=profile_data,
+        candidate_eligibility=candidate,
+        parsed_jd=parsed_jd,
+    )
+
+    company = evaluation.company
+    salary_path = salary_data if salary_data is not None else Path("salary_data.json")
+    if salary_path.exists() and company:
+        from ..infra.salary_lookup import SalaryLookup
+
+        salary = SalaryLookup(salary_path).lookup(company)
+        evaluation = evaluation.model_copy(update={"salary": salary})
+
+    return evaluation
+
+
+def _print_evaluation(result: JobEvaluation) -> None:
+    """Pretty-print a JobEvaluation to the terminal."""
+    heading = "🎯 Job Fit Evaluation"
+    if result.role or result.company:
+        heading += ": " + " — ".join(x for x in (result.role, result.company) if x)
+    typer.echo(f"\n{heading}")
+
+    typer.echo("\n🛂 Eligibility Gate:")
+    icons = {
+        EligibilityStatus.PASS: "✅",
+        EligibilityStatus.FAIL: "❌",
+        EligibilityStatus.UNVERIFIED: "⚠",
+    }
+    for check in result.eligibility.checks:
+        icon = icons.get(check.status, "❓")
+        detail = f" — {check.detail}" if check.detail else ""
+        typer.echo(f"  {icon} {check.criterion.replace('_', ' ')}{detail}")
+
+    if not result.eligibility.eligible:
+        typer.echo(f"\n  Verdict: {result.verdict}")
+        typer.echo(f"  {result.recommendation}")
+        return
+
+    typer.echo("\n📊 Scoring:")
+    typer.echo(f"  {'Dimension':<18} {'Score':>6} {'Weight':>8}  Notes")
+    typer.echo("  " + "-" * 66)
+    for dim in result.dimensions:
+        marker = " (neutral)" if dim.neutral else ""
+        note = (dim.notes or "") + marker
+        typer.echo(
+            f"  {dim.name.replace('_', ' ').title():<18} {dim.score:>6.0f}"
+            f" {dim.weight * 100:>7.0f}%  {note}"
+        )
+    loc = "PASS" if result.location.passed else "FAIL"
+    loc_note = result.location.note or ""
+    typer.echo(f"  {'Location':<18} {loc:>6} {'n/a':>8}  {loc_note}")
+
+    typer.echo(f"\n  Overall score: {result.overall_score:.0f}/100")
+    typer.echo(f"  Verdict: {result.verdict}")
+
+    if result.salary is not None and result.salary.found:
+        typer.echo(f"  💰 Salary benchmark: {result.salary.summary}")
+
+    if result.strengths:
+        typer.echo("\n✅ Key Strengths for This Role:")
+        for s in result.strengths:
+            typer.echo(f"  - {s}")
+    if result.gaps:
+        typer.echo("\n🔧 Gaps to Address:")
+        for g in result.gaps:
+            typer.echo(f"  - {g}")
+    if result.recommendation:
+        typer.echo(f"\n💡 Recommendation: {result.recommendation}")
+    for warning in result.warnings:
+        typer.echo(f"  ⚠ {warning}", err=True)
+
+
+def _print_call_guidance() -> None:
+    """Print the pre-application call guidance block."""
+    typer.echo("\n📞 Pre-Application: Consider Calling the Employer")
+    typer.echo("  Call only if you have substantive questions — never just to 'be remembered'.")
+    typer.echo("  Good questions to ask:")
+    typer.echo("    - What are the primary challenges in this role?")
+    typer.echo("    - How is time typically divided across the listed responsibilities?")
+    typer.echo("    - Which competencies are most critical for success in this position?")
+    typer.echo("    - What does success look like in the first 6-12 months?")
+    typer.echo("  Rules for the call:")
+    typer.echo("    - Prepare a 30-second 'elevator pitch' in case they ask")
+    typer.echo("    - Purpose is gathering information, not delivering a pitch")
+    typer.echo("    - Take notes and use them to tailor your application")
+    typer.echo("    - Reference the conversation naturally in the cover letter")
+
+
+@app.command()
+def evaluate(
+    jd_file: Path | None = typer.Option(
+        None, "--jd-file", exists=True, help="Job description text file"
+    ),
+    profile: Path = typer.Option(
+        default_profile_path(),
+        "--profile",
+        exists=True,
+        help="Candidate profile markdown (single source of truth)",
+    ),
+    master: Path | None = typer.Option(
+        None,
+        "--master",
+        exists=True,
+        help="Legacy master YAML/JSON (overrides the profile's embedded master)",
+    ),
+    citizenship: list[str] = typer.Option(
+        [], "--citizenship", help="Country of citizenship/permanent residency (repeatable)"
+    ),
+    visa: list[str] = typer.Option(
+        [], "--visa", help="Work visa/permit class held (repeatable)"
+    ),
+    clearance: list[str] = typer.Option(
+        [], "--clearance", help="Security clearance held (repeatable)"
+    ),
+    salary_data: Path | None = typer.Option(
+        None, "--salary-data", exists=True, help="BYO salary_data.json for benchmarks"
+    ),
+    model: str = typer.Option("gpt-4o-mini", help="LLM model name for dimension scoring"),
+    provider: str | None = typer.Option(
+        None, help="LLM provider (e.g., openai, anthropic, openrouter)"
+    ),
+    api_key: str | None = typer.Option(
+        None, "--api-key", help="LLM API key (overrides env var)", hidden=True
+    ),
+    env_var_name: str | None = typer.Option(
+        None, "--env-var-name", help="Env var name for API key", hidden=True
+    ),
+    api_base: str | None = typer.Option(
+        None,
+        "--api-base",
+        help="Custom API base URL (e.g., http://localhost:1234/v1 for LM Studio)",
+    ),
+    timeout: float = typer.Option(
+        30.0, "--timeout", help="LLM call timeout in seconds (increase for slow local models)"
+    ),
+    verbose: bool = typer.Option(
+        False, "--verbose", "-v", help="Show detailed progress and LLM call logs"
+    ),
+    quiet: bool = typer.Option(
+        False, "--quiet", "-q", help="Suppress call guidance and non-essential output"
+    ),
+) -> None:
+    """Evaluate a job posting against the candidate profile before applying.
+
+    Runs the deterministic eligibility gate first (hard filter). If the gate
+    FAILs, prints the quoted reasons and exits 1 — the role is not scored and
+    not drafted. Otherwise scores the four weighted dimensions via LLM and
+    prints the evaluation table, verdict, and recommendation.
+
+    Examples:
+        cv-typist evaluate --jd-file job.txt --citizenship Germany
+        cv-typist evaluate --jd-file job.txt --visa "EU Blue Card"
+        echo "Senior Python..." | cv-typist evaluate
+    """
+    _configure_logging(verbose)
+
+    if jd_file is not None:
+        job_description = jd_file.read_text(encoding="utf-8").strip()
+        jd_source = jd_file.name
+    else:
+        if sys.stdin.isatty():
+            typer.echo(
+                "❌ No job description provided. Use --jd-file or pipe text to stdin.", err=True
+            )
+            raise typer.Exit(1)
+        job_description = sys.stdin.read().strip()
+        jd_source = "stdin"
+
+    if not job_description:
+        typer.echo("❌ Empty job description", err=True)
+        raise typer.Exit(1)
+
+    typer.echo(f"📄 Job description loaded from {jd_source} ({len(job_description)} chars)")
+
+    evaluation = _run_evaluation(
+        jd_text=job_description,
+        profile=profile,
+        master_path=master,
+        citizenship=citizenship,
+        visa=visa,
+        clearance=clearance,
+        model=model,
+        provider=provider,
+        api_key=api_key,
+        env_var_name=env_var_name,
+        api_base=api_base,
+        timeout=timeout,
+        salary_data=salary_data,
+    )
+
+    _print_evaluation(evaluation)
+
+    if not evaluation.eligibility.eligible:
+        typer.echo("\n❌ Eligibility gate FAILED — role is not scored and not drafted.", err=True)
+        raise typer.Exit(1)
+
+    if not quiet:
+        _print_call_guidance()
+    raise typer.Exit(0)
+
 
 
 @app.command()
@@ -424,6 +682,23 @@ def generate(
     enhance_bullets: bool = typer.Option(False, help="Enhance bullet points for impact"),
     cover_letter: bool = typer.Option(False, help="Also generate a cover letter"),
     gap_report: bool = typer.Option(False, help="Generate gap analysis report"),
+    evaluate: bool = typer.Option(
+        False,
+        "--evaluate",
+        help="Run job evaluation before generation; block (exit 1) if eligibility fails",
+    ),
+    citizenship: list[str] = typer.Option(
+        [], "--citizenship", help="Country of citizenship/permanent residency (repeatable)"
+    ),
+    visa: list[str] = typer.Option(
+        [], "--visa", help="Work visa/permit class held (repeatable)"
+    ),
+    clearance: list[str] = typer.Option(
+        [], "--clearance", help="Security clearance held (repeatable)"
+    ),
+    salary_data: Path | None = typer.Option(
+        None, "--salary-data", exists=True, help="BYO salary_data.json for benchmarks"
+    ),
     verify_only: bool = typer.Option(
         False, "--verify-only", help="Verify the existing PDF at --output without regenerating"
     ),
@@ -480,6 +755,28 @@ def generate(
     if jd is not None:
         # AI path: use full Pipeline
         job_description = jd.read_text(encoding="utf-8").strip()
+
+        if evaluate:
+            evaluation = _run_evaluation(
+                jd_text=job_description,
+                profile=default_profile_path(),
+                master_path=master,
+                citizenship=citizenship,
+                visa=visa,
+                clearance=clearance,
+                model=model,
+                provider=provider,
+                api_key=api_key,
+                env_var_name=env_var_name,
+                api_base=api_base,
+                timeout=timeout,
+                salary_data=salary_data,
+            )
+            _print_evaluation(evaluation)
+            if not evaluation.eligibility.eligible:
+                typer.echo("\n❌ Eligibility gate FAILED — generation blocked.", err=True)
+                raise typer.Exit(1)
+
         from ..application.pipeline import Pipeline
         from ..infra.llm import LiteLLMClient
 

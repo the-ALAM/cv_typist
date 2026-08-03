@@ -1,0 +1,64 @@
+src/infra/application_tracker.py
+  s_8004a2ccbb122b::t_ccf8bab6a23a59 1-331
+.gitignore
+  s_8004a2ccbb122b::t_6e2b357c265ad7 38-41
+"backlog/tasks/cvt-32 - Phase-7-Application-Lifecycle-Tracker-outcome-Archives.md"
+  s_8004a2ccbb122b::t_d96ac580dbe919 5-6,38-66
+  s_8004a2ccbb122b::t_d84721373725f4 4
+  s_8004a2ccbb122b::t_7e08a9e371b08d 67-69
+tests/integration/test_cli_outcome.py
+  s_8004a2ccbb122b::t_3c7e94b5d8760f 342
+  s_8004a2ccbb122b::t_d95a36e0ffd48f 1-341,343-357
+tests/infra/test_outcome.py
+  s_8004a2ccbb122b::t_9890fa7500a295 8
+  s_8004a2ccbb122b::t_a5ca4bdd93ae3f 1-7,9-100,102-110,112-279,281-304
+  s_8004a2ccbb122b::t_4210fce404af1a 111
+  s_8004a2ccbb122b::t_fc25b18de0deeb 280
+  s_8004a2ccbb122b::t_8a546e9b14113c 101
+src/infra/outcome.py
+  s_8004a2ccbb122b::t_7ac245421965bb 1-24,26-421
+  s_8004a2ccbb122b::t_abc3af98d696d3 25
+src/entrypoints/cli.py
+  s_8004a2ccbb122b::t_5d80c62a95ed3d 1757-1768,1776-1786,1788-1789,1791,1793-1817,1821-1830,1832-1871,1873-1874,1876-1896,1899-1909,1911-1939,1941-1947,1949-1954
+  s_8004a2ccbb122b::t_abc3af98d696d3 30-34
+  s_8004a2ccbb122b::t_79b0cb3cac82fe 44-47,49-55
+  s_8004a2ccbb122b::t_420b1eae1c2d9f 1872
+  s_8004a2ccbb122b::t_e0f28631e6229c 1787
+  s_8004a2ccbb122b::t_e3ce57158b219c 1910
+  s_8004a2ccbb122b::t_393499251f6bbf 1940,1948
+  s_8004a2ccbb122b::t_84682c0bafbc6b 24
+  s_8004a2ccbb122b::t_e6ae293ad85f87 1875
+  s_8004a2ccbb122b::t_7a1c827c1a465f 1897-1898
+  s_8004a2ccbb122b::t_14e7427311ac93 1769-1775
+  s_8004a2ccbb122b::t_23c233e76ffb4b 1792
+  s_8004a2ccbb122b::t_0e0e51faf2841e 1818-1820
+  s_8004a2ccbb122b::t_182197f35c1774 26
+  s_8004a2ccbb122b::t_30ae2434dcbc59 1790
+  s_8004a2ccbb122b::t_361234005043b4 1831
+tests/infra/test_application_tracker.py
+  s_8004a2ccbb122b::t_9176696fe23374 306,309-311
+  s_8004a2ccbb122b::t_87ad5779f6357e 1-305,307-308,312-323
+src/domain/application.py
+  s_8004a2ccbb122b::t_880e3ebd561229 1-183
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.20",
+  "base_commit_sha": "8a86938a78f2ac2087cab495e92278b4e4d6297f",
+  "prompts": {},
+  "humans": {
+    "h_0e5a6b3101229c": {
+      "author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_8004a2ccbb122b": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_0399fe981ffeouZzsPVbnuzL6K",
+        "model": "deepseek-v4-flash-free"
+      },
+      "human_author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  }
+}

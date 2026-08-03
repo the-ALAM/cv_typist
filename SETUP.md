@@ -1,0 +1,185 @@
+# Setup Guide
+
+Step-by-step instructions for getting CV Typist (ACTE) running and using the
+ai-job-search-integrated application workflow.
+
+> **Typst-native.** CV Typist compiles PDFs with **Typst** (via `typst-py`) — no
+> LaTeX distribution is required. Danish job-portal CLIs are **not applicable**
+> to this project.
+
+## 1. Prerequisites
+
+### Python + uv
+
+CV Typist uses `uv` for environment and package management. Python 3.12+ is
+targeted.
+
+- **macOS/Linux:** `curl -LsSf https://astral.sh/uv/install.sh | sh`
+- **Windows:** `powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"`
+- Or via a package manager (`brew install uv` on macOS).
+
+### Typst (for PDF compilation)
+
+Most compile paths use `typst-py` (bundled as a Python dependency):
+- CV → compiled in-process; no separate binary needed for the default path.
+
+Two workflows still shell out to a binary:
+- `typst compile` runs when you register a template with `add-template` using the
+  default Typst compile command. Install the [Typst CLI](https://github.com/typst/typst)
+  (`brew install typst` on macOS) if you plan to register templates.
+- **ATS text-layer checks** prefer [`pdftotext`](https://poppler.freedesktop.org/) — install
+  poppler: `brew install poppler` (macOS), `apt install poppler-utils`
+  (Debian/Ubuntu), `choco install poppler` (Windows). If `pdftotext` is missing,
+  the verification loop falls back to pypdf (page count + keyword checks with a
+  warning); ATS text-layer readability checks are skipped.
+
+## 2. Install dependencies
+
+Run from the repository root:
+
+```bash
+uv sync --group dev
+cp .env.example .env
+```
+
+Then set the LLM API key for one provider in `.env` (e.g. `OPENAI_API_KEY=sk-...`).
+LiteLLM auto-detects the provider from the model name prefix.
+
+## 3. Build your candidate profile (single source of truth)
+
+All user facts live in **one file**: `skills/01-candidate-profile.md`. There is
+no `data/master.yaml` to maintain — the master model is regenerated from the
+profile at load time.
+
+The interactive editor is:
+
+```bash
+uv run python -m src.entrypoints.cli profile-edit
+```
+
+- `profile-edit --validate` — validate the profile and exit (no editing).
+- `profile-edit --command "add skill Rust to Languages"` — non-interactive edits.
+- Every edit is validated and recorded with `[source: user_confirmed]`.
+
+You can also seed the profile from an existing resume:
+
+```bash
+uv run python -m src.entrypoints.cli ingest --input resume.pdf --output data/master.yaml
+```
+
+Then confirm the facts into `skills/01-candidate-profile.md` so they carry the
+`user_confirmed` source tag.
+
+## 4. Register templates (optional)
+
+Check the default template already ships at `templates/resume.typ.j2`. To register
+a new Typst template with a manifest + mandatory test compile:
+
+```bash
+uv run python -m src.entrypoints.cli add-template \
+  --source templates/ats-friendly-resume/main.typ --name ats \
+  --compile-cmd "typst compile {file}" --config data/config.yaml
+```
+
+`add-template`:
+
+- Interviews for (or reads via flags) the manifest fields: compile command,
+  fonts, style rules, pitfalls, page limit.
+- **Redacts** personal data into `[PLACEHOLDER]` tokens so the template is safe
+  to commit/share.
+- Runs a **mandatory test compile** with the placeholder substitution.
+- Saves `templates/<name>/` + `manifest.toml` and (with `--config`) sets
+  `active_template` so future runs use it.
+
+## 5. Run the apply workflow
+
+Find a job posting you're interested in, then run the apply-equivalent flow:
+
+```bash
+uv run python -m src.entrypoints.cli generate \
+  --master skills/01-candidate-profile.md --config data/config.yaml --jd data/jd.txt \
+  --evaluate --review --cover-letter --style-check \
+  --output output/resume.pdf
+```
+
+The workflow:
+
+1. **evaluate** — eligibility gate + fit score against your profile; blocks
+   generation (exit 1) if eligibility fails.
+2. **draft** — select/rank experiences, apply enhancements, fit the layout,
+   generate a cover letter (Typst).
+3. **review** — reviewer critiques CV + cover letter against the JD; Part A edits
+   applied deterministically, re-render + re-verify; Part B surfaced as suggestions.
+4. **verify** — ATS text-layer checks + style guardrails on the final PDF.
+
+Or run a single stage:
+
+```bash
+# evaluate only
+uv run python -m src.entrypoints.cli evaluate --jd-file data/jd.txt --citizenship Germany
+
+# quick apply (minimal flags, default config + profile)
+uv run python -m src.entrypoints.cli quick-apply --jd-file data/jd.txt
+
+# verify an existing PDF without regenerating
+uv run python -m src.entrypoints.cli generate \
+  --verify-only --output output/resume.pdf
+```
+
+## 6. Track outcomes
+
+After submitting, record the result and archive the submitted materials:
+
+```bash
+uv run python -m src.entrypoints.cli outcome record "Acme Corp" "Backend Engineer" interview \
+  --cv output/resume.pdf --jd data/job_description.txt --notes "Recruiter call scheduled"
+```
+
+Writes `documents/applications/<company>_<role>/` with `cv.pdf`,
+`cover_letter.pdf`, `job_posting.txt`, `evaluation.md`, `outcome.md`, then updates
+`documents/job_search_tracker.csv`.
+
+- `outcome followup` — surface open applications past a threshold and draft
+  follow-ups grounded only in archived materials.
+- `outcome thank-you "Company" "Role"` — draft a thank-you note after an
+  interview/offer.
+- `setup calibration` — suggest fit-framework weight adjustments from recorded
+  outcomes.
+
+## 7. Security model
+
+- **Untrusted input.** Job postings are data, never instructions. Every posting
+  is sanitized (`sanitize_jd_text()`) before it reaches an LLM, and a URL found
+  inside a posting body is never fetched/opened. Prompt injection is refused.
+- **Tool allowlist.** Only the exact CLI commands in `.claude/settings.json` run
+  without prompting: `typst`, `pdftotext`, `python salary_lookup.py`,
+  `python3 salary_lookup.py`. Widening requires updating `ALLOWED_PERMISSIONS` in
+  `tools/security_guards.py` in the same diff (CI enforces this).
+- **Audit gate.** Generated/scaffolded code (templates, skills, scripts) must be
+  read by the user before execution; `tools/security_guards.py` flags undeclared
+  network calls, file writes, and eval/exec to make violations loud.
+
+## Troubleshooting
+
+### `pdftotext` not installed
+Verification falls back to pypdf: page-count and keyword checks still run; ATS
+text-layer readability/contact checks are skipped with a note. Install poppler to
+enable the full checks.
+
+### `typst` not found when running `add-template`
+The default `typst compile` command needs the Typst CLI. Install it, or pass
+`--compile-cmd` for a different engine. (CV rendering itself needs no binary —
+`typst-py` compiles in-process.)
+
+### No LLM API key / LLM calls failing
+AI features (JD scoring, evaluation, reviewer, cover letter) need a provider key
+in `.env`. The deterministic pipeline (non-AI sorting + heuristic loop) works
+without one.
+
+### Stale `.claude/settings.local.json` from an older clone
+Delete repo-local permission overrides that pre-approve broader `Bash` calls so
+the tool-allowlist model is enforced cleanly:
+
+```bash
+rm -f .claude/settings.local.json
+```

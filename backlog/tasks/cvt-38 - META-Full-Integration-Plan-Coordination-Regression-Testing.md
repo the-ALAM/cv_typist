@@ -1,9 +1,11 @@
 ---
 id: CVT-38
 title: 'META: Full Integration Plan Coordination + Regression Testing'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - opencode
 created_date: '2026-08-02 09:24'
+updated_date: '2026-08-03 07:51'
 labels:
   - meta
   - integration

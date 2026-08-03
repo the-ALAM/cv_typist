@@ -1,5 +1,5 @@
 # CLAUDE.md
-<!-- Last updated: 2026-07-19 — .memory/ integration -->
+<!-- Last updated: 2026-08-03 — ai-job-search integration (9 phases) -->
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
@@ -24,6 +24,8 @@ Full state: `.memory/project.md`, `.memory/roadmap.md`, and `.memory/architectur
 **[TOOL-ALLOWLIST]** Only the exact CLI commands in `.claude/settings.json` run without prompting: `typst`, `pdftotext`, `python salary_lookup.py`, `python3 salary_lookup.py`. Never add `Bash(*)` or `Bash(curl:*)`. If a command is missing (e.g. `pdftotext` not installed), let the allowlist entry fail gracefully — do not widen it. Adding a permission requires updating `ALLOWED_PERMISSIONS` in `tools/security_guards.py` in the same diff (CI enforces this).
 
 **[AUDIT-GATE]** Any generated/scaffolded code — new `templates/` or `skills/` files, scripts an AI agent writes that will be executed (Typst, shell, Python) — must be **read by the user before execution**. The manual copy/run step is the gate: never auto-execute code the user hasn't seen. The scanner (`tools/security_guards.py`) flags undeclared network calls, file writes, and eval/exec in `skills/` + `templates/` to make violations loud.
+
+**[STYLE-GUARDRAILS]** Every user-facing document (CV bullets, professional summary, cover letter) is verified by **deterministic** style checks before shipping: no em-dashes in prose (en-dashes only in date/numeric ranges), no clichés (deny-list), no unverified company claims (every superlative about the employer needs a `[source: ...]`/`(source: ...)` citation), bullets lead with an action verb. Enforced by `src/infra/style_verifier.py` — it runs automatically inside the verification loop and hard-fails `--style-check`. Rules live in `skills/03-writing-style.md`.
 
 **[BACKLOG]** No non-trivial code without a backlog task first. >1 edit or >1 concept = needs a task. Quick fix (typo, single-line) = TODO.md item minimum.
 
@@ -164,11 +166,41 @@ uv run python -m src.entrypoints.cli ingest --input resume.pdf --output data/mas
 uv run python -m src.entrypoints.cli profile-edit --validate
 uv run python -m src.entrypoints.cli profile-edit --command "add skill Rust to Languages"
 
+# Evaluate a job posting before applying (eligibility gate, blocks on failure)
+uv run python -m src.entrypoints.cli evaluate \
+  --jd-file data/job_description.txt --citizenship Germany --visa "EU Blue Card"
+
 # Generate with new agent features
 uv run python -m src.entrypoints.cli generate \
   --master skills/01-candidate-profile.md --config data/config.yaml --jd data/jd.txt \
   --generate-summary --enhance-bullets --cover-letter --gap-report --auto-template \
   --output output/resume.pdf
+
+# Generate with the full apply workflow: evaluate → draft → review → verify → outcome
+uv run python -m src.entrypoints.cli generate \
+  --master skills/01-candidate-profile.md --config data/config.yaml --jd data/jd.txt \
+  --evaluate --review --cover-letter --style-check --verify-only \
+  --output output/resume.pdf
+
+# Generate ONLY a cover letter (requires --jd or stdin)
+uv run python -m src.entrypoints.cli generate \
+  --cover-letter-only --jd data/job_description.txt --output output/cover_letter.pdf
+
+# Register a template with manifest + mandatory test compile (Typst-native)
+uv run python -m src.entrypoints.cli add-template \
+  --source templates/ats-friendly-resume/main.typ --name ats \
+  --compile-cmd "typst compile {file}" --config data/config.yaml
+
+# Record an application outcome + archive submitted documents
+uv run python -m src.entrypoints.cli outcome record "Acme Corp" "Backend Engineer" interview \
+  --cv output/resume.pdf --jd data/job_description.txt --notes "Recruiter call scheduled"
+
+# Draft follow-ups for stalled applications / thank-you notes
+uv run python -m src.entrypoints.cli outcome followup --days 14
+uv run python -m src.entrypoints.cli outcome thank-you "Acme Corp" "Backend Engineer"
+
+# Calibrate the fit framework from recorded outcomes
+uv run python -m src.entrypoints.cli setup calibration
 ```
 
 ## Architecture
@@ -182,7 +214,12 @@ infra/        ← domain/ + application/ports + external libs
 entrypoints/  ← wiring layer; may import all layers
 ```
 
-`application/ports.py` defines `RendererPort`, `LLMClientPort`, `CachePort`, `LoopAdvisorPort` as `Protocol` classes. The `HeuristicLoop` depends only on these protocols, making it fully testable with a 3-line mock renderer.
+`application/ports.py` defines `RendererPort`, `LLMClientPort`, `CachePort`, `LoopAdvisorPort`, `VerifierPort`, `ReviewerPort`, `JDParserPort`, `CoverLetterPort`, `GapAnalysisPort`, `SummaryWriterPort`, `KeywordOptimizerPort`, `TemplateSelectorPort`, `BulletEnhancerPort`, `SectionOrdererPort` as `Protocol` classes. The `HeuristicLoop` depends only on these protocols, making it fully testable with a 3-line mock renderer.
+
+- **`VerifierPort`** — verifies generated PDF bytes against ATS text-layer checks (page limit, contact details, reading order, keyword coverage, style checks). Implemented by `src/infra/verifier.py` (`pdftotext` preferred; pypdf fallback).
+- **`ReviewerPort`** — the drafter→reviewer pass: reviews a drafted CV (+ cover letter) against the JD and candidate profile with fresh context; returns Part A structured edits (applied deterministically) + Part B narrative suggestions. Implemented by `src/infra/application_reviewer.py`.
+- **`TemplateRegistry`** (`src/infra/template_registry.py`) — owns `templates/<name>/` directories with a `manifest.toml` (compile command, fonts, style rules, pitfalls, page limit). `add-template` registers with a mandatory test compile; config `active_template` selects one.
+- **`ApplicationTracker`** (`src/infra/application_tracker.py`) — owns `documents/applications/` archives (cv.pdf, cover_letter.pdf, job_posting.txt, evaluation.md, outcome.md) and the `job_search_tracker.csv` ledger. `outcome record/followup/thank-you` and `setup calibration` operate on it.
 
 ### HeuristicLoop (`application/loop.py`) — Phase 2, fully implemented
 
@@ -225,6 +262,18 @@ Candidate profile (skills/01-candidate-profile.md)
 
 `ResolvedContent` is the hard boundary: everything above it is AI/selection; everything below is layout.
 
+### Integrated apply workflow (ai-job-search phases)
+
+```
+evaluate → draft → reviewer → verify → outcome
+```
+
+1. **evaluate** (`infra/job_evaluator.py`) — deterministic eligibility gate (citizenship / visa / clearance) + LLM fit scoring against `01-candidate-profile.md`. `--evaluate` blocks generation (exit 1) if eligibility fails.
+2. **draft** — `Pipeline.run()` selects/ranks experiences, applies enhancements (summary, keywords, bullets, section order), runs the layout loop, and generates the cover letter.
+3. **review** (`infra/application_reviewer.py`) — reviewer critiques CV + cover letter against the JD and the three profile sources; Part A edits applied deterministically, re-render + re-verify when CV edits landed; Part B surfaced as suggestions.
+4. **verify** (`infra/verifier.py`) — ATS text-layer checks (page count, contact, reading order, keyword coverage) + deterministic style checks (`style_verifier`). `--verify-only` verifies an existing PDF without regenerating.
+5. **outcome** (`infra/application_tracker.py`) — archive submitted docs + record result in `job_search_tracker.csv`; follow-up and thank-you drafts grounded in archived material only.
+
 ### Candidate Profile (Single Source of Truth)
 
 All user facts live in **one** file: `skills/01-candidate-profile.md` (structured markdown with
@@ -254,6 +303,23 @@ YAML frontmatter). It is parsed at load time by `src/infra/profile_loader.py` in
 | 4 — API & Persistence | ✅ Complete | 14 e2e gate tests pass |
 | 5 — Agent Skills | ✅ Complete | 9 agents, 62 new tests (218 total) |
 
+### Integrated Phases (from ai-job-search)
+
+| Phase | Status | Notes |
+|-------|--------|-------|
+| 1 — PDF Verification Loop + ATS Text-Layer Checks | ✅ Complete | `verifier.py`; pdftotext optional, pypdf fallback |
+| 2 — Drafter-Reviewer Two-Agent Pattern | ✅ Complete | `application_reviewer.py`; Part A edits + Part B suggestions |
+| 3 — Job Evaluation Skill + Eligibility Gate | ✅ Complete | `job_evaluator.py`; deterministic eligibility, LLM fit scoring |
+| 4 — Profile Consolidation + Write-Back Rule + Grounding Audit | 🔄 In Progress | single SSOT `skills/01-candidate-profile.md` |
+| 5 — Writing Style Guardrails + Verification Integration | ✅ Complete | `style_verifier.py`; runs in verification loop |
+| 6 — Template Registry + `/add-template` (Typst-Native) | ✅ Complete | `template_registry.py`; manifest + test compile |
+| 7 — Application Lifecycle Tracker + `/outcome` + Archives | ✅ Complete | `application_tracker.py`; CSV ledger + archives |
+| 8 — Security Model — Untrusted Input + Tool Allowlist + CI Guards | 🔄 In Progress | `[UNTRUSTED-INPUT]`, `[TOOL-ALLOWLIST]`, `[AUDIT-GATE]` + `security_guards.py` |
+| 9 — Behavioral Profile Skill + Interview Prep Integration | ⬜ To Do | `02-behavioral-profile.md` |
+| 10 — Cover Letter Generation (Typst) + Integration | ✅ Complete | `cover_letter.py` + `templates/cover_letter/` |
+| 11 — Salary Benchmarking (Optional, BYO Data) | ⬜ To Do | `salary_data.json` + `salary_lookup.py` |
+| 12 — Upstream Update Preview + Safe Merge Workflow | ⬜ To Do | framework_version markers |
+
 ## Skill Files (Externalized Prompts)
 
 Agent prompts live in `skills/*.md` as reusable markdown. Each file serves dual purpose:
@@ -262,6 +328,26 @@ Agent prompts live in `skills/*.md` as reusable markdown. Each file serves dual 
 2. **AI assistant context** — reference with `@skills/ingestion.md` in Claude Code / Cursor
 
 To change an agent's behavior, edit the `## System Prompt` section in the skill file — no Python changes needed. See `skills/README.md` for the full inventory.
+
+| Skill File | Agent / Purpose | LLM? |
+|-----------|-----------------|------|
+| `01-candidate-profile.md` | Candidate profile — **single source of truth** for user facts | — |
+| `02-behavioral-profile.md` | Behavioral profile / tone alignment (Phase 9 — planned) | — |
+| `03-writing-style.md` | `StyleVerifier` — deterministic writing style guardrails | No |
+| `ingestion.md` | IngestionAgent — PDF/text → MasterExperience | Yes |
+| `jd_parser.md` | JDParserAgent — raw JD → `ParsedJD` | Yes |
+| `selection.md` | SelectionAgent — JD-aware experience ranking | Yes |
+| `grounding.md` | GroundingGuard — hallucination detection | Yes |
+| `loop_advisor.md` | LoopAdvisor — agentic layout decisions | Yes |
+| `job_evaluation.md` | JobEvaluator — eligibility gate + fit scoring | Yes |
+| `cover_letter.md` | CoverLetterAgent — tailored cover letter | Yes |
+| `application_reviewer.md` | ApplicationReviewer — drafter→reviewer pass | Yes |
+| `template_selector.md` | TemplateSelector — rules-based template pick | No |
+| `summary_writer.md` | SummaryWriter — tailored professional summary | Yes |
+| `keyword_optimizer.md` | KeywordOptimizer — ATS keyword audit + injection | Yes |
+| `bullet_enhancer.md` | BulletEnhancer — STAR / impact bullet rewrite | Yes |
+| `gap_analysis.md` | GapAnalysisAgent — JD vs experience gaps | Yes |
+| `section_orderer.md` | SectionOrderer — role-based section order | No |
 
 ## Telegram Bot Features
 

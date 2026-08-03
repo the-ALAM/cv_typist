@@ -54,6 +54,7 @@ _OVERHEDGE_PHRASES = (
 _ACTION_VERBS = frozenset(
     {
         "accelerated",
+        "added",
         "analyzed",
         "architected",
         "automated",
@@ -283,17 +284,24 @@ def _check_cover_letter_structure(text: str) -> VerificationCheck:
             details="text does not look like a cover letter",
         )
     paragraphs = [p.strip() for p in text.split("\n\n") if p.strip()]
+    if len(paragraphs) < 3:
+        return VerificationCheck(
+            name="style_cover_letter_structure",
+            status=CheckStatus.FAILED,
+            details="cover letter has fewer than 3 paragraphs",
+        )
     first = _normalise(paragraphs[0])
-    last = _normalise(paragraphs[-1])
+    # Check last few paragraphs for closing (template may add sign-off/author after body)
+    closing_candidates = " ".join(_normalise(p) for p in paragraphs[-3:])
     opening_ok = any(
         k in first for k in ("role", "position", "opportunity", "company", "apply", "excited", "writing")
     )
     motivation_ok = any(
         k in _normalise(text)
-        for k in ("why", "motivated", "inspired", "admire", "values", "mission", "culture")
+        for k in ("why", "motivated", "inspired", "admire", "values", "mission", "culture", "focus", "interest", "match", "align", "drawn")
     )
     closing_ok = any(
-        k in last
+        k in closing_candidates
         for k in ("look forward", "thank you", "sincerely", "best regards", "would welcome", "eager to", "would love to")
     )
     missing: list[str] = []

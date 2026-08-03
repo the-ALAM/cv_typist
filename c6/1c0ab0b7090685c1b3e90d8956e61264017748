@@ -1,0 +1,65 @@
+SETUP.md
+  s_b3bb49b01dafc7::t_7e060e9ff12633 1-185
+src/infra/style_verifier.py
+  s_812d562811aef0::t_c767e67d206dae 57
+  s_812d562811aef0::t_8f8e3a309f073a 287-292,294-295,301,304
+README.md
+  s_b3bb49b01dafc7::t_6f181b9a1c3dfb 3-17
+  s_b3bb49b01dafc7::t_960fdad9735bb7 114-119,128-135
+  s_b3bb49b01dafc7::t_90c4e22d761d7b 72-85
+  s_b3bb49b01dafc7::t_04271bb7d80435 369,380-381,391-406
+  s_b3bb49b01dafc7::t_77011d5793e96a 220-248
+  s_b3bb49b01dafc7::t_5a023f4e8af5cd 407
+tests/integration/test_cli_full_workflow.py
+  s_812d562811aef0::t_02bc8bbc1188ac 325-328
+  s_3f94999d60567f::t_31256ddde6a110 1-15,17-25,35-211,220-234,236-246,248-265,268-286,288-297,299-315,317-324
+  s_812d562811aef0::t_c17c5a3416cad7 266-267
+  s_812d562811aef0::t_3f2c2ac5567460 16,26-34
+  s_812d562811aef0::t_1b993074c2ddb9 212-219,235,247
+  s_812d562811aef0::t_1623a6d01827cb 287,298,316
+CLAUDE.md
+  s_b3bb49b01dafc7::t_89337b3fbe03e9 265-276
+  s_b3bb49b01dafc7::t_6d80ab5b67ef15 28-29
+  s_b3bb49b01dafc7::t_cc852aad290c91 306-322
+  s_b3bb49b01dafc7::t_3fcd5a6164b035 332-351
+  s_b3bb49b01dafc7::t_e40469dc1bc21c 169-172,178-203
+  s_b3bb49b01dafc7::t_1e7df1eaaf30ce 2
+  s_b3bb49b01dafc7::t_2208bb476b65de 217-222
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.20",
+  "base_commit_sha": "c61c0ab0b7090685c1b3e90d8956e61264017748",
+  "prompts": {},
+  "humans": {
+    "h_0e5a6b3101229c": {
+      "author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_3f94999d60567f": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_03965125dffeBR8Ljy7S2DFRhO",
+        "model": "deepseek-v4-flash-free"
+      },
+      "human_author": "the_alam <dev.alameldeen@gmail.com>"
+    },
+    "s_812d562811aef0": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_041a931ccffeUtsOrnwHd64XFF",
+        "model": "nemotron-3-ultra-free"
+      },
+      "human_author": "the_alam <dev.alameldeen@gmail.com>"
+    },
+    "s_b3bb49b01dafc7": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_03946b369ffesqMBMznHt8tU3w",
+        "model": "deepseek-v4-flash-free"
+      },
+      "human_author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  }
+}

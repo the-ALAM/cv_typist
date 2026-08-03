@@ -3,19 +3,19 @@ name: roadmap
 description: Milestone status and future plans
 metadata:
   type: project
-  updated: 2026-07-19
-  commit: initial
+  updated: 2026-08-03
+  commit: c61c0ab
 ---
 
 # Roadmap
 
-## Current milestone: M0 — All Phases Complete
+## Current milestone: M0 — All Phases + ai-job-search Integration Complete
 
 **Status:** ✅ Complete
 
-**Exit gate:** Pipeline produces tailored PDFs from CLI and API with all 5 phases active. 218 tests passing.
+**Exit gate:** Pipeline produces tailored PDFs from CLI and API with all 5 phases active + 9 ai-job-search integration phases. 640 tests passing.
 
-### Completed
+### Completed (Core Phases 1-5)
 
 - [x] Phase 1: CLI & Templating — YAML → Pydantic → Jinja2 → Typst → PDF
 - [x] Phase 2: Constraint Engine — HeuristicLoop with A→B→C→D fitting
@@ -24,6 +24,18 @@ metadata:
 - [x] Phase 5: Agent Skills — 9 agents (Ingestion, JD Parser, Summary, Keywords, Template, Cover Letter, Gap Analysis, Bullets, Section Order)
 - [x] Agentic Loop — LLM-guided layout controller
 - [x] .memory/ knowledge bundle — this directory
+
+### Completed (ai-job-search Integration Phases 1-8, 10)
+
+- [x] **Phase 1 (CVT-26):** PDF Verification Loop + ATS Text-Layer Checks — `infra/verifier.py`, `domain/verification.py`, `pdftotext` extraction, keyword coverage
+- [x] **Phase 2 (CVT-27):** Drafter-Reviewer Two-Agent Pattern — `infra/application_reviewer.py`, Part A (structured edits) + Part B (narrative suggestions), grounding audit
+- [x] **Phase 3 (CVT-28):** Job Evaluation Skill + Eligibility Gate — `skills/job_evaluation.md`, `infra/job_evaluator.py`, 5-dimension scoring, eligibility gate
+- [x] **Phase 4 (CVT-29):** Profile Consolidation + Write-Back — `skills/01-candidate-profile.md` (SSOT), `infra/profile_loader.py`, `profile-edit` CLI
+- [x] **Phase 5 (CVT-30):** Writing Style Guardrails — `skills/03-writing-style.md`, `infra/style_verifier.py`, `--style-check`
+- [x] **Phase 6 (CVT-31):** Template Registry + `/add-template` — `infra/template_registry.py`, `domain/template.py`, 5 template manifests
+- [x] **Phase 7 (CVT-32):** Application Lifecycle Tracker + `/outcome` — `documents/applications/`, `job_search_tracker.csv`, `outcome record/followup/thankyou/calibrate`
+- [x] **Phase 8 (CVT-33):** Security Model — `.claude/settings.json` allowlist, `tools/security_guards.py`, CI workflow
+- [x] **Phase 10 (CVT-35):** Cover Letter Generation (Typst) — `infra/cover_letter.py`, `templates/cover_letter/`, language detection
 
 ## Next milestone: M1 — Production Hardening
 
@@ -38,6 +50,9 @@ metadata:
 - [ ] Web UI / real-time preview (GET /preview from 501 → functional)
 - [ ] Enhanced error handling & user-facing progress feedback
 - [ ] `backlog` MCP integration tracking
+- [ ] **Phase 9 (CVT-34): Behavioral Profile Skill** — PI/DISC, strengths, ideal env, energizing/draining tasks
+- [ ] **Phase 11 (CVT-36): Salary Benchmarking** — optional, BYO data
+- [ ] **Phase 12 (CVT-37): Upstream Update Preview** — check_upstream_updates.py
 
 ## Future considerations (M2+)
 

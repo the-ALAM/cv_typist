@@ -1,0 +1,224 @@
+# System Features Inventory
+
+Complete inventory of all features in CV Typist (ACTE), organized by category.
+
+---
+
+## Core Pipeline
+
+| Feature | Component | Description |
+|---------|-----------|-------------|
+| **YAML Profile → PDF** | `infra/loader.py` → `infra/renderer.py` | Load master YAML, validate with Pydantic, render via Jinja2 + Typst |
+| **Heuristic Loop** | `application/loop.py` | Deterministic A→B→C→D page fitting: spacing → font → prune sections → prune experiences |
+| **Agentic Loop** | `application/agentic_loop.py` | LLM-guided layout: LoopAdvisor suggests adjustments per iteration (max 15) |
+| **ResolvedContent Boundary** | `domain/models.py` | Hard AI↔Layout boundary — `ResolvedContent` contains all AI decisions |
+
+---
+
+## AI Agents (Skills as Markdown)
+
+| Agent | File | Skill | Purpose |
+|-------|------|-------|---------|
+| **IngestionAgent** | `infra/ingestion.py` | `ingestion.md` | Parse PDF/text → MasterExperience YAML |
+| **JDParserAgent** | `infra/jd_parser.py` | `jd_parser.md` | Parse raw JD → structured `ParsedJD` (skills, language, contact) |
+| **SelectionAgent** | `infra/selection.py` | `selection.md` | Score experiences against JD (match_score + priority) |
+| **GroundingGuard** | `infra/grounding.py` | `grounding.md` | Hallucination detection — verify LLM claims against profile |
+| **SummaryWriter** | `infra/summary_writer.py` | `summary_writer.md` | Generate tailored professional summary |
+| **KeywordOptimizer** | `infra/keyword_optimizer.py` | `keyword_optimizer.md` | ATS keyword audit + injection |
+| **TemplateSelector** | `infra/template_selector.py` | `template_selector.md` | Auto-select template by JD signals (registry-driven) |
+| **CoverLetterAgent** | `infra/cover_letter.py` | `cover_letter.md` | Generate structured cover letter (JSON → Typst) |
+| **GapAnalysisAgent** | `infra/gap_analysis.py` | `gap_analysis.md` | Identify requirement gaps with bridge suggestions |
+| **BulletEnhancer** | `infra/bullet_enhancer.py` | `bullet_enhancer.md` | Rewrite bullets for impact (STAR format) |
+| **SectionOrderer** | `infra/section_orderer.py` | `section_orderer.md` | Optimize section order by role type |
+
+---
+
+## ai-job-search Integration
+
+### Phase 1: PDF Verification + ATS (CVT-26)
+| Feature | Component | Description |
+|---------|-----------|-------------|
+| **PDF Page Count Verification** | `infra/verifier.py` | Ensures PDF matches `TailoredConfig.max_pages` |
+| **ATS Text-Layer Extraction** | `infra/verifier.py` | `pdftotext -layout` extraction (poppler), pypdf fallback |
+| **Contact Details Check** | `infra/verifier.py` | Email/phone as literal text (not icons-only) |
+| **Reading Order Validation** | `infra/verifier.py` | Section headings in visual order, no interleaving |
+| **Glyph Integrity Check** | `infra/verifier.py` | No `(cid:NNN)` or replacement chars |
+| **Keyword Coverage** | `infra/verifier.py` | JD keywords: covered / synonym-only / missing(have) / missing(gap) |
+| **Degraded Mode** | `infra/verifier.py` | Graceful skip if `pdftotext` missing |
+| **`--verify-only` CLI** | `entrypoints/cli.py` | Verify existing PDF without regeneration |
+
+### Phase 2: Drafter-Reviewer (CVT-27)
+| Feature | Component | Description |
+|---------|-----------|-------------|
+| **ApplicationReviewer** | `infra/application_reviewer.py` | Fresh-context LLM review of CV + cover letter |
+| **Part A: Structured Edits** | `domain/review.py` | JSON edits: `file`, `old_string`, `new_string`, `reason` |
+| **Part B: Narrative Suggestions** | `domain/review.py` | Missed keywords, company angles, action reframing, tone/style |
+| **Grounding Audit** | `infra/application_reviewer.py` | 3-source check: 01-candidate-profile.md + master YAML + CLAUDE.md |
+| **Company Research Mandate** | `skills/application_reviewer.md` | Official site only, never posting URLs |
+| **ReviewerPort Protocol** | `application/ports.py` | DI for testability |
+
+### Phase 3: Job Evaluation + Eligibility (CVT-28)
+| Feature | Component | Description |
+|---------|-----------|-------------|
+| **Eligibility Gate** | `infra/job_evaluator.py` | Citizenship/PR, security clearance, visa class, silent=unverified |
+| **5-Dimension Scoring** | `infra/job_evaluator.py` | Tech 30%, Exp 25%, Behav 15%, Career 30%, Location pass/fail |
+| **Behavioral Fit** | `infra/job_evaluator.py` | Scored against `02-behavioral-profile.md` |
+| **Career Alignment** | `infra/job_evaluator.py` | Goals, energizing/draining tasks, life constraints |
+| **Salary Benchmark** | `infra/salary_lookup.py` | Optional BYO JSON data (union stats, Glassdoor) |
+| **Verdict Thresholds** | `domain/evaluation.py` | Strong≥75, Good≥60, Moderate≥45, Weak≥30, Poor<30 |
+| **Pre-Apply Call Guidance** | `skills/job_evaluation.md` | When to call, good questions, rules |
+| **`--evaluate` CLI** | `entrypoints/cli.py` | Exit 1 on eligibility FAIL |
+
+### Phase 4: Profile Consolidation (CVT-29)
+| Feature | Component | Description |
+|---------|-----------|-------------|
+| **Single SSOT** | `skills/01-candidate-profile.md` | Human-readable markdown with YAML frontmatter |
+| **YAML Generation** | `infra/profile_loader.py` | Parses MD → `MasterExperience` + `TailoredConfig` |
+| **Write-Back Rule** | `CLAUDE.md` | User confirms fact → update `.md` only; YAML regenerated on load |
+| **Source Tags** | `skills/01-candidate-profile.md` | `[source: user_confirmed]`, `[source: document_ingest]`, `[source: imported]` |
+| **`profile-edit` CLI** | `entrypoints/cli.py` | Interactive, `--validate`, `--command` |
+| **Legacy YAML Support** | `infra/loader.py` | Accepts `.md` (SSOT) + legacy `.yaml`/`.json` |
+
+### Phase 5: Writing Style Guardrails (CVT-30)
+| Feature | Component | Description |
+|---------|-----------|-------------|
+| **No Em-Dashes** | `infra/style_verifier.py` | Forbids `—` (en-dash `–` allowed in date ranges) |
+| **Cliché Deny-List** | `infra/style_verifier.py` | "passionate about", "leverage", "hit the ground running", "drive results", "synergies", "team player", "think outside the box", "go the extra mile" |
+| **Unverified Company Claims** | `infra/style_verifier.py` | Superlatives require `[source: ...]`/`(source: ...)`/`[verified]`/URL citation |
+| **Interview Backtrack Test** | `skills/03-writing-style.md` | Could candidate explain claim without backtracking? |
+| **Forward-Looking Framing** | `skills/03-writing-style.md` | Cover letter = tasks you'll solve, not past duties |
+| **Cover Letter Structure** | `infra/style_verifier.py` | Opening → body (task-solving) → motivation/why-company → company-specific → closing |
+| **Bullet Style** | `infra/style_verifier.py` | Action verb or bold label, specifics (numbers/tools), varied first words |
+| **Tone Alignment** | `infra/style_verifier.py` | Against `02-behavioral-profile.md` (Collaborator≠combative, Persuader≠over-hedged) |
+| **`--style-check` CLI** | `entrypoints/cli.py` | Hard-fails on violations |
+
+### Phase 6: Template Registry + `/add-template` (CVT-31)
+| Feature | Component | Description |
+|---------|-----------|-------------|
+| **TemplateManifest** | `domain/template.py` | `source_ext`, `compile_cmd`, `fonts_dir`, `style_rules`, `page_limit`, `known_pitfalls`, `section_headings` |
+| **TemplateRegistry** | `infra/template_registry.py` | Discovers `templates/*/manifest.toml`, test compile, placeholder redaction |
+| **`add-template` CLI** | `entrypoints/cli.py` | Interactive interview → mandatory test compile → registers with `[PLACEHOLDER]` tokens |
+| **Active Template** | `domain/template.py` | Overrides compile command in renderer, feeds verification |
+| **Typst-Native** | `templates/*/manifest.toml` | `compile_cmd: "typst compile {file}"`, LaTeX compatible |
+| **Template Selector** | `skills/template_selector.md` | Registry-driven selection by JD signals (industry, seniority) |
+
+### Phase 7: Application Tracker + `/outcome` (CVT-32)
+| Feature | Component | Description |
+|---------|-----------|-------------|
+| **Application Archives** | `documents/applications/{company}_{role}/` | Immutable: cv.pdf, cover_letter.pdf, job_posting.txt, evaluation.md, outcome.md |
+| **CSV Tracker** | `job_search_tracker.csv` | company, role, status, date_applied, fit_score, evaluation_verdict, outcome, follow_up_date, notes |
+| **`outcome record`** | `infra/outcome.py` | Archives docs, updates tracker, records status |
+| **`outcome followup`** | `infra/outcome.py` | Surfaces apps >10 days quiet, drafts follow-up from archived claims only (max 2x) |
+| **`outcome thank-you`** | `infra/outcome.py` | Drafts thank-you after interview/offer |
+| **`setup calibration`** | `infra/outcome.py` | Correlates evaluation dimensions with interview rates, suggests rebalanced weights |
+| **Security** | `.gitignore` | Archives + tracker gitignored; never synced externally |
+
+### Phase 8: Security Model (CVT-33)
+| Feature | Component | Description |
+|---------|-----------|-------------|
+| **Untrusted Input Rule** | `infra/jd_parser.py` | `sanitize_jd_text()` (strips NUL/control chars, caps 200k), `UNTRUSTED_INPUT_RULE` banner |
+| **Tool Allowlist** | `.claude/settings.json` | Exact-bin: `typst`, `pdftotext`, `python salary_lookup.py` |
+| **Audit Gate** | `CLAUDE.md` | `[AUDIT-GATE]` — user must read generated code before execution |
+| **CI Security Guards** | `tools/security_guards.py` | Scans skills/templates for network calls, writes outside dir, eval/exec, package.json lifecycle scripts |
+| **API Sanitization** | `entrypoints/api.py` | All JD endpoints sanitize via `_sanitize_jd` |
+| **Telegram Guarded** | `entrypoints/telegram_bot.py` | Single choke point in `process_job_description` |
+
+### Phase 10: Cover Letter Generation (CVT-35)
+| Feature | Component | Description |
+|---------|-----------|-------------|
+| **CoverLetterAgent** | `infra/cover_letter.py` | Structured JSON output (opening, body_paragraphs, motivation, closing) |
+| **Typst Template** | `templates/cover_letter/main.typ` | 1-page limit, bullet font = body font |
+| **Language Detection** | `infra/jd_parser.py` | `ParsedJD.language` (script + word-corpus detection) |
+| **Salutation Localization** | `infra/cover_letter.py` | Named addressee → "Dear [Name]", fallback → localized "Dear Hiring Team" |
+| **Sign-Off Localization** | `infra/cover_letter.py` | Per-language (Sincerely / Mit freundlichen Grüßen / よろしくお願いいたします) |
+| **Company Claim Placeholders** | `infra/cover_letter.py` | `[Company claim: verify independently]` for unverified facts |
+| **`--cover-letter` / `--cover-letter-only`** | `entrypoints/cli.py` | Generates cover_letter.pdf alongside or instead of CV |
+
+---
+
+## Entry Points
+
+| Interface | Command/Endpoint | Key Features |
+|-----------|------------------|--------------|
+| **CLI** | `cv-typist generate` | `--evaluate`, `--review`, `--cover-letter`, `--style-check`, `--verify-only`, `--agentic`, `--profile-edit`, `--outcome`, `--template`, `--add-template` |
+| **CLI** | `cv-typist evaluate` | `--jd-file`, `--citizenship`, `--visa-class`, `--security-clearance`, `--salary-data` |
+| **CLI** | `cv-typist quick-apply` | Minimal flags, default config + profile |
+| **CLI** | `cv-typist outcome` | `record`, `followup`, `thank-you`, `calibrate` |
+| **CLI** | `cv-typist template` | `list`, `use <name>`, `use default` |
+| **CLI** | `cv-typist add-template` | Interactive + `--compile-cmd`, `--config` |
+| **API** | `POST /generate` | Sync PDF generation with all flags |
+| **API** | `POST /tailor` | Async background generation |
+| **API** | `GET /status/{job_id}` | Check async job status |
+| **API** | `POST /evaluate` | Job evaluation endpoint |
+| **API** | `POST /cover-letter` | Cover letter generation |
+| **API** | `POST /parse-jd` | JD parsing |
+| **API** | `POST /gap-analysis` | Gap analysis |
+| **Telegram** | `/generate` | Upload master/config/JD → PDF |
+| **Telegram** | `/settings` | Interactive panel (model, provider, ports, paths) |
+| **Telegram** | `/stop` | Cancel in-flight generation |
+
+---
+
+## Quality Gates
+
+| Gate | Trigger | Checks |
+|------|---------|--------|
+| **Verification Loop** | Every generation | Page count, ATS text layer, contact, reading order, glyphs, keywords |
+| **Style Guardrails** | Every generation + `--style-check` | Em-dashes, clichés, company claims, bullets, cover letter structure, tone |
+| **Grounding Guard** | AI generation | Hallucination detection against profile sources |
+| **Security Guards** | CI | Tool allowlist, network calls, file writes, eval/exec, package.json lifecycle |
+| **Drafter-Reviewer** | `--review` | Part A edits + Part B suggestions + grounding audit |
+
+---
+
+## Data Formats
+
+| Format | Location | Purpose |
+|--------|----------|---------|
+| **Master Profile (SSOT)** | `skills/01-candidate-profile.md` | Human-readable markdown with YAML frontmatter |
+| **Generated YAML** | (in-memory) | `MasterExperience` + `TailoredConfig` from profile loader |
+| **Job Description** | `data/job_description.txt` / `--jd-file` | Raw text or URL |
+| **Parsed JD** | `domain/models.ParsedJD` | Structured: skills, language, contact, requirements |
+| **Evaluation** | `skills/job_evaluation.md` + `domain/evaluation.py` | EligibilityResult, EvaluationDimension, EvaluationResult |
+| **Template Manifest** | `templates/*/manifest.toml` | Typst/LaTeX compile config, style rules, pitfalls |
+| **Cover Letter** | `domain/cover_letter.CoverLetterContent` | Structured: salutation, opening, body_bullets, motivation, company_specific, closing, sign_off, language |
+| **Application Archive** | `documents/applications/{company}_{role}/` | cv.pdf, cover_letter.pdf, job_posting.txt, evaluation.md, outcome.md |
+| **Tracker** | `job_search_tracker.csv` | CSV ledger of all applications |
+| **Outcome Record** | `documents/applications/.../outcome.md` | YAML frontmatter + narrative (parseable by `/setup`) |
+
+---
+
+## Security Model Summary
+
+| Layer | Mechanism |
+|-------|-----------|
+| **Input** | Job postings sanitized (`sanitize_jd_text`), never fetched from body URLs, prompt injection refused |
+| **Tools** | `.claude/settings.json` allowlist: exact binaries only (`typst`, `pdftotext`, `python salary_lookup.py`) |
+| **Generated Code** | `[AUDIT-GATE]` — user must read before execution; manual copy step |
+| **CI** | `tools/security_guards.py` — scans skills/templates for network calls, path traversal, eval/exec, lifecycle scripts |
+| **Archives** | `documents/applications/` + `job_search_tracker.csv` gitignored; never synced externally |
+
+---
+
+## Technology Stack
+
+| Category | Technology |
+|----------|------------|
+| **Language** | Python 3.12+ |
+| **Package Manager** | `uv` |
+| **PDF Engine** | **Typst** via `typst-py` (in-process) + `typst` CLI (template test compile) |
+| **Templating** | Jinja2 with `| te` (Typst escape) filter |
+| **LLM** | LiteLLM (OpenAI, Anthropic, OpenRouter, local/LM Studio) |
+| **Validation** | Pydantic v2 |
+| **Testing** | pytest, 640+ tests |
+| **Linting** | ruff |
+| **Type Checking** | mypy (implicit via Pydantic) |
+| **CI** | GitHub Actions (ruff, pytest, security_guards) |
+| **CLI** | Typer |
+| **API** | FastAPI |
+| **Telegram** | python-telegram-bot v21 |
+| **ATS Extraction** | `pdftotext` (poppler), pypdf fallback |
+
+---
+
+*Last updated: 2026-08-03 (commit c61c0ab)*

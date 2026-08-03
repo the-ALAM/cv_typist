@@ -3,8 +3,8 @@ name: index
 description: Canonical entry point — progressive disclosure to all project context
 metadata:
   type: project
-  updated: 2026-07-19
-  commit: initial
+  updated: 2026-08-03
+  commit: c61c0ab
 ---
 
 # .memory — CV Typist / ACTE Knowledge Bundle
@@ -24,8 +24,10 @@ metadata:
 | Domain-specific rules | [domain.md](domain.md) | ResolvedContent boundary, page fitting, template escaping |
 | Glossary | [glossary.md](glossary.md) | ACTE, Talos, ResolvedContent, HeuristicLoop, LiteLLM |
 | Roadmap | [roadmap.md](roadmap.md) | Milestone status, future plans |
+| **Full feature inventory** | [../docs/system-features.md](../docs/system-features.md) | All 50+ features across core + ai-job-search integration |
 
 ## See Also
 
 - [CLAUDE.md](../CLAUDE.md) — hard rules, session canary, commit discipline, commands
-- [docs/](../docs/) — architecture guide, status, phase docs
+- [docs/](../docs/) — architecture guide, status, phase docs, system features
+- [SETUP.md](../SETUP.md) — comprehensive setup guide (Typst-native, profile SSOT, apply workflow)

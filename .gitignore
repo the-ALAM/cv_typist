@@ -35,6 +35,10 @@ data/master.yaml
 # .memory/ tracked in git (not ignored), but never .env inside it
 .memory/.env
 
+# Application lifecycle — private archives + tracker (never synced externally)
+documents/applications/
+documents/job_search_tracker.csv
+
 .codegraph/*
 .codegraph/daemon.pid
 output/*

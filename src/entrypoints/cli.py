@@ -21,10 +21,17 @@ import sys
 import tempfile
 from collections.abc import Iterator
 from contextlib import contextmanager
+from datetime import date
 from pathlib import Path
+from typing import Annotated
 
 import typer
 
+from ..domain.application import (
+    ApplicationStatus,
+    CalibrationResult,
+    FollowUpDraft,
+)
 from ..domain.evaluation import EligibilityStatus, JobEvaluation
 from ..domain.models import MasterExperience, ResolvedContent
 from ..domain.template import TemplateManifest
@@ -34,7 +41,18 @@ from ..domain.verification import (
     VerificationCheck,
     VerificationResult,
 )
+from ..infra.application_tracker import (
+    ApplicationTracker,
+    load_evaluation_from_yaml,
+)
 from ..infra.loader import default_profile_path, load_config, load_master, save_config
+from ..infra.outcome import (
+    calibrate,
+    draft_follow_up,
+    draft_thank_you,
+    mark_follow_up_sent,
+    record_outcome,
+)
 from ..infra.profile_editor import ProfileEditor
 from ..infra.progress import PhaseTracker
 from ..infra.renderer import Renderer
@@ -1734,6 +1752,204 @@ def add_template(
         config_data = config_data.model_copy(update={"active_template": template_name})
         save_config(config_data, config)
         typer.echo(f"✓ active_template = {template_name!r} saved to {config}")
+
+
+outcome_app = typer.Typer(
+    name="outcome",
+    help="Record application results, draft follow-ups and thank-you notes.",
+    no_args_is_help=True,
+)
+
+
+@outcome_app.command("record")
+def outcome_record(
+    company: str = typer.Argument(..., help="Company name"),
+    role: str = typer.Argument(..., help="Role / job title"),
+    status: str = typer.Argument(..., help="interview | offer | rejection | silence"),
+    date_applied: Annotated[str | None, typer.Option("--date-applied", help="Application date (YYYY-MM-DD, default: today)")] = None,
+    notes: Annotated[str | None, typer.Option("--notes", help="Optional outcome note")] = None,
+    cv: Annotated[Path | None, typer.Option("--cv", exists=True, help="Submitted CV PDF")] = None,
+    cover_letter: Annotated[Path | None, typer.Option("--cover-letter", exists=True, help="Submitted cover letter PDF")] = None,
+    jd: Annotated[Path | None, typer.Option("--jd", exists=True, help="Job posting text")] = None,
+    evaluation: Annotated[Path | None, typer.Option("--evaluation", exists=True, help="Evaluation.md (YAML dump of JobEvaluation)")] = None,
+    root: Annotated[Path | None, typer.Option("--root", help="Tracker root directory")] = None,
+) -> None:
+    """Record an application result and archive the submitted documents.
+
+    Writes documents/applications/{company}_{role}/ with cv.pdf, cover_letter.pdf,
+    job_posting.txt, evaluation.md and outcome.md, then updates job_search_tracker.csv.
+
+    Examples:
+        cv-typist outcome record "Acme Corp" "Backend Engineer" interview \\
+            --cv output/cv.pdf --jd job.txt --notes "Recruiter call scheduled"
+    """
+    if status not in ("interview", "offer", "rejection", "silence"):
+        typer.echo("❌ status must be one of: interview, offer, rejection, silence", err=True)
+        raise typer.Exit(1)
+
+    applied_date = _parse_date_or_today(date_applied)
+
+    tracker = ApplicationTracker(root or Path("documents"))
+    evaluation_obj = load_evaluation_from_yaml(evaluation) if evaluation is not None else None
+
+    record = record_outcome(
+        tracker,
+        company=company,
+        role=role,
+        status=ApplicationStatus(status),
+        occurred_on=applied_date,
+        notes=notes,
+        cv_pdf=cv,
+        cover_letter_pdf=cover_letter,
+        job_posting=jd,
+        evaluation=evaluation_obj,
+        evaluation_md=evaluation,
+    )
+
+    layout = tracker.layout(company, role)
+    typer.echo(f"✓ Recorded {status} for {role} at {company}")
+    typer.echo(f"  Archive: {layout.dir}")
+    typer.echo(f"  Tracker: {tracker.tracker_path}")
+    typer.echo(f"  Status:  {record.status.value}")
+
+
+@outcome_app.command("followup")
+def outcome_followup(
+    root: Annotated[Path | None, typer.Option("--root", help="Tracker root directory")] = None,
+    days: Annotated[int, typer.Option("--days", help="Only surface applications without update for at least this many days")] = 10,
+    send: Annotated[bool, typer.Option("--send", help="Record the follow-up as sent (marks the tracker note)")] = False,
+) -> None:
+    """Surface open applications past the follow-up threshold and draft follow-ups.
+
+    Drafts are deterministic and grounded ONLY in archived materials (CV text
+    read back via pypdf + job posting keywords). Max 2 follow-ups per application.
+
+    Examples:
+        cv-typist outcome followup
+        cv-typist outcome followup --days 14 --send
+    """
+    tracker = ApplicationTracker(root or Path("documents"))
+    today = _today()
+    due: list[FollowUpDraft] = []
+    for record in tracker.read_records():
+        draft = draft_follow_up(
+            tracker,
+            company=record.company,
+            role=record.role,
+            today=today,
+            threshold_days=days,
+        )
+        if draft is not None:
+            due.append(draft)
+
+    if not due:
+        typer.echo("✓ No applications are due for a follow-up right now.")
+        return
+
+    typer.echo(f"📬 {len(due)} application(s) due for follow-up:")
+    for draft in due:
+        typer.echo(f"\n  {draft.subject}")
+        if draft.grounded_claims:
+            typer.echo("  Grounded claims: " + "; ".join(draft.grounded_claims))
+        typer.echo("  " + draft.body.replace("\n", "\n  "))
+        if send:
+            mark_follow_up_sent(
+                tracker,
+                company=draft.company,
+                role=draft.role,
+                sent_on=today,
+            )
+            typer.echo("  → marked as sent")
+
+    if send:
+        typer.echo("\n✓ Follow-ups recorded in tracker notes.")
+
+
+@outcome_app.command("thank-you")
+def outcome_thank_you(
+    company: str = typer.Argument(..., help="Company name"),
+    role: str = typer.Argument(..., help="Role / job title"),
+    root: Annotated[Path | None, typer.Option("--root", help="Tracker root directory")] = None,
+) -> None:
+    """Draft a thank-you note after an interview or offer milestone."""
+    tracker = ApplicationTracker(root or Path("documents"))
+    draft = draft_thank_you(tracker, company=company, role=role)
+    if draft is None:
+        typer.echo(
+            f"❌ No interview/offer recorded for {role} at {company}. "
+            "Record it first with `cv-typist outcome record`.",
+            err=True,
+        )
+        raise typer.Exit(1)
+    typer.echo(f"✉ {draft.subject}")
+    typer.echo(draft.body)
+
+
+setup_app = typer.Typer(
+    name="setup",
+    help="Calibrate the fit framework from recorded outcomes.",
+    no_args_is_help=True,
+)
+
+
+@setup_app.command("calibration")
+def setup_calibration(
+    root: Annotated[Path | None, typer.Option("--root", help="Tracker root directory")] = None,
+    min_resolved: Annotated[int, typer.Option("--min-resolved", help="Minimum resolved applications")] = 5,
+) -> None:
+    """Suggest fit-framework weight adjustments from real outcomes.
+
+    Reads archived evaluation.md files + tracker statuses. Applications that
+    reached interview/offer are positive; rejection/silence/withdrawn are not.
+    Output is advisory only — this command never edits skills/job_evaluation.md.
+
+    Examples:
+        cv-typist setup calibration
+        cv-typist setup calibration --min-resolved 3
+    """
+    tracker = ApplicationTracker(root or Path("documents"))
+    result = calibrate(tracker, min_resolved=min_resolved)
+    _print_calibration(result)
+
+
+def _print_calibration(result: CalibrationResult) -> None:
+    """Pretty-print a CalibrationResult."""
+    typer.echo("\n📊 Fit Framework Calibration")
+    typer.echo(
+        f"  Resolved applications with evaluations: {result.n_resolved} "
+        f"(positive: {result.n_positive})"
+    )
+    if not result.suggestions:
+        typer.echo(f"  {result.message}")
+        return
+    typer.echo("\n  Suggested weight rebalance:")
+    for suggestion in result.suggestions:
+        typer.echo(
+            f"    • {suggestion.dimension.replace('_', ' ')}: "
+            f"{suggestion.current_weight * 100:.0f}% → "
+            f"{suggestion.suggested_weight * 100:.0f}%"
+        )
+        typer.echo(f"      {suggestion.rationale}")
+    typer.echo(f"\n  {result.message}")
+
+
+def _parse_date_or_today(value: str | None) -> date:
+    """Parse a YYYY-MM-DD date or return today."""
+    if value:
+        try:
+            return date.fromisoformat(value)
+        except ValueError:
+            typer.echo(f"❌ Invalid date {value!r} (expected YYYY-MM-DD)", err=True)
+            raise typer.Exit(1) from None
+    return _today()
+
+
+def _today() -> date:
+    return date.today()
+
+
+app.add_typer(outcome_app)
+app.add_typer(setup_app)
 
 
 if __name__ == "__main__":

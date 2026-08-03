@@ -9,6 +9,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field, model_validator
 
+from .cover_letter import CoverLetterContent
 from .review import ReviewFeedback
 from .verification import VerificationResult
 
@@ -199,6 +200,8 @@ class ParsedJD(BaseModel):
     education_requirements: list[str] = Field(default_factory=list)
     industry_keywords: list[str] = Field(default_factory=list)
     soft_skills: list[str] = Field(default_factory=list)
+    language: str = "en"
+    contact_name: str | None = None
     raw_text: str = ""
 
 
@@ -224,14 +227,6 @@ class GapReport(BaseModel):
 
     items: list[GapItem] = Field(default_factory=list)
     overall_match_pct: float = Field(default=0.0, ge=0.0, le=100.0)
-
-
-class CoverLetterContent(BaseModel):
-    """Generated cover letter text."""
-
-    body: str
-    company: str | None = None
-    role: str | None = None
 
 
 # ── Edit operation models ──────────────────────────────────────────────────────

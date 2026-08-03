@@ -235,6 +235,131 @@ def _run_style_check_only(output: Path) -> None:
     raise typer.Exit(1 if failed else 0)
 
 
+def _render_cover_letter_pdf(
+    content,
+    *,
+    pdf_path: Path,
+    txt_path: Path,
+    templates_dir: Path,
+) -> tuple[bytes, int]:
+    """Render CoverLetterContent to a PDF + txt body via templates/cover_letter/.
+
+    Returns (pdf_bytes, page_count). The cover letter template is independent
+    of the CV template; no CV layout loop is involved.
+    """
+    from ..infra.cover_letter import CoverLetterRenderer
+
+    renderer = CoverLetterRenderer(templates_dir=templates_dir)
+    with tempfile.TemporaryDirectory() as tmp:
+        pdf_bytes, page_count = renderer.render(content, Path(tmp))
+    pdf_path.parent.mkdir(parents=True, exist_ok=True)
+    pdf_path.write_bytes(pdf_bytes)
+    txt_path.parent.mkdir(parents=True, exist_ok=True)
+    txt_path.write_text(content.body, encoding="utf-8")
+    return pdf_bytes, page_count
+
+
+def _verify_cover_letter_pdf(
+    pdf_bytes: bytes,
+    *,
+    templates_dir: Path,
+    style_check: bool,
+) -> None:
+    """Verify a rendered cover letter PDF (page limit + template style rules).
+
+    When *style_check* is set, a FAILED style result is a hard exit (1).
+    """
+    from ..infra.cover_letter import CoverLetterRenderer
+
+    renderer = CoverLetterRenderer(templates_dir=templates_dir)
+    result = renderer.verify(pdf_bytes)
+    _print_verification(result)
+    if style_check and not result.style_passed:
+        typer.echo(
+            "❌ Cover letter style check FAILED — fix writing before submitting.", err=True
+        )
+        raise typer.Exit(1)
+
+
+def _run_cover_letter_only(
+    *,
+    jd: Path | None,
+    master: Path,
+    output: Path,
+    templates_dir: Path,
+    model: str,
+    provider: str | None,
+    api_key: str | None,
+    env_var_name: str | None,
+    api_base: str | None,
+    timeout: float,
+    style_check: bool,
+    quiet: bool,
+) -> None:
+    """Generate ONLY a cover letter PDF (no CV pipeline).
+
+    Reads the job description from --jd or stdin, parses it, generates a
+    tailored cover letter, renders it via templates/cover_letter/, and writes
+    ``cover_letter.pdf`` (plus ``cover_letter.txt``) alongside --output.
+    """
+    if jd is not None:
+        job_description = jd.read_text(encoding="utf-8").strip()
+        jd_source = jd.name
+    else:
+        if sys.stdin.isatty():
+            typer.echo(
+                "❌ No job description provided. Use --jd or pipe text to stdin.", err=True
+            )
+            raise typer.Exit(1)
+        job_description = sys.stdin.read().strip()
+        jd_source = "stdin"
+
+    if not job_description:
+        typer.echo("❌ Empty job description", err=True)
+        raise typer.Exit(1)
+
+    typer.echo(f"📄 Job description loaded from {jd_source} ({len(job_description)} chars)")
+
+    master_data = load_master(master)
+    from ..infra.cover_letter import CoverLetterAgent
+    from ..infra.jd_parser import JDParserAgent
+    from ..infra.llm import LiteLLMClient
+
+    llm = LiteLLMClient(
+        model=model,
+        provider=provider,
+        api_key=api_key,
+        env_var_name=env_var_name,
+        api_base=api_base,
+        timeout=timeout,
+    )
+
+    parsed_jd = JDParserAgent(llm=llm).parse(job_description)
+    if parsed_jd is None:
+        typer.echo("❌ JD parsing failed; cannot address cover letter", err=True)
+        raise typer.Exit(1)
+
+    resolved = ResolvedContent(
+        experiences=master_data.experiences,
+        personal=master_data.personal,
+        skills=master_data.skills,
+        projects=master_data.projects,
+        education=master_data.education,
+    )
+    cover = CoverLetterAgent(llm=llm).generate(resolved, parsed_jd)
+
+    pdf_bytes, page_count = _render_cover_letter_pdf(
+        cover,
+        pdf_path=output.parent / "cover_letter.pdf",
+        txt_path=output.parent / "cover_letter.txt",
+        templates_dir=templates_dir,
+    )
+    typer.echo(f"✉ Cover letter written to {output.parent / 'cover_letter.pdf'} ({page_count} page(s))")
+    if not quiet:
+        _verify_cover_letter_pdf(pdf_bytes, templates_dir=templates_dir, style_check=style_check)
+    raise typer.Exit(0)
+
+
 def _active_manifest(
     config_data, templates_dir: Path, template_name: str
 ) -> TemplateManifest | None:
@@ -635,6 +760,8 @@ def quick_apply(
         config_data = config_data.model_copy(update={"generate_summary": True})
     if enhance_bullets:
         config_data = config_data.model_copy(update={"enhance_bullets": True})
+    if cover_letter:
+        config_data = config_data.model_copy(update={"generate_cover_letter": True})
 
     # Generate output filename from timestamp
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -729,20 +856,18 @@ def quick_apply(
             for w in artifact.warnings:
                 typer.echo(f"⚠ {w}", err=True)
 
-        # Generate cover letter if requested
-        if cover_letter and cover_letter_agent is not None:
-            with tracker.phase("Generating cover letter") if not quiet else _noop_ctx():
-                parsed_jd = pipeline.parse_jd(job_description)
-                resolved = ResolvedContent(
-                    experiences=master_data.experiences,
-                    personal=master_data.personal,
-                    skills=master_data.skills,
+        # Render cover letter if requested (generated + reviewed inside the pipeline)
+        if cover_letter and artifact.cover_letter is not None:
+            with tracker.phase("Rendering cover letter") if not quiet else _noop_ctx():
+                cl_pdf_path = output_dir / f"cover_letter_{timestamp}.pdf"
+                cl_txt_path = output_dir / f"cover_letter_{timestamp}.txt"
+                pdf_bytes, page_count = _render_cover_letter_pdf(
+                    artifact.cover_letter,
+                    pdf_path=cl_pdf_path,
+                    txt_path=cl_txt_path,
+                    templates_dir=templates_dir,
                 )
-                cover = pipeline.generate_cover_letter(resolved, parsed_jd)
-                if cover is not None:
-                    cl_path = output_dir / f"cover_letter_{timestamp}.txt"
-                    cl_path.write_text(cover.body, encoding="utf-8")
-                    typer.echo(f"✉ Cover letter written to {cl_path}")
+                typer.echo(f"✉ Cover letter written to {cl_pdf_path} ({page_count} page(s))")
 
         # Generate gap report if requested
         if gap_report and gap_analysis_agent is not None:
@@ -829,6 +954,11 @@ def generate(
     generate_summary: bool = typer.Option(False, help="Generate professional summary"),
     enhance_bullets: bool = typer.Option(False, help="Enhance bullet points for impact"),
     cover_letter: bool = typer.Option(False, help="Also generate a cover letter"),
+    cover_letter_only: bool = typer.Option(
+        False,
+        "--cover-letter-only",
+        help="Generate ONLY the cover letter PDF (no CV); requires --jd or stdin",
+    ),
     gap_report: bool = typer.Option(False, help="Generate gap analysis report"),
     review: bool = typer.Option(
         False,
@@ -897,6 +1027,8 @@ def generate(
         config_data = config_data.model_copy(update={"generate_summary": True})
     if enhance_bullets:
         config_data = config_data.model_copy(update={"enhance_bullets": True})
+    if cover_letter:
+        config_data = config_data.model_copy(update={"generate_cover_letter": True})
 
     if verify_only:
         _run_verify_only(
@@ -912,6 +1044,23 @@ def generate(
             timeout=timeout,
             require_style=style_check,
             templates_dir=templates_dir,
+        )
+        return
+
+    if cover_letter_only:
+        _run_cover_letter_only(
+            jd=jd,
+            master=master,
+            output=output,
+            templates_dir=templates_dir,
+            model=model,
+            provider=provider,
+            api_key=api_key,
+            env_var_name=env_var_name,
+            api_base=api_base,
+            timeout=timeout,
+            style_check=style_check,
+            quiet=quiet,
         )
         return
 
@@ -1073,21 +1222,24 @@ def generate(
             for w in artifact.warnings:
                 typer.echo(f"⚠ {w}", err=True)
 
-        # Generate cover letter if requested
-        if cover_letter and cover_letter_agent is not None:
-            with tracker.phase("Generating cover letter") if not quiet else _noop_ctx():
-                parsed_jd = pipeline.parse_jd(job_description)
-                resolved = ResolvedContent(
-                    experiences=master_data.experiences,
-                    personal=master_data.personal,
-                    skills=master_data.skills,
+        # Render cover letter if requested (generated + reviewed inside the pipeline)
+        if cover_letter and artifact.cover_letter is not None:
+            with tracker.phase("Rendering cover letter") if not quiet else _noop_ctx():
+                cl_pdf_path = output.parent / "cover_letter.pdf"
+                cl_txt_path = output.parent / "cover_letter.txt"
+                pdf_bytes, page_count = _render_cover_letter_pdf(
+                    artifact.cover_letter,
+                    pdf_path=cl_pdf_path,
+                    txt_path=cl_txt_path,
+                    templates_dir=templates_dir,
                 )
-                cover = pipeline.generate_cover_letter(resolved, parsed_jd)
-                if cover is not None:
-                    cl_path = output.parent / output.stem / "cover_letter.txt"
-                    cl_path.parent.mkdir(parents=True, exist_ok=True)
-                    cl_path.write_text(cover.body, encoding="utf-8")
-                    typer.echo(f"✉ Cover letter written to {cl_path}")
+                typer.echo(f"✉ Cover letter written to {cl_pdf_path} ({page_count} page(s))")
+                if not quiet:
+                    _verify_cover_letter_pdf(
+                        pdf_bytes,
+                        templates_dir=templates_dir,
+                        style_check=style_check,
+                    )
 
         # Generate gap report if requested
         if gap_report and gap_analysis_agent is not None:

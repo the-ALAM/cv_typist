@@ -52,14 +52,22 @@ _FALLBACK_JD_PARSER_PROMPT = (
     '  "years_experience": 5,\n'
     '  "education_requirements": ["Bachelor\'s in CS or equivalent"],\n'
     '  "industry_keywords": ["fintech", "healthcare", "e-commerce"],\n'
-    '  "soft_skills": ["leadership", "communication"]\n'
+    '  "soft_skills": ["leadership", "communication"],\n'
+    '  "language": "en",\n'
+    '  "contact_name": "Dr. Jane Smith or null"\n'
     "}\n\n"
     "Rules:\n"
     "1. Separate required vs preferred/nice-to-have skills.\n"
     "2. For years_experience, extract the minimum number. null if not stated.\n"
     "3. level can be: 'senior', 'mid', 'junior', or null if unspecified.\n"
     "4. industry_keywords: domain terms that describe the business context.\n"
-    "5. Return ONLY valid JSON. No explanation, no markdown."
+    "5. language: the language the posting is written in, as an ISO 639-1 code "
+    "(e.g. 'en', 'de', 'fr', 'es', 'pt', 'it', 'nl', 'pl', 'ru', 'ja', 'zh', 'ko'). "
+    "Default 'en' if unclear.\n"
+    "6. contact_name: a specific named person to address an application to "
+    "(e.g. 'Dr. Jane Smith', 'Sarah Miller'), or null when the posting names no "
+    "person.\n"
+    "7. Return ONLY valid JSON. No explanation, no markdown."
 )
 
 JD_PARSER_SYSTEM_PROMPT = (
@@ -90,6 +98,82 @@ def sanitize_jd_text(raw: str, *, max_chars: int = MAX_JD_CHARS) -> str:
             continue
         out.append(ch)
     return "".join(out).strip()[:max_chars]
+
+
+_HIRAGANA_RE = re.compile(r"[\u3040-\u309f]")
+_KATAKANA_RE = re.compile(r"[\u30a0-\u30ff]")
+_CJK_RE = re.compile(r"[\u4e00-\u9fff]")
+_CYRILLIC_RE = re.compile(r"[\u0400-\u04ff]")
+_ARABIC_RE = re.compile(r"[\u0600-\u06ff]")
+_HEBREW_RE = re.compile(r"[\u0590-\u05ff]")
+
+_GERMAN_UMLAUT_RE = re.compile(r"[äöüß]", re.IGNORECASE)
+
+# Common function words per language (lowercased). A match of >=2 distinct
+# words is a strong signal; scripts (CJK/Cyrillic/Arabic/Hebrew) take priority.
+_LANGUAGE_WORD_CORPORA: dict[str, set[str]] = {
+    "de": {
+        "der", "die", "das", "und", "für", "mit", "auf", "wir", "sind", "bitte",
+        "sie", "ihr", "arbeit", "erfahrung", "stellenbeschreibung", "aufgaben",
+    },
+    "fr": {
+        "le", "la", "les", "et", "pour", "avec", "vous", "nous", "etes", "notre",
+        "travail", "experience", "mission", "poste", "equipe",
+    },
+    "es": {
+        "el", "la", "los", "las", "y", "para", "con", "usted", "nosotros",
+        "trabajo", "experiencia", "puesto", "equipo", "requisitos",
+    },
+    "pt": {
+        "o", "a", "os", "as", "e", "para", "com", "nosso", "trabalho",
+        "experiencia", "vaga", "equipe", "requisitos",
+    },
+    "it": {
+        "il", "lo", "la", "gli", "le", "e", "per", "con", "nostro", "lavoro",
+        "esperienza", "posizione", "squadra", "requisiti",
+    },
+    "nl": {
+        "de", "het", "een", "en", "voor", "met", "ons", "werk", "ervaring",
+        "functie", "team", "vereisten",
+    },
+    "pl": {
+        "i", "w", "na", "do", "z", "nasza", "praca", "doswiadczenie",
+        "stanowisko", "zespol", "wymagania",
+    },
+}
+
+
+def detect_language(text: str) -> str:
+    """Deterministic best-effort detection of a job posting's language.
+
+    Script detection takes priority (Japanese, Chinese, Cyrillic, Arabic,
+    Hebrew), then a German umlaut check, then a function-word corpus match.
+    Returns an ISO 639-1 code, defaulting to ``"en"``.
+    """
+    if not text or not text.strip():
+        return "en"
+    if _HIRAGANA_RE.search(text) or _KATAKANA_RE.search(text):
+        return "ja"
+    if _CJK_RE.search(text):
+        return "zh"
+    if _CYRILLIC_RE.search(text):
+        return "ru"
+    if _ARABIC_RE.search(text):
+        return "ar"
+    if _HEBREW_RE.search(text):
+        return "he"
+    lowered = text.lower()
+    if _GERMAN_UMLAUT_RE.search(lowered):
+        return "de"
+    words = set(re.findall(r"[a-zäöüßéèêëàâîïôûùçñáíóú]+", lowered))
+    best_lang = "en"
+    best_score = 0
+    for lang, corpus in _LANGUAGE_WORD_CORPORA.items():
+        score = len(words & corpus)
+        if score > best_score:
+            best_score = score
+            best_lang = lang
+    return best_lang if best_score >= 2 else "en"
 
 
 class JDParserAgent:
@@ -159,6 +243,10 @@ class JDParserAgent:
             if years_exp is not None:
                 years_exp = int(years_exp)
 
+            language = data.get("language") or detect_language(raw_text)
+            if not isinstance(language, str) or not language.strip():
+                language = detect_language(raw_text)
+
             return ParsedJD(
                 title=data.get("title"),
                 company=data.get("company"),
@@ -168,6 +256,8 @@ class JDParserAgent:
                 education_requirements=data.get("education_requirements", []),
                 industry_keywords=data.get("industry_keywords", []),
                 soft_skills=data.get("soft_skills", []),
+                language=language,
+                contact_name=data.get("contact_name") or None,
                 raw_text=raw_text,
             )
         except Exception as exc:

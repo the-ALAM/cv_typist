@@ -41,7 +41,9 @@ Parse it into a structured JSON object with this schema:
   "years_experience": 5,
   "education_requirements": ["Bachelor's in CS or equivalent"],
   "industry_keywords": ["fintech", "healthcare", "e-commerce"],
-  "soft_skills": ["leadership", "communication"]
+  "soft_skills": ["leadership", "communication"],
+  "language": "en",
+  "contact_name": "Dr. Jane Smith or null"
 }
 ```
 
@@ -50,7 +52,12 @@ Rules:
 2. For years_experience, extract the minimum number. null if not stated.
 3. level can be: 'senior', 'mid', 'junior', or null if unspecified.
 4. industry_keywords: domain terms that describe the business context.
-5. Return ONLY valid JSON. No explanation, no markdown.
+5. language: the language the posting is written in, as an ISO 639-1 code
+   (e.g. 'en', 'de', 'fr', 'es', 'pt', 'it', 'nl', 'pl', 'ru', 'ja', 'zh',
+   'ko'). Default 'en' if unclear.
+6. contact_name: a specific named person to address an application to
+   (e.g. 'Dr. Jane Smith'), or null when the posting names no person.
+7. Return ONLY valid JSON. No explanation, no markdown.
 
 ## Output Schema
 
@@ -63,6 +70,9 @@ Returns a `ParsedJD` Pydantic model:
 - `education_requirements: list[str]`
 - `industry_keywords: list[str]`
 - `soft_skills: list[str]`
+- `language: str` — ISO 639-1 code; the LLM value is used, falling back to a
+  deterministic `detect_language(raw_text)` script/word-corpus heuristic
+- `contact_name: str | None` — named addressee, if the posting names one
 - `raw_text: str` — the original JD text (preserved for downstream agents)
 
 ## Error Handling

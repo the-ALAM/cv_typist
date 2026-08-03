@@ -1,0 +1,14 @@
+name = "cover_letter"
+source_ext = ".typ"
+source_file = "main.typ"
+compile_cmd = "typst compile {file}"
+page_limit = 1
+
+known_pitfalls = [
+    "orphaned cover letter page",
+]
+
+[style_rules]
+"no em-dashes" = "absent: —"
+"no cliches" = "absent: passionate about, leverage, hit the ground running, drive results, synergies, team player, think outside the box, go the extra mile"
+"forward-looking framing" = "advisory: focus on tasks you will solve, not past duties"

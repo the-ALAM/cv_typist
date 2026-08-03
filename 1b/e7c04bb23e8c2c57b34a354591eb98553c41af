@@ -1,0 +1,40 @@
+.memory/architecture.md
+  s_812d562811aef0::t_88e5d805bdd3d3 38-39,41
+  s_812d562811aef0::t_1597d422e082ca 6-7
+  s_812d562811aef0::t_5f0d54220cb8c9 123-141
+  s_812d562811aef0::t_f0d4e7fb373ae4 165-180,182-186
+.memory/project.md
+  s_812d562811aef0::t_d841c57f84b1a1 86-91
+  s_812d562811aef0::t_ca4432a82c0e5f 26-36
+  s_812d562811aef0::t_9f8a88a850326d 6-7
+  s_812d562811aef0::t_f5eded09d67a07 48-51,56-62,67-70,72-73,75-76
+docs/system-features.md
+  s_812d562811aef0::t_bb7dc5af26e5f7 1-224
+.memory/index.md
+  s_812d562811aef0::t_fef427425f9a8e 27,32-33
+  s_812d562811aef0::t_9aa06633900b21 6-7
+.memory/roadmap.md
+  s_812d562811aef0::t_46b2c8c0e31a07 12,16,18,28-39,53-55
+  s_812d562811aef0::t_5213fc7f1e089b 6-7
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.20",
+  "base_commit_sha": "1be7c04bb23e8c2c57b34a354591eb98553c41af",
+  "prompts": {},
+  "humans": {
+    "h_0e5a6b3101229c": {
+      "author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_812d562811aef0": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_041a931ccffeUtsOrnwHd64XFF",
+        "model": "nemotron-3-ultra-free"
+      },
+      "human_author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  }
+}

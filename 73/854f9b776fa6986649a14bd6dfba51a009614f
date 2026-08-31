@@ -1,0 +1,25 @@
+tests/e2e/test_phase1.py
+  s_104096788f2a76::t_4d207a17a7b4ac 221-226,246-247
+tests/e2e/test_api_quick_generate.py
+  s_104096788f2a76::t_4d207a17a7b4ac 14-17,30-32,36-37,60-62,66-67
+tests/integration/test_cli_evaluate.py
+  s_104096788f2a76::t_4d207a17a7b4ac 63-105,116-119,129,131-140,150-153,168-171,190,192-201,211-215
+tests/infra/test_company_researcher.py
+  s_104096788f2a76::t_ed4bc27b6b2f9f 1-217
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.0",
+  "base_commit_sha": "73854f9b776fa6986649a14bd6dfba51a009614f",
+  "prompts": {},
+  "sessions": {
+    "s_104096788f2a76": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_fa614d39affemFG1Hlu8L78tvR",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  }
+}

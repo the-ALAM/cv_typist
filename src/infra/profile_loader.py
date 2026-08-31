@@ -1,9 +1,13 @@
 """Profile loader — parses `skills/01-candidate-profile.md` into domain models.
 
-This module is the **single source of truth** bridge: the human-editable markdown
-profile is parsed at load time into a validated `MasterExperience` (+ optional
-`TailoredConfig`). There is no separate `data/master.yaml` to maintain — the YAML
-is regenerated from this markdown on every load.
+Legacy compatibility: this module can still parse the old markdown profile format.
+However, **`data/master.yaml` is the sole editable, canonical candidate-facts
+source.** The markdown profile is now a generated read-only view (produced by
+`profile-view`), not an editable input.
+
+New code should use `master_yaml.load_master_envelope()` to load candidate facts
+from `data/master.yaml`. This markdown parser exists only for backward
+compatibility during migration and is deprecated.
 
 Markdown structure (see `skills/01-candidate-profile.md`):
     - YAML frontmatter: `framework_version`, `updated`
@@ -95,7 +99,12 @@ class Credential:
 
 @dataclass
 class CandidateProfile:
-    """Parsed candidate profile — the SSOT as structured data."""
+    """Parsed candidate profile — legacy markdown data as structured data.
+
+    .. deprecated::
+        Use ``MasterEnvelope`` from ``master_yaml`` instead. This dataclass
+        exists only for backward compatibility during migration.
+    """
 
     master: MasterExperience
     certifications: list[Credential] = field(default_factory=list)

@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import json
 import re
-import tempfile
 import time
 from pathlib import Path
 
@@ -182,6 +181,7 @@ _MARKERS: tuple[tuple[str, str], ...] = (
 )
 
 _KEYWORD_INJECT_MARKER = "ATS keyword optimization expert"
+_ENTITY_EXTRACTION_MARKER = "Extract all named entities"
 
 
 def _keyword_inject_response(user: str) -> str:
@@ -199,6 +199,23 @@ class RoutingFakeLLM:
 
     def complete(self, system: str, user: str) -> str:
         self.total += 1
+        if _ENTITY_EXTRACTION_MARKER in system:
+            self.calls[_ENTITY_EXTRACTION_MARKER] = (
+                self.calls.get(_ENTITY_EXTRACTION_MARKER, 0) + 1
+            )
+            entities: list[dict[str, str]] = []
+            for value, category in (
+                ("Medica", "COMPANY"),
+                ("Data Engineer", "ROLE"),
+                ("Python", "TECHNOLOGY"),
+                ("FastAPI", "TECHNOLOGY"),
+                ("Kafka", "TECHNOLOGY"),
+                ("SQL", "TECHNOLOGY"),
+                ("50k req/day", "METRIC"),
+            ):
+                if value.lower() in user.lower():
+                    entities.append({"text": value, "category": category})
+            return json.dumps(entities)
         for marker, response in _MARKERS:
             if marker in system:
                 self.calls[marker] = self.calls.get(marker, 0) + 1
@@ -274,6 +291,7 @@ class TestFullWorkflowGenerate:
         }
         missing = expected_markers - set(router_fake_llm.calls)
         assert not missing, f"agents never invoked: {missing}"
+        assert _ENTITY_EXTRACTION_MARKER in router_fake_llm.calls
         assert router_fake_llm.total > 0
 
         # Performance acceptance criterion: the whole AI pipeline (including

@@ -1,4 +1,4 @@
-"""Tests for the profile_loader — the candidate-profile markdown SSOT bridge."""
+"""Tests for the profile_loader's deprecated Markdown compatibility bridge."""
 
 from __future__ import annotations
 

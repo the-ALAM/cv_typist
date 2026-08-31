@@ -22,7 +22,7 @@ output/test_progress/
 output/*.pdf
 output/*.png
 
-# Generated profile cache — SSOT is skills/01-candidate-profile.md
+# Candidate personal data — never commit real profiles (use data/master_example.yaml)
 data/master.yaml
 
 # Environment secrets

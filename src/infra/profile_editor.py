@@ -1,11 +1,13 @@
 """ProfileEditor — programmatic and interactive editing of the candidate profile.
 
-Operates on the markdown SSOT (`skills/01-candidate-profile.md`). Every edit
-re-validates the profile and records new facts with `[source: user_confirmed]`
-(the write-back rule: confirmed/corrected facts persist as the single source of
-truth; downstream YAML is regenerated on next load).
+Operates on ``data/master.yaml`` (the sole editable, canonical candidate-facts
+source).  Every edit re-validates the envelope, applies changes atomically
+(tmp + validation + rename), and records provenance as ``user_confirmed``.
 
-Dependency rule: domain/ + profile_loader + stdlib.
+Legacy markdown profile path is accepted for backward compatibility but emits a
+deprecation warning; callers should migrate to the YAML envelope.
+
+Dependency rule: domain/ + master_yaml + profile_loader + stdlib.
 """
 
 from __future__ import annotations
@@ -14,13 +16,8 @@ import re
 from pathlib import Path
 
 from ..domain.models import ExperienceItem, MasterExperience, PersonalInfo, TailoredConfig
-from .profile_loader import (
-    CandidateProfile,
-    Fact,
-    load_profile,
-    save_profile,
-    validate_profile,
-)
+from . import master_yaml, profile_loader
+from .master_yaml import load_master_envelope, save_master_envelope
 
 _PERSONAL_FIELDS = {"name", "location", "email", "phone", "linkedin", "github", "portfolio"}
 _EXPERIENCE_FIELDS = {"company", "role", "date", "priority", "keywords", "bullets"}
@@ -28,20 +25,68 @@ _LIST_SECTIONS = {"career_goals", "target_sectors", "deal_breakers"}
 
 
 class ProfileEditor:
-    """In-memory editor for the candidate-profile markdown."""
+    """In-memory editor for the master YAML envelope.
+
+    Works with either a ``data/master.yaml`` path (preferred) or a legacy
+    markdown profile path.  All mutations update provenance and write atomically.
+    """
 
     def __init__(self, path: Path) -> None:
         self.path = Path(path)
-        if self.path.exists():
-            self.profile = load_profile(self.path)
+        self._is_markdown = self.path.suffix.lower() == ".md"
+
+        if self._is_markdown:
+            import warnings
+            warnings.warn(
+                f"Editing {self.path} (Markdown) is deprecated. "
+                "Migrate to data/master.yaml.",
+                DeprecationWarning,
+                stacklevel=2,
+            )
+            self.profile = profile_loader.load_profile(self.path)
+            self._envelope = None
         else:
-            self.profile = CandidateProfile(master=MasterExperience(experiences=[]))
+            if self.path.exists():
+                self._envelope = load_master_envelope(self.path)
+            else:
+                from ..domain.models import MasterEnvelope, MasterEnvelopeMeta
+                self._envelope = MasterEnvelope(
+                    metadata=MasterEnvelopeMeta(version="1.0"),
+                    provenance={},
+                    master_experience=MasterExperience(experiences=[]),
+                )
+            # Build a CandidateProfile-compatible view for the editor API
+            self.profile = profile_loader.CandidateProfile(
+                master=self._envelope.master_experience,
+                certifications=[
+                    profile_loader.Credential(title=c["title"], details=c["details"], source=c.get("source", "imported"))
+                    for c in self._envelope.certifications
+                ],
+                publications=[
+                    profile_loader.Credential(title=c["title"], details=c["details"], source=c.get("source", "imported"))
+                    for c in self._envelope.publications
+                ],
+                awards=[
+                    profile_loader.Credential(title=c["title"], details=c["details"], source=c.get("source", "imported"))
+                    for c in self._envelope.awards
+                ],
+                behavioral_profile_ref=self._envelope.behavioral_profile_ref,
+                behavioral_notes=self._envelope.behavioral_notes,
+                career_goals=self._envelope.career_goals,
+                target_sectors=self._envelope.target_sectors,
+                deal_breakers=self._envelope.deal_breakers,
+                identity_extra=self._envelope.identity_extra,
+                facts=[
+                    profile_loader.Fact(path=k, value=v, source=v)
+                    for k, v in self._envelope.provenance.items()
+                ],
+            )
 
     # ── Introspection ──────────────────────────────────────────────────────────
 
     def validate(self) -> list[str]:
         """Return consistency warnings for the current profile."""
-        return validate_profile(self.profile)
+        return profile_loader.validate_profile(self.profile)
 
     def section_summary(self) -> list[str]:
         """Human-readable summary of the profile sections."""
@@ -109,7 +154,7 @@ class ProfileEditor:
     # ── Mutations ──────────────────────────────────────────────────────────────
 
     def set(self, path: str, value: str) -> str:
-        """Set a fact by dotted path (e.g. `identity.email`, `skills.Languages`).
+        """Set a fact by dotted path (e.g. ``identity.email``, ``experience.exp-001.role``).
 
         Supported paths:
             identity.<field>          personal + extra identity fields
@@ -222,8 +267,61 @@ class ProfileEditor:
     # ── Persistence ────────────────────────────────────────────────────────────
 
     def save(self) -> None:
-        """Write the profile back to the markdown file."""
-        save_profile(self.profile, self.path)
+        """Write the profile back to disk atomically."""
+        if self._is_markdown:
+            # Legacy markdown path (deprecated)
+            profile_loader.save_profile(self.profile, self.path)
+        else:
+            # Canonical YAML envelope path
+            envelope = self._sync_envelope()
+            save_master_envelope(envelope, self.path)
+
+    def _sync_envelope(self) -> master_yaml.MasterEnvelope:
+        """Build a ``MasterEnvelope`` from the current in-memory state.
+
+        Every MasterEnvelope field is preserved — not just metadata, provenance,
+        and master_experience.  CandidateProfile-level fields (certifications,
+        publications, awards, behavioral, career, identity) are written back
+        from the in-memory profile so that editing a single ordinary fact
+        does not silently drop unrelated envelope data.
+        """
+        from ..domain.models import MasterEnvelope, MasterEnvelopeMeta
+
+        prov: dict[str, str] = {}
+        for fact in self.profile.facts:
+            if fact.source:
+                prov[fact.path] = fact.source
+
+        meta = (
+            self._envelope.metadata
+            if self._envelope
+            else MasterEnvelopeMeta(version="1.0")
+        )
+
+        return MasterEnvelope(
+            metadata=meta,
+            provenance=prov,
+            master_experience=self.profile.master,
+            # Preserve all CandidateProfile-level envelope fields
+            certifications=[
+                {"title": c.title, "details": c.details, "source": c.source}
+                for c in self.profile.certifications
+            ],
+            publications=[
+                {"title": c.title, "details": c.details, "source": c.source}
+                for c in self.profile.publications
+            ],
+            awards=[
+                {"title": c.title, "details": c.details, "source": c.source}
+                for c in self.profile.awards
+            ],
+            behavioral_profile_ref=self.profile.behavioral_profile_ref,
+            behavioral_notes=self.profile.behavioral_notes,
+            career_goals=self.profile.career_goals,
+            target_sectors=self.profile.target_sectors,
+            deal_breakers=self.profile.deal_breakers,
+            identity_extra=self.profile.identity_extra,
+        )
 
     # ── Internals ──────────────────────────────────────────────────────────────
 
@@ -318,7 +416,7 @@ class ProfileEditor:
         self.profile.facts = [
             fact for fact in self.profile.facts if fact.path != path
         ]
-        self.profile.facts.append(Fact(path=path, value=value, source="user_confirmed"))
+        self.profile.facts.append(profile_loader.Fact(path=path, value=value, source="user_confirmed"))
 
     def _clear_source(self, path: str) -> None:
         self.profile.facts = [fact for fact in self.profile.facts if fact.path != path]

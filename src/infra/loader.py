@@ -1,52 +1,94 @@
 """Loader — reads master experience and config from disk.
 
-Primary path: `skills/01-candidate-profile.md` (single source of truth).
-`load_master` on a `.md` path delegates to `profile_loader`, which parses the
-markdown and generates a validated `MasterExperience` at load time — no separate
-`data/master.yaml` to maintain.
+Primary path: ``data/master.yaml`` (the sole editable, canonical candidate-facts
+source, wrapped in a ``MasterEnvelope`` carrying metadata + provenance).
 
-Legacy path: `.yaml` / `.json` files are still accepted so existing configs and
-tests keep working.
+Legacy paths still supported:
+  - ``.yaml`` / ``.json`` bare ``MasterExperience`` files → loaded with
+    ``imported`` provenance (backward-compatible).
+  - ``.md`` profile files → parsed by ``profile_loader`` with a deprecation
+    warning; callers should migrate to the YAML envelope.
 
-Dependency rule: domain/ + profile_loader + pyyaml + stdlib.
+Dependency rule: domain/ + profile_loader + master_yaml + pyyaml + stdlib.
 """
 
 from __future__ import annotations
 
 import json
+import logging
+import warnings
 from pathlib import Path
 
 import yaml
 
 from ..domain.exceptions import ConfigError
 from ..domain.models import MasterExperience, TailoredConfig
-from . import profile_loader
+from . import master_yaml, profile_loader
 
+logger = logging.getLogger(__name__)
+
+_DATA_DIR = Path(__file__).resolve().parent.parent.parent / "data"
 _SKILLS_DIR = Path(__file__).resolve().parent.parent.parent / "skills"
-_DEFAULT_PROFILE = _SKILLS_DIR / "01-candidate-profile.md"
+
+_DEFAULT_MASTER_YAML = _DATA_DIR / "master.yaml"
+_DEFAULT_PROFILE_MD = _SKILLS_DIR / "01-candidate-profile.md"
+
+
+def default_master_path() -> Path:
+    """Return the canonical ``data/master.yaml`` path."""
+    return _DEFAULT_MASTER_YAML
 
 
 def default_profile_path() -> Path:
-    """Return the canonical candidate-profile path (single source of truth)."""
-    return _DEFAULT_PROFILE
+    """Return the legacy ``skills/01-candidate-profile.md`` path.
+
+    .. deprecated::
+        Use :func:`default_master_path` instead.  The markdown profile is a
+        generated read-only view, not the source of truth.
+    """
+    return _DEFAULT_PROFILE_MD
 
 
 def load_master(path: Path) -> MasterExperience:
-    """Load a MasterExperience from a markdown profile or YAML/JSON file.
+    """Load a MasterExperience from the canonical YAML envelope or legacy files.
 
-    - `.md` profile → parsed by `profile_loader` (generates MasterExperience).
-    - `.yaml` / `.json` → legacy YAML/JSON parsing.
+    Resolution order:
+      1. ``data/master.yaml`` (envelope or bare YAML) → ``MasterExperience``
+      2. ``.md`` profile → parsed by ``profile_loader`` (deprecated, emits warning)
+      3. Any other ``.yaml`` / ``.json`` → legacy bare ``MasterExperience``
 
     Raises:
         ConfigError: if the file cannot be parsed or fails schema validation.
     """
-    if path.suffix.lower() == ".md":
+    suffix = path.suffix.lower()
+
+    # Envelope YAML (primary path)
+    if suffix in (".yaml", ".yml", ".json"):
+        try:
+            envelope = master_yaml.load_master_envelope(path)
+            return envelope.master_experience
+        except ConfigError as envelope_exc:
+            # If it's not an envelope, try bare MasterExperience (legacy fixtures)
+            try:
+                data = _read_file(path)
+                return MasterExperience.model_validate(data)
+            except Exception:
+                # Re-raise the original envelope error (not the bare-YAML fallback error)
+                raise envelope_exc from envelope_exc
+
+    # Deprecated markdown path
+    if suffix == ".md":
+        warnings.warn(
+            f"Loading candidate facts from {path} (Markdown) is deprecated. "
+            "Migrate to data/master.yaml. The markdown profile is now a "
+            "generated read-only view, not the source of truth.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        logger.info("Deprecated: loading master from markdown %s", path)
         return profile_loader.load_profile(path).master
-    try:
-        data = _read_file(path)
-        return MasterExperience.model_validate(data)
-    except Exception as exc:
-        raise ConfigError(f"Failed to load master experience from {path}: {exc}") from exc
+
+    raise ConfigError(f"Unsupported file format: {suffix!r} (expected .yaml, .json, or .md)")
 
 
 def load_config(path: Path) -> TailoredConfig:
@@ -65,29 +107,30 @@ def load_config(path: Path) -> TailoredConfig:
 def save_master(master: MasterExperience, path: Path) -> None:
     """Save master experience to a YAML/JSON file.
 
-    Markdown profiles are the single source of truth and must not be overwritten
-    here — use `cv-typist profile-edit` or `profile_loader.save_profile` instead.
+    For the canonical ``data/master.yaml`` path, this wraps in a full envelope
+    with metadata and ``imported`` provenance for any facts present.
+    For legacy paths, writes bare YAML.
 
     Raises:
-        ConfigError: if the file cannot be written, or if the target is a `.md`
+        ConfigError: if the file cannot be written, or if the target is a ``.md``
             profile (the write-back path for markdown is the profile editor).
     """
     if path.suffix.lower() == ".md":
         raise ConfigError(
-            f"{path} is a candidate-profile markdown file (the single source of truth). "
-            "Edit it with `cv-typist profile-edit` instead of save_master."
+            f"{path} is a candidate-profile markdown file (deprecated source of truth). "
+            "Use `cv-typist profile-edit` or edit data/master.yaml instead."
         )
+    suffix = path.suffix.lower()
+    if suffix not in (".yaml", ".yml", ".json"):
+        raise ConfigError(f"Unsupported file format: {suffix!r} (expected .yaml or .json)")
+
     try:
-        data = master.model_dump()
-        suffix = path.suffix.lower()
-        if suffix in (".yaml", ".yml"):
-            with open(path, "w", encoding="utf-8") as f:
-                yaml.dump(data, f, default_flow_style=False, allow_unicode=True)
-        elif suffix == ".json":
-            with open(path, "w", encoding="utf-8") as f:
-                json.dump(data, f, indent=2)
+        if path.exists():
+            envelope = master_yaml.load_master_envelope(path)
+            envelope = envelope.model_copy(update={"master_experience": master})
         else:
-            raise ConfigError(f"Unsupported file format: {suffix!r} (expected .yaml or .json)")
+            envelope = master_yaml._wrap_legacy(master.model_dump())
+        master_yaml.save_master_envelope(envelope, path)
     except Exception as exc:
         raise ConfigError(f"Failed to save master experience to {path}: {exc}") from exc
 

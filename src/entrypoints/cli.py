@@ -45,7 +45,7 @@ from ..infra.application_tracker import (
     ApplicationTracker,
     load_evaluation_from_yaml,
 )
-from ..infra.loader import default_profile_path, load_config, load_master, save_config
+from ..infra.loader import default_master_path, load_config, load_master, save_config
 from ..infra.outcome import (
     calibrate,
     draft_follow_up,
@@ -93,26 +93,16 @@ def _print_style_checks(checks: list[VerificationCheck]) -> None:
 
 
 def _read_review_profile_sources(master: Path) -> dict[str, str]:
-    """Read the three inline profile sources for the application reviewer.
+    """Read the canonical profile source for the application reviewer.
 
-    Returns a mapping of label → source text: candidate profile (the markdown
-    single source of truth), the master profile file, and project context
-    (CLAUDE.md). Missing files are simply omitted.
+    Returns a mapping of label → source text: the master YAML (the canonical
+    candidate-facts source).  CLAUDE.md is excluded — it is operational only
+    and must not contain candidate facts.
     """
-    from ..infra.loader import default_profile_path
-
     sources: dict[str, str] = {}
-
-    profile = default_profile_path()
-    if profile.exists():
-        sources["candidate_profile"] = profile.read_text(encoding="utf-8")
 
     if master.exists():
         sources["master_profile"] = master.read_text(encoding="utf-8")
-
-    claude = Path("CLAUDE.md")
-    if claude.exists():
-        sources["project_context"] = claude.read_text(encoding="utf-8")
 
     return sources
 
@@ -456,10 +446,43 @@ def _run_evaluation(
     from ..infra.jd_parser import JDParserAgent
     from ..infra.job_evaluator import JobEvaluator
     from ..infra.llm import LiteLLMClient
-    from ..infra.profile_loader import load_profile
+    from ..infra.profile_loader import CandidateProfile, Credential, Fact, load_profile
 
-    profile_data = load_profile(profile)
-    master_data = profile_data.master if master_path is None else load_master(master_path)
+    effective_path = master_path if master_path is not None else profile
+
+    if effective_path.suffix.lower() == ".md":
+        profile_data = load_profile(effective_path)
+        master_data = profile_data.master
+    elif effective_path.suffix.lower() in (".yaml", ".yml", ".json"):
+        from ..infra.master_yaml import load_master_envelope
+        envelope = load_master_envelope(effective_path)
+        master_data = envelope.master_experience
+        # Build a CandidateProfile from envelope so evaluator has behavioral/career context
+        profile_data = CandidateProfile(
+            master=envelope.master_experience,
+            certifications=[
+                Credential(title=c["title"], details=c["details"], source=c.get("source", "imported"))
+                for c in envelope.certifications
+            ],
+            publications=[
+                Credential(title=c["title"], details=c["details"], source=c.get("source", "imported"))
+                for c in envelope.publications
+            ],
+            awards=[
+                Credential(title=c["title"], details=c["details"], source=c.get("source", "imported"))
+                for c in envelope.awards
+            ],
+            behavioral_profile_ref=envelope.behavioral_profile_ref,
+            behavioral_notes=envelope.behavioral_notes,
+            career_goals=envelope.career_goals,
+            target_sectors=envelope.target_sectors,
+            deal_breakers=envelope.deal_breakers,
+            identity_extra=envelope.identity_extra,
+            facts=[Fact(path=k, value=v, source=v) for k, v in envelope.provenance.items()],
+        )
+    else:
+        profile_data = None
+        master_data = load_master(effective_path)
     candidate = CandidateEligibility(
         citizenship=citizenship,
         visa_classes=visa,
@@ -580,16 +603,15 @@ def evaluate(
         None, "--jd-file", exists=True, help="Job description text file"
     ),
     profile: Path = typer.Option(
-        default_profile_path(),
+        default_master_path(),
         "--profile",
-        exists=True,
-        help="Candidate profile markdown (single source of truth)",
+        help="Candidate profile YAML/JSON (default: data/master.yaml)",
     ),
     master: Path | None = typer.Option(
         None,
         "--master",
         exists=True,
-        help="Legacy master YAML/JSON (overrides the profile's embedded master)",
+        help="Legacy master YAML/JSON (overrides --profile)",
     ),
     citizenship: list[str] = typer.Option(
         [], "--citizenship", help="Country of citizenship/permanent residency (repeatable)"
@@ -697,10 +719,9 @@ def quick_apply(
         Path("output"), "--output-dir", help="Output directory for generated PDF"
     ),
     master: Path = typer.Option(
-        Path("data/master_example.yaml"),
+        default_master_path(),
         "--master",
-        exists=True,
-        help="Master experience YAML/JSON",
+        help="Master experience YAML/JSON (default: data/master.yaml)",
     ),
     config: Path = typer.Option(
         Path("data/config_example.yaml"),
@@ -935,10 +956,9 @@ def quick_apply(
 @app.command()
 def generate(
     master: Path = typer.Option(
-        Path("data/master_example.yaml"),
+        default_master_path(),
         "--master",
-        exists=True,
-        help="Master experience YAML/JSON",
+        help="Master experience YAML/JSON (default: data/master.yaml)",
     ),
     config: Path = typer.Option(
         Path("data/config_example.yaml"),
@@ -1100,7 +1120,7 @@ def generate(
         if evaluate:
             evaluation = _run_evaluation(
                 jd_text=job_description,
-                profile=default_profile_path(),
+                profile=master,
                 master_path=master,
                 citizenship=citizenship,
                 visa=visa,
@@ -1333,8 +1353,6 @@ def ingest(
 
     Parses unstructured resume/CV text into a validated MasterExperience YAML file.
     """
-    import yaml
-
     from ..infra.ingestion import IngestionAgent, extract_text_from_pdf
     from ..infra.llm import LiteLLMClient
 
@@ -1365,26 +1383,62 @@ def ingest(
     agent = IngestionAgent(llm=llm)
     master = agent.ingest(text)
 
-    # Write YAML
-    output.parent.mkdir(parents=True, exist_ok=True)
-    data = master.model_dump(mode="json")
-    output.write_text(
-        yaml.dump(data, default_flow_style=False, allow_unicode=True, sort_keys=False),
-        encoding="utf-8",
+    # Write YAML envelope with document_ingest provenance
+    from ..domain.models import MasterEnvelope, MasterEnvelopeMeta
+    from ..infra.master_yaml import save_master_envelope
+
+    prov: dict[str, str] = {}
+    for exp in master.experiences:
+        for key in ("company", "role", "date", "priority", "keywords"):
+            prov[f"experience:{exp.id}:{key}"] = "document_ingest"
+        for i in range(len(exp.bullets)):
+            prov[f"experience:{exp.id}:bullet:{i}"] = "document_ingest"
+    if master.personal:
+        for key in ("name", "location", "email", "phone", "linkedin", "github", "portfolio"):
+            val = getattr(master.personal, key, None)
+            if val is not None:
+                prov[f"identity:{key}"] = "document_ingest"
+    if master.skills:
+        for cat, skills in master.skills.items():
+            for skill in skills:
+                prov[f"skills:{cat}:{skill}"] = "document_ingest"
+    if master.projects:
+        for proj in master.projects:
+            for i in range(len(proj.bullets)):
+                prov[f"project:{proj.name}:bullet:{i}"] = "document_ingest"
+            for key in ("name", "date", "tech", "url"):
+                prov[f"project:{proj.name}:{key}"] = "document_ingest"
+    if master.education:
+        for edu in master.education:
+            prov[f"education:{edu.institution}:date"] = "document_ingest"
+            prov[f"education:{edu.institution}:degree"] = "document_ingest"
+            prov[f"education:{edu.institution}:institution"] = "document_ingest"
+            prov[f"education:{edu.institution}:location"] = "document_ingest"
+
+    from datetime import UTC, datetime
+    envelope = MasterEnvelope(
+        metadata=MasterEnvelopeMeta(
+            version="1.0",
+            created=datetime.now(UTC).isoformat(timespec="seconds"),
+            updated=datetime.now(UTC).isoformat(timespec="seconds"),
+        ),
+        provenance=prov,
+        master_experience=master,
     )
+    save_master_envelope(envelope, output)
 
     typer.echo(
-        f"✓ Generated master experience YAML with {len(master.experiences)} experiences → {output}"
+        f"✓ Generated master experience YAML ({len(master.experiences)} experiences, "
+        f"{len(prov)} provenance entries) → {output}"
     )
 
 
 @app.command()
 def edit_master(
     master: Path = typer.Option(
-        Path("data/master_example.yaml"),
+        default_master_path(),
         "--master",
-        exists=True,
-        help="Master experience YAML/JSON",
+        help="Master experience YAML/JSON (default: data/master.yaml)",
     ),
     command: str | None = typer.Option(
         None, "--command", help="Single command to execute (non-interactive)"
@@ -1549,10 +1603,9 @@ def _run_profile_command(editor: ProfileEditor, raw: str) -> list[str]:
 @app.command()
 def profile_edit(
     profile: Path = typer.Option(
-        default_profile_path(),
+        default_master_path(),
         "--profile",
-        exists=True,
-        help="Candidate profile markdown (single source of truth)",
+        help="Candidate profile YAML/JSON (default: data/master.yaml)",
     ),
     validate: bool = typer.Option(
         False, "--validate", help="Validate the profile and exit (no editing)"
@@ -1561,11 +1614,10 @@ def profile_edit(
         None, "--command", help="Single command to execute (non-interactive)"
     ),
 ) -> None:
-    """Edit the candidate-profile markdown (single source of truth).
+    """Edit the candidate profile (data/master.yaml is the source of truth).
 
-    The profile lives at skills/01-candidate-profile.md and is the only place
-    user facts are stored; downstream YAML is regenerated on next load. Every
-    edit is validated and recorded as [source: user_confirmed].
+    The profile lives at data/master.yaml and is the only place user facts are
+    stored.  Every edit is validated and recorded as [source: user_confirmed].
 
     Examples:
         cv-typist profile-edit
@@ -1621,6 +1673,51 @@ def profile_edit(
             raise typer.Exit(1) from e
 
     typer.echo(f"✓ Profile saved to {profile}")
+
+
+@app.command("profile-view")
+def profile_view(
+    profile: Path = typer.Option(
+        default_master_path(),
+        "--profile",
+        help="Candidate profile YAML/JSON (default: data/master.yaml)",
+    ),
+    output: Path | None = typer.Option(
+        None, "--output", help="Write rendered Markdown to file (default: stdout)"
+    ),
+) -> None:
+    """Render a read-only Markdown view of the candidate profile.
+
+    Reads data/master.yaml and generates a human-readable Markdown projection.
+    The Markdown is a read-only view — it is not an editable input or
+    synchronization partner.
+
+    Examples:
+        cv-typist profile-view
+        cv-typist profile-view --output profile.md
+    """
+    from ..infra.loader import load_master
+    from ..infra.profile_loader import CandidateProfile, Fact, serialize_profile
+
+    master = load_master(profile)
+    facts: list[Fact] = []
+    # Rebuild facts from envelope provenance if available
+    try:
+        from ..infra.master_yaml import load_master_envelope
+        envelope = load_master_envelope(profile)
+        facts = [Fact(path=k, value=v, source=v) for k, v in envelope.provenance.items()]
+    except Exception as exc:
+        typer.echo(f"⚠ Could not load envelope provenance from {profile}: {exc}", err=True)
+
+    candidate = CandidateProfile(master=master, facts=facts)
+    md_text = serialize_profile(candidate)
+
+    if output is not None:
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(md_text, encoding="utf-8")
+        typer.echo(f"✓ Profile view written to {output}")
+    else:
+        typer.echo(md_text)
 
 
 @app.command()

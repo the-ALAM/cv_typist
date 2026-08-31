@@ -5,6 +5,7 @@ Dependency rule: stdlib + pydantic only. No imports from acte.*.
 
 from __future__ import annotations
 
+from datetime import date as _date
 from typing import Any
 
 from pydantic import BaseModel, Field, model_validator
@@ -162,6 +163,22 @@ class ResolvedContent(BaseModel):
         return self.model_copy(update={"experiences": new_experiences})
 
 
+class GroundingFailure(BaseModel):
+    """Structured record of a grounding rejection.
+
+    Captures which entity type was invented/removed, the offending text,
+    and the source context so the pipeline can collect and serialize
+    grounding outcomes for the run manifest and evaluation harness.
+    """
+
+    kind: str  # "invented_metric", "invented_technology", "removed_company", etc.
+    category: str  # METRIC, TECHNOLOGY, COMPANY, ROLE, DATE
+    text: str  # the offending entity text
+    source_experience_id: str | None = None
+    source_bullet: str | None = None
+    message: str = ""
+
+
 class GenerationArtifact(BaseModel):
     pdf_bytes: bytes
     final_page_count: int
@@ -172,6 +189,7 @@ class GenerationArtifact(BaseModel):
     gap_report: GapReport | None = None
     verification: VerificationResult | None = None
     review_feedback: ReviewFeedback | None = None
+    grounding_failures: list[GroundingFailure] = Field(default_factory=list)
 
 
 # ── Agent skill models ────────────────────────────────────────────────────────
@@ -275,4 +293,76 @@ class EditOperation(BaseModel):
         if self.operation == "modify" and not self.field:
             raise ValueError("Modify operation requires field")
 
+        return self
+
+
+# ── Master YAML envelope models ──────────────────────────────────────────────
+
+ALLOWED_PROVENANCE = frozenset({"user_confirmed", "document_ingest", "imported"})
+
+
+def _as_iso(value: object) -> str | None:
+    """Coerce scalar YAML values (dates, ints) to their canonical string form."""
+    if value is None:
+        return None
+    if isinstance(value, _date):
+        return value.isoformat()
+    return str(value)
+
+
+class MasterEnvelopeMeta(BaseModel):
+    """Metadata for the master YAML envelope."""
+
+    version: str = "1.0"
+    created: str | None = None
+    updated: str | None = None
+    framework_version: str | None = None
+
+
+class MasterEnvelope(BaseModel):
+    """Wrapper carrying metadata, provenance, and the MasterExperience payload.
+
+    ``data/master.yaml`` is the sole editable, canonical candidate-facts source.
+    The envelope wraps the existing ``MasterExperience`` so downstream consumers
+    continue to work unchanged — they simply read ``.master_experience``.
+
+    Provenance is a flat dict keyed by fact path (e.g. ``experience:exp-001:company``)
+    whose value is one of ``user_confirmed | document_ingest | imported``.
+
+    CandidateProfile-level fields (behavioral, career, etc.) are stored here
+    so the YAML envelope is the full source of truth — not just MasterExperience.
+    """
+
+    metadata: MasterEnvelopeMeta = Field(default_factory=MasterEnvelopeMeta)
+    provenance: dict[str, str] = Field(default_factory=dict)
+    master_experience: MasterExperience
+
+    # CandidateProfile-level fields (carried in envelope for full SSOT)
+    certifications: list[dict[str, str]] = Field(default_factory=list)
+    publications: list[dict[str, str]] = Field(default_factory=list)
+    awards: list[dict[str, str]] = Field(default_factory=list)
+    behavioral_profile_ref: str | None = None
+    behavioral_notes: list[str] = Field(default_factory=list)
+    career_goals: list[str] = Field(default_factory=list)
+    target_sectors: list[str] = Field(default_factory=list)
+    deal_breakers: list[str] = Field(default_factory=list)
+    identity_extra: dict[str, str] = Field(default_factory=dict)
+
+    def provenance_for(self, path: str) -> str:
+        """Return the provenance tag for a fact path (defaults to ``imported``)."""
+        return self.provenance.get(path, "imported")
+
+    @model_validator(mode="after")
+    def _validate_provenance(self) -> MasterEnvelope:
+        bad = {
+            k: v
+            for k, v in self.provenance.items()
+            if v not in ALLOWED_PROVENANCE
+        }
+        if bad:
+            bad_preview = dict(list(bad.items())[:5])
+            raise ValueError(
+                f"Invalid provenance values: {bad_preview}; "
+                f"expected one of {sorted(ALLOWED_PROVENANCE)}"
+            )
         return self

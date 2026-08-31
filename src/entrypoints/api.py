@@ -265,7 +265,7 @@ async def quick_generate(request: QuickGenerateRequest) -> dict:
     pipeline = _get_pipeline()
     master = load_master(
         Path(
-            os.environ.get("ACTE_MASTER_PATH", str(_PROJECT_ROOT / "data" / "master_example.yaml"))
+            os.environ.get("ACTE_MASTER_PATH", str(_PROJECT_ROOT / "data" / "master.yaml"))
         )
     )
     config = load_config(

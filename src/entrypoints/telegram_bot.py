@@ -46,7 +46,7 @@ logger = logging.getLogger(__name__)
 _DEFAULT_API_PORT = "8000"
 
 # Master profile path (from env or default)
-DEFAULT_MASTER_PATH = Path("data/master_example.yaml")
+DEFAULT_MASTER_PATH = Path("data/master.yaml")
 
 
 def _get_master_path() -> Path:

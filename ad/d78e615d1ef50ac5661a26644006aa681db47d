@@ -1,0 +1,45 @@
+src/application/ports.py
+  s_104096788f2a76::t_374b77c43f023c 164,168-170
+  s_104096788f2a76::t_fe7f7ba29391cc 171
+src/infra/summary_writer.py
+  s_104096788f2a76::t_18481f2a7553bb 168,173-179
+  s_104096788f2a76::t_0096d77c3af178 61,70-74,82
+  s_104096788f2a76::t_561aa278e4cae9 180
+tests/integration/test_cli_evaluate.py
+  s_104096788f2a76::t_7c2b70bd310f98 168-171
+  s_104096788f2a76::t_c22fb596d4ed55 211-215
+  s_104096788f2a76::t_de7a0940ef537a 190,192-201
+  s_104096788f2a76::t_2b642e31fe3409 63-105
+  s_104096788f2a76::t_835f750eccba91 150-153
+  s_104096788f2a76::t_a8e34f5f97fc0f 116-119
+  s_104096788f2a76::t_32110f6d15404c 129,131-140
+tests/e2e/test_api_quick_generate.py
+  s_104096788f2a76::t_8b8820340832c5 60-62,66-67
+  s_104096788f2a76::t_7e4b7279b89607 14-17,30-32,36-37
+src/application/pipeline.py
+  s_104096788f2a76::t_ade3d08f606ac3 18
+  s_104096788f2a76::t_aaf0a20b79858b 489-493
+  s_104096788f2a76::t_68eecf7b053555 421,440-442,451-457
+  s_104096788f2a76::t_ad39530175d6e4 705
+  s_104096788f2a76::t_c33a261095d7e8 729-731
+  s_104096788f2a76::t_7caab88cb3b748 458
+tests/e2e/test_phase1.py
+  s_104096788f2a76::t_be7b0cfc0d3896 221-226
+  s_104096788f2a76::t_a78d9308769f96 246-247
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.0",
+  "base_commit_sha": "add78e615d1ef50ac5661a26644006aa681db47d",
+  "prompts": {},
+  "sessions": {
+    "s_104096788f2a76": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_fa614d39affemFG1Hlu8L78tvR",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  }
+}

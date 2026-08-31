@@ -1,0 +1,24 @@
+src/entrypoints/telegram_bot.py
+  s_104096788f2a76::t_2edcb9b1451ed5 12
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.0",
+  "base_commit_sha": "446188fc41e513c2a6b5bd8cc8fe3cdaad942f9c",
+  "prompts": {},
+  "humans": {
+    "h_0e5a6b3101229c": {
+      "author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_104096788f2a76": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_fa614d39affemFG1Hlu8L78tvR",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  }
+}

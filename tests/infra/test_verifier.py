@@ -17,7 +17,6 @@ from src.domain.models import LayoutParams, PersonalInfo, ResolvedContent
 from src.domain.verification import (
     CheckStatus,
     KeywordStatus,
-    VerificationCheck,
 )
 from src.infra.verifier import (
     PdfVerifier,
@@ -120,6 +119,28 @@ class TestContact:
         assert check.status == CheckStatus.SKIPPED
         assert result.passed is True
 
+    def test_international_phone_passes(self) -> None:
+        """International phone with '+' prefix must match as literal text."""
+        phone = "+49 30 1234 5678"
+        contact = PersonalInfo(name="Hans", email="hans@example.com", phone=phone)
+        text = f"Hans {phone} hans@example.com"
+        result = verify_pdf_output(
+            build_pdf([text]), expected_pages=1, contact=contact
+        )
+        check = next(c for c in result.checks if c.name == "contact")
+        assert check.status == CheckStatus.PASSED
+
+    def test_parenthesized_phone_passes(self) -> None:
+        """Parenthesized phone format must match as literal text."""
+        phone = "(555) 123-4567"
+        contact = PersonalInfo(name="Jane", email="jane@example.com", phone=phone)
+        text = f"Jane {phone} jane@example.com"
+        result = verify_pdf_output(
+            build_pdf([text]), expected_pages=1, contact=contact
+        )
+        check = next(c for c in result.checks if c.name == "contact")
+        assert check.status == CheckStatus.PASSED
+
 
 # ── reading order ─────────────────────────────────────────────────────────────
 
@@ -171,7 +192,7 @@ class TestTextIntegrity:
         # extraction stub (this is what the pypdf fallback path produces).
         monkeypatch.setattr(
             "src.infra.verifier._extract_with_pdftotext",
-            lambda pdf: f"Broken \ufffd char",
+            lambda pdf: "Broken \ufffd char",
         )
         result = verify_pdf_output(
             build_pdf(["placeholder"]), expected_pages=1
@@ -406,10 +427,10 @@ class TestIntegrationRealPdf:
     def test_rendered_resume_verifies(self, tmp_path) -> None:
         from pathlib import Path
 
+        from src.domain.models import ExperienceItem
         from src.infra.renderer import Renderer
 
-        from src.domain.models import ExperienceItem
-
+        phone_intl = "+49 30 1234 5678"
         content = ResolvedContent(
             experiences=[
                 ExperienceItem(
@@ -422,13 +443,19 @@ class TestIntegrationRealPdf:
                     priority=0.9,
                 )
             ],
-            personal=PersonalInfo(name="Jane Doe", email="jane@example.com", phone="555-1234"),
+            personal=PersonalInfo(name="Jane Doe", email="jane@example.com", phone=phone_intl),
             skills={"Languages": ["Python", "Go"]},
             section_order=["skills", "experience"],
         )
         renderer = Renderer(templates_dir=Path("templates"))
         pdf_bytes, page_count = renderer.render(content, LayoutParams(), tmp_path)
         assert page_count >= 1
+
+        # Confirm email and phone are extractable as literal text
+        extracted = _extract_with_pdftotext(pdf_bytes)
+        assert extracted is not None, "pdftotext must be available for integration test"
+        assert "jane@example.com" in extracted
+        assert phone_intl in extracted
 
         result = verify_pdf_output(
             pdf_bytes,

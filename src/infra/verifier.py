@@ -157,9 +157,10 @@ def _check_contact(text: str, contact: PersonalInfo | None) -> VerificationCheck
             status=CheckStatus.SKIPPED,
             details="no contact details provided to verify",
         )
+    norm_text = _normalise(text)
     missing: list[str] = []
     for label, value in (("email", contact.email), ("phone", contact.phone)):
-        if value and not _keyword_in_text(value, _normalise(text)):
+        if value and _normalise(value) not in norm_text:
             missing.append(f"{label} {value!r} not found as literal text")
     if missing:
         return VerificationCheck(
@@ -355,7 +356,7 @@ def _build_keyword_matches(
             )
             continue
         synonyms = synonyms_by_key.get(key, [])
-        found = next((s for s in synonyms if s in norm_text), None)
+        found = next((s for s in synonyms if _keyword_in_text(s, norm_text)), None)
         if found is not None:
             matches.append(
                 KeywordMatch(

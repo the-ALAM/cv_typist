@@ -1,0 +1,46 @@
+.env.example
+  s_812d562811aef0::t_922152f4eb7cf1 8-12,16-29
+  s_55e329bc48cb2f::t_62581dbdf6f812 30
+SETUP.md
+  s_12ae25cabd251d::t_8567f82410364b 96-98,108,116-124
+  s_12ae25cabd251d::t_47c55fca1b98e2 153
+  s_812d562811aef0::t_1ff6461a97a468 45-67,69-78,80-89,91-92
+  s_12ae25cabd251d::t_c76a24630bae41 68,79,90
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.0",
+  "base_commit_sha": "e09ca6d747b566b6efbc1c786d6f9e265c796f05",
+  "prompts": {},
+  "humans": {
+    "h_0e5a6b3101229c": {
+      "author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_12ae25cabd251d": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_fa65f5750ffeXmwPA2TUpn3MEC",
+        "model": "mimo-v2.5-free"
+      },
+      "human_author": "the_alam <dev.alameldeen@gmail.com>"
+    },
+    "s_55e329bc48cb2f": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_fa66835c4ffeSu4sC5u28wwAUC",
+        "model": "mimo-v2.5-free"
+      },
+      "human_author": "the_alam <dev.alameldeen@gmail.com>"
+    },
+    "s_812d562811aef0": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_041a931ccffeUtsOrnwHd64XFF",
+        "model": "nemotron-3-ultra-free"
+      },
+      "human_author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  }
+}

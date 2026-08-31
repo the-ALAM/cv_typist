@@ -152,10 +152,9 @@ class TestOutcomeFollowup:
         cv = _write_cv(tmp_path)
         jd = _write_jd(tmp_path)
         from src.domain.application import ApplicationRecord, ApplicationStatus
-
         from src.infra.application_tracker import archive_document
 
-        layout = archive_document(
+        archive_document(
             tracker,
             company="Acme Corp",
             role="Backend Engineer",
@@ -175,7 +174,10 @@ class TestOutcomeFollowup:
         )
         return root
 
-    def test_no_due_when_within_threshold(self, runner: CliRunner, tmp_path: Path) -> None:
+    def test_no_due_when_within_threshold(
+        self, runner: CliRunner, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr("src.entrypoints.cli._today", lambda: date(2026, 8, 3))
         root = self._seed_open_application(tmp_path, applied_days_ago=5)
         result = runner.invoke(
             app, ["outcome", "followup", "--root", str(root), "--days", "10"]

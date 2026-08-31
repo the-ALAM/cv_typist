@@ -1,0 +1,23 @@
+src/infra/cover_letter.py
+  s_104096788f2a76::t_a876c8e718e963 446,448,451-457
+  s_104096788f2a76::t_9fdafd9f5271c4 32
+  s_104096788f2a76::t_4e6bb68d6df0aa 235,238-256
+  s_104096788f2a76::t_292853f8a8d5c7 188-192,200,203,205,212-215
+  s_104096788f2a76::t_0cf49b8c4b3a1b 216,458
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.0",
+  "base_commit_sha": "f20e934005d350e4360fead38c96a7724bc9f56b",
+  "prompts": {},
+  "sessions": {
+    "s_104096788f2a76": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_fa614d39affemFG1Hlu8L78tvR",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  }
+}

@@ -31,10 +31,11 @@ packages = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-v --tb=short"
+addopts = "-v --tb=short -m 'not benchmark'"
 markers = [
     "integration: tests that require external tools (Typst binary, LLM key)",
     "e2e: end-to-end phase gate tests",
+    "benchmark: performance benchmarks (CVT-38 AC #5); run explicitly with -m benchmark; deselected in normal CI",
 ]
 
 [tool.ruff]

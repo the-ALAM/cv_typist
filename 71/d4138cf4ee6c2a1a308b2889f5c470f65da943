@@ -1,0 +1,40 @@
+src/infra/timeline_parser.py
+  s_104096788f2a76::t_b65ac915a600ee 1-22,24-57,61-150,164-261
+  s_104096788f2a76::t_8d63f466b19b1f 151,155-161
+  s_104096788f2a76::t_28707120ba5f08 152-154,162-163
+  s_104096788f2a76::t_b8b74bc8666750 23
+  s_104096788f2a76::t_35fd0e506c26c5 58-60
+tests/domain/test_timeline.py
+  s_104096788f2a76::t_11f6fdb079f2af 1-53
+tests/application/test_candidate_facts.py
+  s_104096788f2a76::t_8ca9cfcb2fc482 51,54
+  s_104096788f2a76::t_7ec7d0bc0d91d8 75
+  s_104096788f2a76::t_3077268a0aeb3f 1-50,52-53,55-69,71-73,76-121
+  s_104096788f2a76::t_e6b2a699cb7bc4 70,74
+src/application/candidate_facts.py
+  s_104096788f2a76::t_901f5279ecdfac 1-15,17-100
+  s_104096788f2a76::t_b8b74bc8666750 16
+src/domain/timeline.py
+  s_104096788f2a76::t_951ac92ef1c777 13,18
+  s_104096788f2a76::t_42fd17689b15dc 1-12,14-17,19-86
+tests/infra/test_timeline_parser.py
+  s_104096788f2a76::t_b8b74bc8666750 7
+  s_104096788f2a76::t_8b365fee61c207 27-30
+  s_104096788f2a76::t_5bc3df46a62588 1-6,8-26,31-108
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.0",
+  "base_commit_sha": "71d4138cf4ee6c2a1a308b2889f5c470f65da943",
+  "prompts": {},
+  "sessions": {
+    "s_104096788f2a76": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_fa614d39affemFG1Hlu8L78tvR",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  }
+}

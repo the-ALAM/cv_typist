@@ -42,14 +42,60 @@ uv sync --group dev
 cp .env.example .env
 ```
 
-Then set the LLM API key for one provider in `.env` (e.g. `OPENAI_API_KEY=sk-...`).
-LiteLLM auto-detects the provider from the model name prefix.
+Then set the LLM API key for your provider in `.env`. LiteLLM auto-detects the provider
+from the model name prefix.
+
+### Free-tier LLM providers (recommended for testing)
+
+| Provider | Env Var | Example Model | Notes |
+|----------|---------|---------------|-------|
+| **Groq** | `GROQ_API_KEY` | `groq/llama-3.1-70b-versatile` | Free tier, very fast inference |
+| **OpenRouter** | `OPENROUTER_API_KEY` | `openrouter/meta-llama/llama-3.1-70b-instruct:free` | Free tier, many models |
+| **Together AI** | `TOGETHER_API_KEY` | `together_ai/meta-llama/Llama-3.1-70B-Instruct-Turbo` | Free tier |
+| **DeepInfra** | `DEEPINFRA_API_KEY` | `deepinfra/meta-llama/Llama-3.1-70B-Instruct` | Free tier |
+| **NVIDIA NIM** | `NVIDIA_API_KEY` | `nvidia_nim/nemotron-3-ultra` | Nemotron models, free tier |
+| **Local (Ollama)** | (none) | `ollama/llama3.1:70b` | Run locally, no API key |
+| **Local (LM Studio)** | (none) | `openai/your-model` | OpenAI-compatible local server |
+
+**Quick start with Groq (recommended for speed):**
+```bash
+# 1. Get free API key at https://console.groq.com/keys
+# 2. Add to .env:
+GROQ_API_KEY=gsk_your_key_here
+# 3. Run with:
+uv run python -m src.entrypoints.cli generate \
+  --model groq/llama-3.1-70b-versatile --provider groq \
+  --master data/master_example.yaml --config data/config.yaml --jd data/jd.txt \
+  --evaluate --review --cover-letter --style-check --output output/resume.pdf
+```
+
+**NVIDIA Nemotron (via NIM):**
+```bash
+# Get key at https://build.nvidia.com/
+NVIDIA_API_KEY=your_key_here
+# Run with Nemotron 3 Ultra:
+uv run python -m src.entrypoints.cli generate \
+  --model nvidia_nim/nemotron-3-ultra --provider nvidia_nim \
+  --master data/master_example.yaml --config data/config.yaml --jd data/jd.txt \
+  --evaluate --review --cover-letter --style-check --output output/resume.pdf
+```
+
+**Local via Ollama (no API key):**
+```bash
+# Install Ollama, pull model:
+ollama pull llama3.1:70b
+# Run:
+uv run python -m src.entrypoints.cli generate \
+  --model ollama/llama3.1:70b --provider ollama --api-base http://localhost:11434 \
+  --master data/master_example.yaml --config data/config.yaml --jd data/jd.txt \
+  --evaluate --review --cover-letter --style-check --output output/resume.pdf
+```
 
 ## 3. Build your candidate profile (single source of truth)
 
-All user facts live in **one file**: `skills/01-candidate-profile.md`. There is
-no `data/master.yaml` to maintain — the master model is regenerated from the
-profile at load time.
+All user facts live in **one file**: `data/master.yaml` (YAML envelope with metadata +
+provenance + MasterExperience payload). This file is **gitignored** because it contains
+PII. A safe tracked example exists at `data/master_example.yaml`.
 
 The interactive editor is:
 
@@ -59,7 +105,7 @@ uv run python -m src.entrypoints.cli profile-edit
 
 - `profile-edit --validate` — validate the profile and exit (no editing).
 - `profile-edit --command "add skill Rust to Languages"` — non-interactive edits.
-- Every edit is validated and recorded with `[source: user_confirmed]`.
+- Every edit is validated and recorded with `user_confirmed` provenance.
 
 You can also seed the profile from an existing resume:
 
@@ -67,8 +113,15 @@ You can also seed the profile from an existing resume:
 uv run python -m src.entrypoints.cli ingest --input resume.pdf --output data/master.yaml
 ```
 
-Then confirm the facts into `skills/01-candidate-profile.md` so they carry the
-`user_confirmed` source tag.
+Then review and confirm the facts with `profile-edit` so they carry `user_confirmed`
+provenance.
+
+To view the profile as a read-only Markdown projection:
+
+```bash
+uv run python -m src.entrypoints.cli profile-view
+uv run python -m src.entrypoints.cli profile-view --output profile.md
+```
 
 ## 4. Register templates (optional)
 
@@ -97,7 +150,7 @@ Find a job posting you're interested in, then run the apply-equivalent flow:
 
 ```bash
 uv run python -m src.entrypoints.cli generate \
-  --master skills/01-candidate-profile.md --config data/config.yaml --jd data/jd.txt \
+  --master data/master_example.yaml --config data/config.yaml --jd data/jd.txt \
   --evaluate --review --cover-letter --style-check \
   --output output/resume.pdf
 ```

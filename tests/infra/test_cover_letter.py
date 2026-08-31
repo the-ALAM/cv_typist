@@ -8,7 +8,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from src.domain.cover_letter import CoverLetterContent
-from src.domain.exceptions import RenderError, SelectionError, TemplateNotFoundError
+from src.domain.exceptions import SelectionError, TemplateNotFoundError
 from src.domain.models import ExperienceItem, ParsedJD, PersonalInfo, ResolvedContent
 from src.infra.cover_letter import (
     CoverLetterAgent,
@@ -166,7 +166,7 @@ class TestCoverLetterAgent:
         agent, _ = self._agent(response)
         cover = agent.generate(_resolved_content(), ParsedJD())
         assert "\u2014" not in cover.body
-        assert "Ready to go, now." == cover.body
+        assert cover.body == "Ready to go, now."
 
     def test_plain_prose_fallback(self) -> None:
         response = "Dear Hiring Team,\n\nI am a great fit for this role.\n\nPlease contact me."

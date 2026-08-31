@@ -11,6 +11,7 @@ Dependency rule: domain/ + pyyaml + stdlib only.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import tempfile
@@ -146,12 +147,8 @@ def save_master_envelope(envelope: MasterEnvelope, path: Path) -> None:
             os.replace(tmp_path, path)
         except BaseException:
             # Clean up on any failure
-            with open(os.devnull, "w") as _:
-                pass
-            try:
+            with contextlib.suppress(OSError):
                 os.unlink(tmp_path)
-            except OSError:
-                pass
             raise
     except ConfigError:
         raise

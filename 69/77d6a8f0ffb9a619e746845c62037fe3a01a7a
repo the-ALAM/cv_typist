@@ -1,0 +1,54 @@
+src/infra/verifier.py
+  s_627022de0a0097::t_dc47fc340183a9 160,163
+  s_104096788f2a76::t_4853e14c110882 359
+tests/infra/test_verifier.py
+  s_627022de0a0097::t_e660a1ae0d8520 433,446,454-458
+  s_627022de0a0097::t_fd2810c388e931 122-143
+  s_812d562811aef0::t_a58230b771af6f 195,431
+  s_fccad50e6dd628::t_22b81e5813b6ca 459
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.0",
+  "base_commit_sha": "6977d6a8f0ffb9a619e746845c62037fe3a01a7a",
+  "prompts": {},
+  "humans": {
+    "h_0e5a6b3101229c": {
+      "author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_104096788f2a76": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_fa614d39affemFG1Hlu8L78tvR",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "the_alam <dev.alameldeen@gmail.com>"
+    },
+    "s_627022de0a0097": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_fa68390ecfferpgw9tdRsvQbCk",
+        "model": "mimo-v2.5-free"
+      },
+      "human_author": null
+    },
+    "s_812d562811aef0": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_041a931ccffeUtsOrnwHd64XFF",
+        "model": "nemotron-3-ultra-free"
+      },
+      "human_author": "the_alam <dev.alameldeen@gmail.com>"
+    },
+    "s_fccad50e6dd628": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_fa6839078ffe5tJqq45RLcOYXT",
+        "model": "mimo-v2.5-free"
+      },
+      "human_author": null
+    }
+  }
+}

@@ -1,0 +1,27 @@
+src/infra/master_yaml.py
+  s_104096788f2a76::t_b32ffcc15607d2 14
+  s_104096788f2a76::t_a66fe311a386f6 150
+tests/infra/test_cover_letter.py
+  s_104096788f2a76::t_e287b8ed4a87de 11,169
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.0",
+  "base_commit_sha": "bea93d49ffd7070e8eeca27458285dce913bd865",
+  "prompts": {},
+  "humans": {
+    "h_0e5a6b3101229c": {
+      "author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_104096788f2a76": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_fa614d39affemFG1Hlu8L78tvR",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  }
+}

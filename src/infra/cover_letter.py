@@ -29,6 +29,7 @@ from ..domain.exceptions import RenderError, SelectionError, TemplateNotFoundErr
 from ..domain.models import GroundingFailure, ParsedJD, ResolvedContent
 from ..domain.template import TemplateManifest, load_template_manifest
 from ..domain.verification import VerificationResult
+from .company_researcher import CompanyResearcher, CompanyResearchReport
 from .grounding import GroundingGuard
 from .renderer import _typst_escape
 from .skill_loader import load_skill_prompt_or_default
@@ -184,6 +185,11 @@ class CoverLetterAgent:
     omitted or replaced with a conservative grounded statement. Company-fact
     verification remains separate (handled by the COMPANY_CLAIM_PLACEHOLDER).
 
+    When a :class:`CompanyResearcher` is injected, official-source researched
+    company facts are supplied to the prompt as quoted, URL-attributed
+    evidence (CVT-35 AC #7). Company claims must then either cite that
+    evidence, derive from the JD, or carry the unverified placeholder.
+
     Example::
 
         agent = CoverLetterAgent(llm=llm_client)
@@ -191,15 +197,22 @@ class CoverLetterAgent:
         failures = agent.grounding_failures  # structured failure data
     """
 
-    def __init__(self, llm: LLMClientPort) -> None:
+    def __init__(self, llm: LLMClientPort, researcher: CompanyResearcher | None = None) -> None:
         self._llm = llm
         self._guard = GroundingGuard(llm=llm)
+        self._researcher = researcher
         self._grounding_failures: list[GroundingFailure] = []
+        self._research_report: CompanyResearchReport | None = None
 
     @property
     def grounding_failures(self) -> list[GroundingFailure]:
         """Return grounding failures collected during the last generate() call."""
         return list(self._grounding_failures)
+
+    @property
+    def research_report(self) -> CompanyResearchReport | None:
+        """Return the company research report from the last generate() call."""
+        return self._research_report
 
     def generate(
         self,
@@ -219,9 +232,28 @@ class CoverLetterAgent:
             SelectionError: on LLM failure.
         """
         self._grounding_failures = []
+        self._research_report = None
         language = parsed_jd.language if parsed_jd else "en"
         addressee = parsed_jd.contact_name if parsed_jd else None
-        user_msg = self._build_user_message(content, parsed_jd, language)
+
+        # CVT-35 AC #7: bounded official-source company research. Failures
+        # degrade to no evidence (the placeholder path applies); research is
+        # never allowed to invent or assert company facts on its own.
+        research_evidence = ""
+        if self._researcher is not None and parsed_jd is not None and parsed_jd.company:
+            try:
+                domain = self._researcher.derive_official_domain(parsed_jd)
+                self._research_report = self._researcher.research(
+                    company=parsed_jd.company,
+                    official_domain=domain,
+                    keywords=[parsed_jd.company, *(parsed_jd.industry_keywords or [])][:5],
+                )
+                research_evidence = self._research_report.evidence_block()
+            except Exception as exc:
+                logger.warning("Company research failed; using placeholder path: %s", exc)
+                self._research_report = None
+
+        user_msg = self._build_user_message(content, parsed_jd, language, research_evidence)
 
         for attempt in range(2):
             try:
@@ -411,9 +443,18 @@ class CoverLetterAgent:
         content: ResolvedContent,
         parsed_jd: ParsedJD | None,
         language: str,
+        research_evidence: str = "",
     ) -> str:
-        """Build user prompt from content and JD."""
+        """Build user prompt from content, JD, and optional research evidence."""
         parts: list[str] = []
+
+        if research_evidence:
+            parts.append(
+                "Researched official-source evidence about the company. Company-"
+                "specific statements may use ONLY these quotes (attribute the "
+                "source URL) or facts from the job description; anything else "
+                "must carry the unverified-company placeholder.\n" + research_evidence
+            )
 
         # Candidate info
         if content.personal:

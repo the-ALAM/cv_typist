@@ -1,11 +1,11 @@
 ---
 id: CVT-33
 title: 'Phase 8: Security Model - Untrusted Input + Tool Allowlist + CI Guards'
-status: In Progress
+status: Done
 assignee:
   - opencode
 created_date: '2026-08-02 09:22'
-updated_date: '2026-08-02 20:59'
+updated_date: '2026-08-31 20:13'
 labels:
   - phase-8
   - security
@@ -71,13 +71,18 @@ Implement security model from ai-job-search: untrusted input handling for job po
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-Implemented Phase 8 (Security Model). All 7 ACs met.
-
-Files created: .claude/settings.json (allowlist: typst, pdftotext, python/python3 salary_lookup.py), tools/security_guards.py (check_permissions / check_skills_templates / check_package_manifests, stdlib-only), .github/workflows/ci.yml (security-guards + lint + test jobs, SHA-pinned actions, read-only token).
-
-Files modified: CLAUDE.md (3 new Hard Rules: [UNTRUSTED-INPUT], [TOOL-ALLOWLIST], [AUDIT-GATE] + security_guards.py command reference); src/infra/jd_parser.py (sanitize_jd_text strips NUL/C0/Unicode-control chars, caps at MAX_JD_CHARS=200k; UNTRUSTED_INPUT_RULE appended to system prompt in code; parse() sanitizes before LLM, never fetches URLs); src/entrypoints/api.py (ParseJDRequest gains source text|url + length bounds + sanitizing validator; all JD-taking endpoints sanitize via _sanitize_jd); src/entrypoints/telegram_bot.py (sanitize in process_job_description — single choke point for /generate, plain text, /cv; untrusted-input logging); skills/jd_parser.md (documented untrusted-input posture, banner lives in code).
-
-Tests added: tests/infra/test_jd_parser_security.py (13 tests: sanitization, truncation, empty-after-sanitize, prompt banner present, prompt-injection posting parsed as content-only, zero network calls during parse); tests/infra/test_security_guards.py (16 tests: clean fixture passes, widened permission fails, network-call flag, write-outside-dir flag, lifecycle-script flag; fixtures via monkeypatch on ROOT).
-
-Verification: 29 new security tests pass; full suite 336 passed (non-integration/non-e2e); ruff clean on all touched files (2 pre-existing F541 in telegram_bot.py untouched); security_guards.py runs exit 0 on real tree; CI YAML validates; API/bot import cleanly; e2e phase3/phase4/api_quick_generate pass.
+Implemented in commit f3ae205. JD text is sanitized at parser/API/Telegram entry points and protected by an in-code untrusted-input system rule. `.claude/settings.json` uses a narrow command allowlist. `tools/security_guards.py` is wired into GitHub Actions and scans permissions, skills/templates, and package manifests.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Implemented the job-posting security model.
+
+- Added explicit untrusted-input rules and sanitization before job descriptions reach LLM prompts.
+- Added a narrowly scoped tool allowlist and generated-code audit gate.
+- Added CI security guards for permission widening, unsafe skill/template patterns, and package lifecycle scripts.
+- Applied the same JD sanitation choke point to API and Telegram entry paths.
+
+Validation: 29 security-focused tests passed; full suite and security_guards passed at implementation time.
+<!-- SECTION:FINAL_SUMMARY:END -->

@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - opencode
 created_date: '2026-08-02 09:23'
-updated_date: '2026-08-03 06:00'
+updated_date: '2026-08-31 20:14'
 labels:
   - phase-10
   - cover-letter
@@ -25,17 +25,17 @@ Add cover letter generation as a first-class output alongside CV. Typst-based te
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 #1 Cover letter agent in infra/cover_letter.py generates tailored cover letter from ParsedJD + profile + evaluation
-- [ ] #2 #2 Typst template in templates/cover_letter/ with 1-page limit, variable font sizes, proper typography
-- [ ] #3 #3 Structure: opening (role + connection) → body (task-solving focus, 3-5 bullets) → motivation/why this company → company-specific → closing
-- [ ] #4 #4 Language matches job posting language (detected from JD)
-- [ ] #5 #5 Bullet font matches body font (Typst: same font family, weight medium)
-- [ ] #6 #6 Forward-looking framing: focuses on tasks you'll solve, not past duties
+- [x] #1 #1 Cover letter agent in infra/cover_letter.py generates tailored cover letter from ParsedJD + profile + evaluation
+- [x] #2 #2 Typst template in templates/cover_letter/ with 1-page limit, variable font sizes, proper typography
+- [x] #3 #3 Structure: opening (role + connection) → body (task-solving focus, 3-5 bullets) → motivation/why this company → company-specific → closing
+- [x] #4 #4 Language matches job posting language (detected from JD)
+- [x] #5 #5 Bullet font matches body font (Typst: same font family, weight medium)
+- [x] #6 #6 Forward-looking framing: focuses on tasks you'll solve, not past duties
 - [ ] #7 #7 DEFERRED to follow-up (CompanyResearcher): company claims carry placeholder note '[Company claim: verify independently]' (not a [source:...] citation) so the style verifier flags them as unverified
-- [ ] #8 #8 No em-dashes, no cliches, interview backtrack test on all claims
-- [ ] #9 #9 Addressed to named person if available, otherwise 'Dear Hiring Team' (localized)
-- [ ] #10 #10 CLI flag --cover-letter to generate cover letter alongside CV
-- [ ] #11 #11 CLI flag --cover-letter-only to generate only the cover letter PDF (no CV)
+- [x] #8 #8 No em-dashes, no cliches, interview backtrack test on all claims
+- [x] #9 #9 Addressed to named person if available, otherwise 'Dear Hiring Team' (localized)
+- [x] #10 #10 CLI flag --cover-letter to generate cover letter alongside CV
+- [x] #11 #11 CLI flag --cover-letter-only to generate only the cover letter PDF (no CV)
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -85,3 +85,9 @@ AC #7 (company-claim web research / CompanyResearcher) is DEFERRED to a follow-u
 - `uv run pytest -x`
 - `uv run ruff check src/infra/cover_letter.py src/domain/cover_letter.py src/entrypoints/cli.py`
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Backlog hygiene update: completed core acceptance criteria in commit 0fe9647. Structured Typst cover-letter generation, 1-page manifest/template, language and contact detection/localization, forward-looking/style guardrails, and --cover-letter / --cover-letter-only CLI flows are covered. Criterion #7 remains deferred to a CompanyResearcher follow-up; task remains In Progress solely for that item.
+<!-- SECTION:NOTES:END -->

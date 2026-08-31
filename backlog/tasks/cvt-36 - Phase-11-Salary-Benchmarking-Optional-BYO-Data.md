@@ -4,6 +4,7 @@ title: 'Phase 11: Salary Benchmarking (Optional, BYO Data)'
 status: To Do
 assignee: []
 created_date: '2026-08-02 09:23'
+updated_date: '2026-08-31 20:13'
 labels:
   - phase-11
   - salary
@@ -18,15 +19,21 @@ ordinal: 40000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Port salary benchmarking from ai-job-search: BYO data (union stats, Glassdoor, personal research), JSON format, CLI tool, integrated into job evaluation as optional dimension. Graceful skip if not configured.
+Finish the optional salary-benchmark feature already partially implemented in CVT-28 (`src/infra/salary_lookup.py` and evaluation integration). This task is now limited to a documented canonical BYO data contract, standalone CLI ergonomics, fixture coverage, and real-data validation; it must not duplicate existing evaluator integration.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Salary lookup tool adapted from ai-job-search salary_lookup.py: works with BYO data (union stats, Glassdoor exports, personal research)
-- [ ] #2 Data format: JSON with company/role/city indices, metadata with baseline definition
-- [ ] #3 CLI: python salary_lookup.py "<Company Name>" --json [--city "<City>"]
-- [ ] #4 Integration: job evaluation skill calls salary lookup if data file exists, includes benchmark in evaluation output
-- [ ] #5 Graceful degradation: if tool not configured or data missing, evaluation continues without salary benchmark
-- [ ] #6 Data file at data/salary_data.json (gitignored) — user provides own data
+- [ ] #1 Document a versioned data/salary_data.json schema with metadata baseline definition and company role city records
+- [ ] #2 Provide a standalone salary lookup CLI interface with JSON output and company plus optional city filtering
+- [ ] #3 Job evaluation uses the configured data when present and degrades gracefully when it is absent invalid or has no match
+- [ ] #4 Add representative fixture data and regression tests for exact company city fallback and malformed data
+- [ ] #5 Keep real salary data gitignored and document supported sources and attribution expectations
+- [ ] #6 Validate the feature once with a real user-supplied data sample before marking Done
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Scope correction: CVT-28 already added SalaryLookup and optional evaluation integration. Retain this task for productionizing and documenting the BYO data contract, not reimplementing the integration.
+<!-- SECTION:NOTES:END -->

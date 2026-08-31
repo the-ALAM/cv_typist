@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - opencode
 created_date: '2026-08-02 09:21'
-updated_date: '2026-08-02 17:06'
+updated_date: '2026-08-31 20:21'
 labels:
   - phase-1
   - verification
@@ -25,41 +25,54 @@ Add mandatory PDF verification after generation: compile Typst → count pages �
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Typst compiles successfully and PDF page count matches TailoredConfig.max_pages (default 2)
-- [ ] #2 pdftotext extraction runs (optional dep, graceful skip if missing) and returns clean text layer
+- [x] #1 Typst compiles successfully and PDF page count matches TailoredConfig.max_pages (default 2)
+- [x] #2 pdftotext extraction runs (optional dep, graceful skip if missing) and returns clean text layer
 - [ ] #3 Contact details (email, phone) appear as literal text in extraction, not only as icons/hyperlinks
-- [ ] #4 Reading order of extracted text matches visual section order (no interleaving)
-- [ ] #5 No (cid:NNN) markers or replacement characters in extraction
-- [ ] #6 Job posting keywords matched against extracted text with status: covered / synonym-only / missing(have) / missing(gap)
-- [ ] #7 Layout iteration: if page count exceeds limit, HeuristicLoop continues with relevance-weighted cutting (already implemented) until fits
-- [ ] #8 VerificationResult attached to GenerationArtifact with pass/fail per check
-- [ ] #9 CLI flag --verify-only to run verification on existing PDF without regeneration
+- [x] #4 Reading order of extracted text matches visual section order (no interleaving)
+- [x] #5 No (cid:NNN) markers or replacement characters in extraction
+- [x] #6 Job posting keywords matched against extracted text with status: covered / synonym-only / missing(have) / missing(gap)
+- [x] #7 Layout iteration: if page count exceeds limit, HeuristicLoop continues with relevance-weighted cutting (already implemented) until fits
+- [x] #8 VerificationResult attached to GenerationArtifact with pass/fail per check
+- [x] #9 CLI flag --verify-only to run verification on existing PDF without regeneration
 <!-- AC:END -->
 
 ## Implementation Plan
 
 <!-- SECTION:PLAN:BEGIN -->
-## Approved Implementation Plan (2026-08-02)
+## Approved execution plan — ATS literal-contact regression
 
-### Goal
-Add mandatory PDF verification after generation: compile Typst → count pages → extract text layer via pdftotext → verify contact details, reading order, keyword coverage → iterate layout params until clean. Integrate into HeuristicLoop/AgenticLoop as final gate before returning GenerationArtifact.
+### Root cause
+`src/infra/verifier.py::_check_contact()` delegates literal phone/email values to `_keyword_in_text()`, which wraps the value in `\b` word boundaries. A phone beginning with `+` cannot match at its leading edge because both `+` and string-start/preceding whitespace are non-word characters. The rendered Typst output and pdftotext extraction are already correct.
 
-### Key decisions (user-approved)
-1. **max_pages**: use `config.max_pages` (currently defaults to 1 in `TailoredConfig`). Do NOT change the global default. Verification uses whatever the config specifies. Acceptance criteria #1 wording ("default 2") is superseded.
-2. **Reading order**: use `content.section_order` with a section→heading map, overridable via template manifest.
-3. **Loop iteration**: verification is the FINAL gate; non-page checks fail with warnings (not re-rendered). Only page-count overflow continues the HeuristicLoop cutting path.
-4. **Degraded mode**: pdftotext missing → text-layer checks skipped, pypdf fallback for keyword checks, warning logged.
+### Implementation
+1. Preserve `_keyword_in_text()` for JD keyword matching.
+2. Change literal contact matching to normalized substring matching: normalize both expected value and extracted text, then test membership.
+3. Add contact-format regressions for international `+49 30 1234 5678` and parenthesized formats.
+4. Update the real Typst + pdftotext integration case to use `+49 30 1234 5678` and assert both email and phone are extractable.
+5. Keep contact failures as a non-blocking failed verification check. Consider template-level contact capability metadata only as a future extension.
 
-### Deliverables
-1. `src/domain/verification.py` — domain types: `VerificationStatus`, `VerificationCheck`, `VerificationResult`, `ContactExtraction`, `KeywordCheck`, `ReadingOrderViolation`.
-2. `src/infra/verifier.py` — `PdfVerifier`: typst compile → page count (pypdf) → pdftotext text layer → contact check → reading-order check → keyword check. Degraded-mode fallback.
-3. Integrate into `src/application/loop.py` (HeuristicLoop) and `src/application/agentic_loop.py` (AgenticLoop) as final step; attach `VerificationResult` to `GenerationArtifact`.
-4. CLI flag `--verify-only` in `src/entrypoints/cli.py` to run verification on an existing PDF without regeneration.
-5. Tests: `tests/infra/test_verifier.py`, `tests/application/test_loop_verification.py`, plus ensure `tests/application/test_loop.py` still passes.
-
-### Verification commands (user-specified)
+### Validation
 - `uv run pytest tests/infra/test_verifier.py -v`
-- `uv run pytest tests/application/test_loop_verification.py -v`
-- `uv run pytest tests/application/test_loop.py -v`
-- `uv run ruff check src/infra/verifier.py src/domain/verification.py src/application/loop.py`
+- Real render + pdftotext assertions
+- `uv run pytest -x`
+- `uv run ruff check src/infra/verifier.py tests/infra/test_verifier.py`
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Status correction after real CLI validation: the verifier correctly detects missing literal contact details, but the default/example Typst output currently fails its phone extraction check (`+49 30 1234 5678` was absent from pdftotext output). CVT-26 remains incomplete until the default active template renders email and phone as ATS-extractable literal text and an end-to-end regression proves it.
+<!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Implemented the mandatory PDF verification and ATS text-layer pipeline.
+
+- Added domain verification models and a PdfVerifier adapter.
+- Integrated verification into deterministic and agentic layout loops through VerifierPort.
+- Added page-count, text extraction, literal contact, reading-order, glyph-integrity, and JD keyword-coverage checks, with graceful pypdf fallback when pdftotext is unavailable.
+- Added --verify-only CLI support and regression coverage for verifier behavior and loop integration.
+
+Validation: verifier tests, loop verification tests, full suite, and ruff passed at implementation time.
+<!-- SECTION:FINAL_SUMMARY:END -->

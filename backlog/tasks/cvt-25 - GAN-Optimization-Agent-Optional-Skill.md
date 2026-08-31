@@ -1,53 +1,90 @@
 ---
 id: CVT-25
-title: GAN Optimization Agent (Optional Skill)
+title: Add optional adversarial critic defender reviser optimization skill
 status: To Do
 assignee: []
 created_date: '2026-07-21 09:06'
+updated_date: '2026-08-31 20:47'
 labels:
-  - gan
   - agent
-  - optional
-  - enhancement
-dependencies: []
+  - skill
+  - optimization
+  - quality
+dependencies:
+  - CVT-20
+  - CVT-21
+  - CVT-24
+references:
+  - src/infra/application_reviewer.py
+  - src/domain/review.py
+  - src/application/pipeline.py
+  - src/application/agentic_loop.py
+documentation:
+  - >-
+    backlog/docs/plans/reliable-cv-generation/doc-7 -
+    Reliable-CV-Generation-and-Continuous-Quality-Plan.md
+  - skills/application_reviewer.md
+  - skills/grounding.md
+  - skills/03-writing-style.md
+modified_files:
+  - skills/application_optimizer.md
+  - src/domain/optimization.py
+  - src/application/ports.py
+  - src/infra/application_optimizer.py
+  - src/application/generate_application.py
+  - tests/infra/test_application_optimizer.py
+  - tests/application/test_optimization_flow.py
 priority: medium
-ordinal: 29000
+ordinal: 6000
 ---
 
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-GAN-style Critic->Generator loop as an OPTIONAL agent/skill. Not in fast path.
-
-**Context:** This runs after fast path, only if 
-- Critic Agent: scores CV vs JD, identifies gaps, suggests actions
-- Generator Agent: applies critic feedback (reorder, rewrite, select different experiences)
-- Orchestrator: runs iterations until convergence or max_iter
-- Falls back to fast path output if GAN fails
-
-**Implementation:**
-- New files: src/infra/gan_critic.py, src/infra/gan_generator.py, src/infra/gan_orchestrator.py
-- New ports: CriticPort, GeneratorPort, GANOrchestratorPort in src/application/ports.py
-- Config: GANConfig(max_iterations=5, target_score=85, convergence_delta=2, timeout=120)
-- Pipeline: if config.gan_mode and orchestrator exists -> run GAN loop
-- Uses LM Studio (gpt-oss-20b) by default via EDIT_LLM_MODEL / LLM_MODEL env
-
-**Key difference from earlier plan:** This is an ADDITIONAL layer on top of fast path, not a replacement. Fast path gives deterministic baseline; GAN tries to improve it.
-
-**Acceptance:**
-- GAN loop runs after fast path when enabled
-- Critic produces structured critique (scores, gaps, suggestions)
-- Generator applies critique preserving grounding
-- Orchestrator converges or times out gracefully
-- Falls back to fast path output on any failure
-- Configurable via --gan flag and env vars
+Add a bounded optional application optimizer that critiques defends and revises a standard grounded draft for one JD without becoming myopic. It must keep the best verified draft and preserve standard output on failure or regression. This is an enhancement mode not a replacement for the default LLM-assisted workflow.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 GAN loop runs after fast path when enabled
-- [ ] #2 Critic produces structured critique
-- [ ] #3 Generator applies critique with grounding
-- [ ] #4 Orchestrator converges or falls back
-- [ ] #5 Configurable via --gan flag
+- [ ] #1 Optimize mode starts from the completed standard draft and never replaces the default workflow
+- [ ] #2 Each iteration produces a structured critique defense accepted and rejected findings and a minimal revision patch with source evidence
+- [ ] #3 The rubric separately assesses requirement coverage evidence specificity grounding ordering career narrative breadth versus myopia writing quality ATS readability and layout
+- [ ] #4 The defender rejects criticism that would cause unsupported claims keyword stuffing false specificity chronology loss or harmful narrowing
+- [ ] #5 Only validated accepted edits are applied and every changed draft passes grounding style and PDF verification gates
+- [ ] #6 The optimizer stops on no high-impact accepted edits regression iteration limit or time budget
+- [ ] #7 The best verified draft is retained instead of blindly returning the final iteration
+- [ ] #8 Default limits are at most two revision iterations and 120 seconds total and remain configurable
+- [ ] #9 Failure timeout or invalid output preserves the standard draft and records degradation
+- [ ] #10 Iteration artifacts and metrics are persisted under the timestamped run folder
+- [ ] #11 CLI API and Telegram can request optimize mode through the shared optimization-level contract
+- [ ] #12 Tests cover convergence regression oscillation harmful critic advice invalid patches timeouts and fallback
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+## Read first
+Read specification sections 2.4, 2.5, Phase E, and evaluation hard gates. Review `ApplicationReviewer` and its structured edit machinery; reuse concepts where they fit, but do not overload the layout `AgenticLoop`.
+
+## Skill contract
+Create `skills/application_optimizer.md` following `skills/README.md`: Purpose, security posture, `## System Prompt`, output schema, stopping rules, and error handling. The runtime loader must consume this skill prompt.
+
+## Implementation approach
+1. Define domain models for rubric dimensions, cited findings, defense decisions, accepted/rejected edits, iteration result, and best-draft selection.
+2. Add `ApplicationOptimizerPort` and an implementation. A single completion may simulate critic/defender/reviser roles if schema reliability and evaluation support it; otherwise use separate calls with a hard budget. Keep this configurable.
+3. Critic receives the standard draft, JD contract, tailoring plan, derived facts, and minimal source evidence. It cites exact targets and source IDs.
+4. Defender challenges each finding for grounding, keyword stuffing, false precision, career breadth, chronology, and overfitting. It cannot introduce new edits.
+5. Reviser emits only minimal structured patches for accepted findings. Apply patches deterministically and reject ambiguous/multi-match edits.
+6. Run grounding and style checks before rendering; render and verify only changed candidates. Compare multidimensional metrics and retain the best verified candidate. Hard-gate failure always loses.
+7. Persist each iteration through the artifact writer with content hashes and reasons for rejected edits.
+8. Expose only `optimization_level=optimize` plus optional advanced budgets; do not add divergent generation endpoints.
+9. Add mocked contract tests and live LM Studio smoke scenarios. Use an independent or human-calibrated judge signal when assessing quality.
+
+## Verification
+Run optimizer tests, grounding/style/verifier tests, standard-mode regression tests, and pairwise baseline-versus-optimize live evals. Report cases where optimize mode correctly declines to change the draft.
+
+## Risks
+A single scalar score is gameable; preserve dimensions and hard gates. The same model must not be the sole generator and judge. Avoid infinite oscillation by hashing drafts and stopping on repeats.
+
+Decision gate: measure one-call multi-role contract parse success on the live evaluation corpus. Use one call only if it meets a predeclared reliability threshold recorded in task notes; otherwise use separate bounded role calls. Test both branches.
+<!-- SECTION:PLAN:END -->

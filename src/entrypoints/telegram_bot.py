@@ -9,7 +9,7 @@ Configuration via environment variables:
 - API_URL: URL of the CV generation API (default: http://localhost:8000,
             falls back to http://localhost:{API_PORT} if API_PORT is set)
 - API_PORT: Port the API server runs on (default: 8000, used when API_URL is not set)
-- ACTE_MASTER_PATH: Path to master YAML profile (default: data/master_example.yaml)
+- ACTE_MASTER_PATH: Path to master YAML profile (default: data/master.yaml)
 - EDIT_LLM_MODEL: Model name for agentic /edit (default: None → regex-only)
 - EDIT_LLM_PROVIDER: Provider for edit LLM (e.g. "lmstudio")
 - EDIT_LLM_API_BASE: Custom base URL for edit LLM

@@ -1,0 +1,125 @@
+tests/infra/test_profile_loader.py
+  s_0c4df30710f8ec::t_8357c8dc2c60e9 1
+src/infra/loader.py
+  s_55e329bc48cb2f::t_e7d81e55cb53e6 70,76-77
+  s_fccad50e6dd628::t_dd1d12a9e68366 3-4,6-10,12,18-19,26,28-30,32-39,43-49,53,55-58,63-69,71-75,78-88,90-91,110-112,115,120-121
+  s_104096788f2a76::t_511b65d54ed808 123-126,128-130,132-133
+.gitignore
+  s_55e329bc48cb2f::t_5f1b8daab27864 25
+src/infra/profile_loader.py
+  s_12ae25cabd251d::t_7d8198e0ce25c8 102-106
+  s_12ae25cabd251d::t_fade17541ef4aa 3-10
+  s_12ae25cabd251d::t_0c9097818e45af 107
+src/infra/master_yaml.py
+  s_fccad50e6dd628::t_ef5d0987edbcd3 179-188
+  s_fccad50e6dd628::t_cd0717890f4554 1-178,189-191
+tests/test_cvt29.py
+  s_fccad50e6dd628::t_7d3a183404878b 1-10,12-16,18-20,24-314
+  s_12ae25cabd251d::t_84c15da8c3b18f 622-819
+  s_55e329bc48cb2f::t_602ef254ceaf90 566
+  s_55e329bc48cb2f::t_0d7defec8c5dec 533-534,536
+  s_55e329bc48cb2f::t_0caaaace0866fc 537,549-564,567
+  s_12ae25cabd251d::t_4591c7ac620e5a 11,17,21-23
+  s_55e329bc48cb2f::t_f306d16bec7a7c 501
+  s_55e329bc48cb2f::t_4aa2bbc8a7bcdb 315-500,502-532,535,538-548,565,568-621
+src/domain/models.py
+  s_31373a77888d46::t_30a5feb117f711 166-181,192
+  s_fccad50e6dd628::t_cca39d265b1a8c 297-330,334-338,350-367
+  s_fccad50e6dd628::t_ab1de25b4328c3 331-333,339-349
+  s_fccad50e6dd628::t_604b9ae91f8a3e 8
+  s_fccad50e6dd628::t_d4c0a6a73d7883 368
+src/entrypoints/telegram_bot.py
+  s_fccad50e6dd628::t_29b312fb510a13 49
+src/entrypoints/api.py
+  s_fccad50e6dd628::t_f6b25259186b24 268
+src/infra/profile_editor.py
+  s_12ae25cabd251d::t_4591c7ac620e5a 279
+  s_fccad50e6dd628::t_83badb42e8097e 61-78
+  s_fccad50e6dd628::t_5b114c0cd7636a 288,295-300,302
+  s_55e329bc48cb2f::t_b64347e2fd3324 280-287,305-323
+  s_fccad50e6dd628::t_4a1e8eb3de47aa 3-5,7-10,19-20,28-32,36-47,49-60,79-83,89,157,270-278,289-294,301,303-304,324,419
+src/entrypoints/cli.py
+  s_fccad50e6dd628::t_3d857529d05c96 1678-1708,1711-1720
+  s_fccad50e6dd628::t_e99d29459a3500 1606,1608,1617,1619-1620
+  s_fccad50e6dd628::t_ce5bce81b831c1 1439,1441
+  s_fccad50e6dd628::t_acdfbb15432496 959,961
+  s_fccad50e6dd628::t_28dcc09386383b 450-462,475-485
+  s_12ae25cabd251d::t_8c65c0b205bf92 1386-1426,1428,1431-1432
+  s_12ae25cabd251d::t_fa16c97abd2bb2 48
+  s_fccad50e6dd628::t_f20bfce65154e6 96,98-100
+  s_fccad50e6dd628::t_46732215b04aa8 606,608,614
+  s_12ae25cabd251d::t_d66dfdd396252f 1123
+  s_55e329bc48cb2f::t_b6a230e8966e3d 449,463-474
+  s_fccad50e6dd628::t_6a51b2d769ee77 722,724
+  s_55e329bc48cb2f::t_54652318bc2698 1709-1710
+  s_fccad50e6dd628::t_a05d33dab9262f 1721-1722
+tests/integration/test_cli_profile_edit.py
+  s_fccad50e6dd628::t_3d1df722db5bd5 60
+  s_fccad50e6dd628::t_7ea90c2c93d560 8,13-41,51-52,70-73,84-86,100-101,117-118
+tests/integration/test_cli_full_workflow.py
+  s_104096788f2a76::t_511b65d54ed808 184,202-218,294
+skills/01-candidate-profile.md
+  s_12ae25cabd251d::t_236cbffbf276fc 3-4,7
+  s_104096788f2a76::t_5aa6645bf522fa 9-10,12,14-16,18-19
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.0",
+  "base_commit_sha": "00841d9ff2e8219fab326131e908efc26ca9f68c",
+  "prompts": {},
+  "humans": {
+    "h_0e5a6b3101229c": {
+      "author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_0c4df30710f8ec": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_fa63b38b9ffeRDEz116kmMol9v",
+        "model": "gpt-5.6-luna"
+      },
+      "human_author": "the_alam <dev.alameldeen@gmail.com>"
+    },
+    "s_104096788f2a76": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_fa614d39affemFG1Hlu8L78tvR",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "the_alam <dev.alameldeen@gmail.com>"
+    },
+    "s_12ae25cabd251d": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_fa65f5750ffeXmwPA2TUpn3MEC",
+        "model": "mimo-v2.5-free"
+      },
+      "human_author": "the_alam <dev.alameldeen@gmail.com>"
+    },
+    "s_31373a77888d46": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_fa636fdc8ffegCZtbcdifGhVNR",
+        "model": "mimo-v2.5-free"
+      },
+      "human_author": "the_alam <dev.alameldeen@gmail.com>"
+    },
+    "s_55e329bc48cb2f": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_fa66835c4ffeSu4sC5u28wwAUC",
+        "model": "mimo-v2.5-free"
+      },
+      "human_author": "the_alam <dev.alameldeen@gmail.com>"
+    },
+    "s_fccad50e6dd628": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_fa6839078ffe5tJqq45RLcOYXT",
+        "model": "mimo-v2.5-free"
+      },
+      "human_author": null
+    }
+  }
+}

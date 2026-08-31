@@ -60,6 +60,49 @@ def _write_jd(tmp_path: Path, text: str) -> Path:
     return jd
 
 
+_SYNTHETIC_PROFILE = """\
+metadata:
+  version: "1.0"
+  created: "2026-09-01T00:00:00+00:00"
+provenance:
+  identity:name: user_confirmed
+master_experience:
+  personal:
+    name: Synthetic Test Candidate
+  experiences:
+    - id: exp-synth-1
+      role: Backend Engineer
+      company: Example Corp
+      date: "2021-01 - Present"
+      bullets:
+        - Built APIs in Python
+      keywords: []
+      priority: 0.5
+  skills:
+    Languages:
+      - Python
+  projects: []
+  education: []
+behavioral_notes:
+  - Prefers clear ownership and direct feedback
+career_goals:
+  - Grow into a staff engineering role
+target_sectors:
+  - Health tech
+"""
+
+
+def _write_profile(tmp_path: Path) -> Path:
+    """Write a synthetic profile envelope with behavioral + career context.
+
+    The test suite must not depend on the ambient gitignored
+    data/master.yaml, whose richness varies per developer.
+    """
+    profile = tmp_path / "master_test.yaml"
+    profile.write_text(_SYNTHETIC_PROFILE, encoding="utf-8")
+    return profile
+
+
 class TestEvaluateCommand:
     def test_evaluate_help(self, runner: CliRunner) -> None:
         result = runner.invoke(app, ["evaluate", "--help"])
@@ -70,7 +113,10 @@ class TestEvaluateCommand:
         """Eligibility FAIL is a hard stop: exit 1, no scoring, no generation."""
         with runner.isolated_filesystem():
             jd = _write_jd(Path.cwd(), "Must be a US citizen. Python required.")
-            result = runner.invoke(app, ["evaluate", "--jd-file", str(jd)])
+            profile = _write_profile(Path.cwd())
+            result = runner.invoke(
+                app, ["evaluate", "--jd-file", str(jd), "--profile", str(profile)]
+            )
 
         assert result.exit_code == 1
         assert "Eligibility Gate" in result.output
@@ -80,8 +126,18 @@ class TestEvaluateCommand:
     def test_eligibility_pass_with_citizenship_flag(self, runner: CliRunner, mock_llm_success) -> None:
         with runner.isolated_filesystem():
             jd = _write_jd(Path.cwd(), "Must be a US citizen. Python required.")
+            profile = _write_profile(Path.cwd())
             result = runner.invoke(
-                app, ["evaluate", "--jd-file", str(jd), "--citizenship", "United States"]
+                app,
+                [
+                    "evaluate",
+                    "--jd-file",
+                    str(jd),
+                    "--profile",
+                    str(profile),
+                    "--citizenship",
+                    "United States",
+                ],
             )
 
         assert result.exit_code == 0
@@ -91,7 +147,10 @@ class TestEvaluateCommand:
     def test_pass_path_prints_evaluation(self, runner: CliRunner, mock_llm_success, mock_jd_parser) -> None:
         with runner.isolated_filesystem():
             jd = _write_jd(Path.cwd(), "We welcome all applicants. Python required.")
-            result = runner.invoke(app, ["evaluate", "--jd-file", str(jd)])
+            profile = _write_profile(Path.cwd())
+            result = runner.invoke(
+                app, ["evaluate", "--jd-file", str(jd), "--profile", str(profile)]
+            )
 
         assert result.exit_code == 0
         assert "Backend Engineer" in result.output
@@ -106,7 +165,10 @@ class TestEvaluateCommand:
     def test_salary_graceful_skip_when_no_data(self, runner: CliRunner, mock_llm_success, mock_jd_parser) -> None:
         with runner.isolated_filesystem():
             jd = _write_jd(Path.cwd(), "We welcome all applicants. Python required.")
-            result = runner.invoke(app, ["evaluate", "--jd-file", str(jd)])
+            profile = _write_profile(Path.cwd())
+            result = runner.invoke(
+                app, ["evaluate", "--jd-file", str(jd), "--profile", str(profile)]
+            )
 
         assert result.exit_code == 0
         assert "Salary benchmark" not in result.output
@@ -125,8 +187,18 @@ class TestEvaluateCommand:
             }
             Path("salary_data.json").write_text(json.dumps(data), encoding="utf-8")
             jd = _write_jd(Path.cwd(), "We welcome all applicants. Python required.")
+            profile = _write_profile(Path.cwd())
             result = runner.invoke(
-                app, ["evaluate", "--jd-file", str(jd), "--salary-data", "salary_data.json"]
+                app,
+                [
+                    "evaluate",
+                    "--jd-file",
+                    str(jd),
+                    "--profile",
+                    str(profile),
+                    "--salary-data",
+                    "salary_data.json",
+                ],
             )
 
         assert result.exit_code == 0
@@ -136,7 +208,11 @@ class TestEvaluateCommand:
     def test_quiet_suppresses_call_guidance(self, runner: CliRunner, mock_llm_success, mock_jd_parser) -> None:
         with runner.isolated_filesystem():
             jd = _write_jd(Path.cwd(), "We welcome all applicants. Python required.")
-            result = runner.invoke(app, ["evaluate", "--jd-file", str(jd), "--quiet"])
+            profile = _write_profile(Path.cwd())
+            result = runner.invoke(
+                app,
+                ["evaluate", "--jd-file", str(jd), "--profile", str(profile), "--quiet"],
+            )
 
         assert result.exit_code == 0
         assert "Calling the Employer" not in result.output

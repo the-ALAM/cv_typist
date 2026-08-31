@@ -161,8 +161,13 @@ class SummaryWriterPort(Protocol):
         self,
         content: ResolvedContent,
         parsed_jd: ParsedJD | None = None,
+        experience_fact_line: str | None = None,
     ) -> str:
         """Return a 2-3 sentence professional summary.
+
+        Args:
+            experience_fact_line: deterministic, code-computed experience
+                total (CVT-19) the summary must quote instead of estimating.
 
         Raises:
             SelectionError: on LLM failure.

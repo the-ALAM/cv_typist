@@ -15,6 +15,7 @@ import hashlib
 import logging
 from collections.abc import Iterator
 from contextlib import contextmanager
+from datetime import date as _date
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -417,6 +418,7 @@ class Pipeline:
         config: TailoredConfig,
         tmp_dir: Path,
         profile_sources: dict[str, str] | None = None,
+        as_of: _date | None = None,
     ) -> GenerationArtifact:
         """Run the full pipeline. Returns GenerationArtifact.
 
@@ -435,6 +437,9 @@ class Pipeline:
             profile_sources: mapping of label → source text (e.g.
                 candidate_profile / master_profile / project_context) inlined
                 into the reviewer's fresh context. Required for the review pass.
+            as_of: run-level reference date for deterministic timeline facts
+                (CVT-19). Defaults to today; injected by callers/tests for
+                reproducibility.
 
         Raises:
             SelectionError: AI selection fails.
@@ -442,6 +447,14 @@ class Pipeline:
         """
         p = self._progress
         parsed_jd: ParsedJD | None = None
+
+        # CVT-19: derive deterministic experience facts once per run with the
+        # injected as_of. Downstream prompts quote these numbers instead of
+        # asking the LLM to calculate experience.
+        from .candidate_facts import derive_experience_fact
+
+        run_as_of = as_of or _date.today()
+        experience_fact = derive_experience_fact(master, run_as_of)
 
         if job_description and job_description.strip():
             # Parse JD if parser available
@@ -473,7 +486,11 @@ class Pipeline:
 
         # Apply optional enhancements
         resolved, enhancement_grounding_failures = self._apply_enhancements(
-            resolved, parsed_jd, config, master=master
+            resolved,
+            parsed_jd,
+            config,
+            master=master,
+            experience_fact_line=experience_fact.summary_line(),
         )
 
         # JD skill names (with priority) for ATS keyword verification.
@@ -685,6 +702,7 @@ class Pipeline:
         parsed_jd: ParsedJD | None,
         config: TailoredConfig,
         master: MasterExperience | None = None,
+        experience_fact_line: str | None = None,
     ) -> tuple[ResolvedContent, list[GroundingFailure]]:
         """Apply optional agent enhancements to ResolvedContent.
 
@@ -708,7 +726,9 @@ class Pipeline:
         if config.generate_summary and self._summary_writer is not None:
             with p.phase("Generating professional summary") if p is not None else _noop_phase():
                 try:
-                    summary = self._summary_writer.write(resolved, parsed_jd)
+                    summary = self._summary_writer.write(
+                        resolved, parsed_jd, experience_fact_line=experience_fact_line
+                    )
                     grounding_failures.extend(self._summary_writer.grounding_failures)
                     if summary is not None:
                         resolved = resolved.model_copy(update={"summary": summary})

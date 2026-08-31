@@ -58,6 +58,7 @@ class SummaryWriter:
         self,
         content: ResolvedContent,
         parsed_jd: ParsedJD | None = None,
+        experience_fact_line: str | None = None,
     ) -> str | None:
         """Return a 2-3 sentence professional summary, or None if ungrounded.
 
@@ -66,6 +67,11 @@ class SummaryWriter:
         in the source content, the summary is rejected (fail closed) and None
         is returned so the pipeline omits it.
 
+        Args:
+            experience_fact_line: deterministic, code-computed experience
+                total (CVT-19). When provided, the prompt instructs the model
+                to quote this number instead of estimating experience.
+
         Returns:
             The summary string, or None when grounding validation fails.
 
@@ -73,7 +79,7 @@ class SummaryWriter:
             SelectionError: on LLM failure.
         """
         self._grounding_failures = []
-        user_msg = self._build_user_message(content, parsed_jd)
+        user_msg = self._build_user_message(content, parsed_jd, experience_fact_line)
 
         try:
             response = self._llm.complete(
@@ -159,9 +165,18 @@ class SummaryWriter:
         self,
         content: ResolvedContent,
         parsed_jd: ParsedJD | None,
+        experience_fact_line: str | None = None,
     ) -> str:
         """Build user prompt from content and JD."""
         parts: list[str] = []
+
+        if experience_fact_line:
+            parts.append(
+                "Deterministic experience fact (computed by code from the "
+                "candidate's employment intervals; quote this number exactly, "
+                "do not estimate or calculate experience yourself):\n"
+                f"{experience_fact_line}"
+            )
 
         if parsed_jd:
             jd_info = []

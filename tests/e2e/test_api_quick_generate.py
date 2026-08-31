@@ -11,6 +11,10 @@ from httpx import ASGITransport, AsyncClient
 
 from src.application.pipeline import Pipeline
 
+# Hermetic: point the API's default master path at the tracked safe example
+# fixture instead of the gitignored per-developer data/master.yaml.
+_MASTER_ENV = {"ACTE_MASTER_PATH": "data/master_example.yaml"}
+
 
 def _mock_pipeline() -> Pipeline:
     llm = MagicMock()
@@ -23,10 +27,14 @@ def _mock_pipeline() -> Pipeline:
 @pytest.mark.e2e
 class TestQuickGenerate:
     @pytest.mark.asyncio
-    async def test_quick_generate_returns_pdf_with_headers(self, tmp_path: Path) -> None:
+    async def test_quick_generate_returns_pdf_with_headers(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         from src.entrypoints import api as api_module
         from src.entrypoints.api import app, set_pipeline
 
+        for key, value in _MASTER_ENV.items():
+            monkeypatch.setenv(key, value)
         api_module._HISTORY_DIR = tmp_path / "history"
         set_pipeline(_mock_pipeline())
         transport = ASGITransport(app=app)
@@ -49,10 +57,14 @@ class TestQuickGenerate:
         assert base64.b64decode(data["pdf_base64"]) == b"%PDF-1.4 mock"
 
     @pytest.mark.asyncio
-    async def test_quick_generate_writes_history(self, tmp_path: Path) -> None:
+    async def test_quick_generate_writes_history(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         from src.entrypoints import api as api_module
         from src.entrypoints.api import app, set_pipeline
 
+        for key, value in _MASTER_ENV.items():
+            monkeypatch.setenv(key, value)
         api_module._HISTORY_DIR = tmp_path / "history"
         set_pipeline(_mock_pipeline())
         transport = ASGITransport(app=app)

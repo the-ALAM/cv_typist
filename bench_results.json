@@ -1,0 +1,59 @@
+{
+  "runs": {
+    "verification_overhead": {
+      "environment": {
+        "captured_at": "2026-08-31T23:55:39+00:00",
+        "os": "macOS-26.5.2-arm64-arm-64bit",
+        "python": "3.12.13",
+        "machine": "arm64",
+        "typst": "/opt/homebrew/bin/typst",
+        "typst_version": "typst 0.15.1 (unknown commit)",
+        "pdftotext": "/opt/homebrew/bin/pdftotext"
+      },
+      "state": "cold=1, warm=19",
+      "cold_sample_ms": 14.95,
+      "p50_ms": 13.5,
+      "p95_ms": 14.56,
+      "mean_ms": 13.46,
+      "samples": 20,
+      "threshold_seconds": 30,
+      "meets_cvrt38_threshold": true,
+      "raw_samples_ms": [
+        14.95,
+        13.05,
+        14.31,
+        13.65,
+        13.73,
+        13.53,
+        12.94,
+        13.0,
+        12.25,
+        12.37,
+        13.32,
+        13.87,
+        13.82,
+        13.47,
+        14.54,
+        13.84,
+        13.8,
+        12.59,
+        13.08,
+        13.22
+      ]
+    },
+    "reviewer_latency": {
+      "environment": {
+        "captured_at": "2026-08-31T23:55:39+00:00",
+        "os": "macOS-26.5.2-arm64-arm-64bit",
+        "python": "3.12.13",
+        "machine": "arm64",
+        "typst": "/opt/homebrew/bin/typst",
+        "typst_version": "typst 0.15.1 (unknown commit)",
+        "pdftotext": "/opt/homebrew/bin/pdftotext"
+      },
+      "state": "environment-blocked",
+      "reason": "no local model reachable at http://127.0.0.1:1234/v1",
+      "note": "harness available; start LM Studio to capture this measurement"
+    }
+  }
+}

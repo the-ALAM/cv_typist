@@ -218,6 +218,12 @@ class TestPhase1CLI:
 @pytest.mark.integration
 class TestQuickApplyCli:
     def test_quick_apply_with_jd_file(self, tmp_path: Path) -> None:
+        # Hermetic: quick-apply defaults to the gitignored per-developer
+        # data/master.yaml; point it at the tracked safe example fixture.
+        from src.infra.loader import default_master_path
+
+        example = default_master_path().parent / "master_example.yaml"
+        assert example.exists()
         """Test quick-apply command with a JD file."""
         from typer.testing import CliRunner
 
@@ -237,6 +243,8 @@ class TestQuickApplyCli:
                 "quick-apply",
                 "--jd-file",
                 str(jd_file),
+                "--master",
+                str(example),
                 "--output-dir",
                 str(output_dir),
             ],

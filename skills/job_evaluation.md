@@ -88,7 +88,7 @@ Location is not weighted: **remote** = PASS, **within commute range** = PASS,
 **requires relocation** = FAIL when the candidate has a relocation deal-breaker,
 **frequent travel** = flag for discussion.
 
-Behavioral fit is scored against `skills/01-candidate-profile.md` (Behavioral
+Behavioral fit is scored against `data/master.yaml` (Behavioral
 Profile section, which references the PI/DISC/self-assessment profile). Career
 alignment is scored against the profile's Career Goals, Target Sectors, and
 Deal-Breakers. **Graceful degradation:** missing behavioral profile → neutral 50;

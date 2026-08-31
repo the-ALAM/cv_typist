@@ -162,7 +162,7 @@ uv run python -m src.entrypoints.cli \
 # Ingest a resume to generate master YAML
 uv run python -m src.entrypoints.cli ingest --input resume.pdf --output data/master.yaml
 
-# Edit the candidate profile (single source of truth)
+# Edit the candidate profile in data/master.yaml (single source of truth)
 uv run python -m src.entrypoints.cli profile-edit --validate
 uv run python -m src.entrypoints.cli profile-edit --command "add skill Rust to Languages"
 
@@ -172,13 +172,13 @@ uv run python -m src.entrypoints.cli evaluate \
 
 # Generate with new agent features
 uv run python -m src.entrypoints.cli generate \
-  --master skills/01-candidate-profile.md --config data/config.yaml --jd data/jd.txt \
+  --master data/master_example.yaml --config data/config.yaml --jd data/jd.txt \
   --generate-summary --enhance-bullets --cover-letter --gap-report --auto-template \
   --output output/resume.pdf
 
 # Generate with the full apply workflow: evaluate → draft → review → verify → outcome
 uv run python -m src.entrypoints.cli generate \
-  --master skills/01-candidate-profile.md --config data/config.yaml --jd data/jd.txt \
+  --master data/master_example.yaml --config data/config.yaml --jd data/jd.txt \
   --evaluate --review --cover-letter --style-check --verify-only \
   --output output/resume.pdf
 
@@ -251,9 +251,10 @@ Jinja2 renders Typst source; `typst-py` compiles it to PDF; `pypdf` counts pages
 ### Key data flow
 
 ```
-Candidate profile (skills/01-candidate-profile.md)
-  → infra/profile_loader.py (markdown → MasterExperience at load)
-  → MasterExperience + TailoredConfig (legacy .yaml/.json also accepted)
+Candidate profile (data/master.yaml — sole SSOT, gitignored)
+  → infra/master_yaml.py (load envelope → MasterExperience)
+  → [legacy fallback] infra/profile_loader.py (markdown → MasterExperience, deprecated)
+  → MasterExperience + TailoredConfig
   → [Phase 3] infra/selection.py → ResolvedContent   ← AI boundary
   → application/loop.py (HeuristicLoop)
   → infra/renderer.py (Jinja2 + Typst)
@@ -268,30 +269,31 @@ Candidate profile (skills/01-candidate-profile.md)
 evaluate → draft → reviewer → verify → outcome
 ```
 
-1. **evaluate** (`infra/job_evaluator.py`) — deterministic eligibility gate (citizenship / visa / clearance) + LLM fit scoring against `01-candidate-profile.md`. `--evaluate` blocks generation (exit 1) if eligibility fails.
+1. **evaluate** (`infra/job_evaluator.py`) — deterministic eligibility gate (citizenship / visa / clearance) + LLM fit scoring against `data/master.yaml`. `--evaluate` blocks generation (exit 1) if eligibility fails.
 2. **draft** — `Pipeline.run()` selects/ranks experiences, applies enhancements (summary, keywords, bullets, section order), runs the layout loop, and generates the cover letter.
-3. **review** (`infra/application_reviewer.py`) — reviewer critiques CV + cover letter against the JD and the three profile sources; Part A edits applied deterministically, re-render + re-verify when CV edits landed; Part B surfaced as suggestions.
+3. **review** (`infra/application_reviewer.py`) — reviewer critiques CV + cover letter against the JD and the candidate's master YAML profile; Part A edits applied deterministically, re-render + re-verify when CV edits landed; Part B surfaced as suggestions.
 4. **verify** (`infra/verifier.py`) — ATS text-layer checks (page count, contact, reading order, keyword coverage) + deterministic style checks (`style_verifier`). `--verify-only` verifies an existing PDF without regenerating.
 5. **outcome** (`infra/application_tracker.py`) — archive submitted docs + record result in `job_search_tracker.csv`; follow-up and thank-you drafts grounded in archived material only.
 
 ### Candidate Profile (Single Source of Truth)
 
-All user facts live in **one** file: `skills/01-candidate-profile.md` (structured markdown with
-YAML frontmatter). It is parsed at load time by `src/infra/profile_loader.py` into a validated
-`MasterExperience` (+ optional `TailoredConfig`) — there is **no** `data/master.yaml` to maintain.
+All user facts live in **one file**: `data/master.yaml` (YAML envelope with metadata +
+provenance + MasterExperience payload). This file is **gitignored** because it contains
+PII. A safe tracked example exists at `data/master_example.yaml`.
 
-- **Write-back rule:** when the user confirms, corrects, or supplies a fact in chat, update
-  `skills/01-candidate-profile.md` **only**. The YAML is regenerated from it on next load.
-- **Source tags:** every fact carries `[source: user_confirmed]` / `[source: document_ingest]` /
-  `[source: imported]`; facts without a tag default to `imported`.
-- **Edit via CLI:** `cv-typist profile-edit` (interactive, `--validate`, or `--command`).
-  Edits are validated and recorded as `[source: user_confirmed]`.
-- **Grounding audit:** the verification loop checks against `01-candidate-profile.md` and the
-  YAML generated from it (in sync by construction) plus operational facts in this file only.
-  `src/infra/profile_loader.validate_profile` surfaces consistency warnings (duplicate ids,
-  empty entries, invalid priority, out-of-range config).
-- `src/infra/loader.load_master` accepts `.md` (SSOT) and legacy `.yaml`/`.json`.
-  `save_master` refuses `.md` paths — the profile editor is the write-back path.
+- **Write-back rule:** when the user confirms, corrects, or supplies a fact, update
+  `data/master.yaml` **only**. Use `cv-typist profile-edit` or `cv-typist edit-master`.
+- **Provenance:** every fact path carries one of `user_confirmed`, `document_ingest`, or
+  `imported` in the envelope's `provenance` map.
+- **Generated view:** `skills/01-candidate-profile.md` is a generated read-only Markdown
+  projection of `data/master.yaml` (produced by `cv-typist profile-view`). It is never
+  edited directly and never treated as a fact source.
+- **Grounding:** verification compares against `data/master.yaml` and approved
+  submitted-application archives. CLAUDE.md and the generated Markdown profile are never
+  used as fact sources for grounding.
+- `src/infra/loader.load_master` loads YAML envelopes (primary), bare YAML (legacy), or
+  `.md` files (deprecated, emits warning). `save_master` refuses `.md` paths.
+- `src/infra/master_yaml` handles envelope load/save/provenance/validation.
 
 ## Implementation Phases
 
@@ -310,7 +312,7 @@ YAML frontmatter). It is parsed at load time by `src/infra/profile_loader.py` in
 | 1 — PDF Verification Loop + ATS Text-Layer Checks | ✅ Complete | `verifier.py`; pdftotext optional, pypdf fallback |
 | 2 — Drafter-Reviewer Two-Agent Pattern | ✅ Complete | `application_reviewer.py`; Part A edits + Part B suggestions |
 | 3 — Job Evaluation Skill + Eligibility Gate | ✅ Complete | `job_evaluator.py`; deterministic eligibility, LLM fit scoring |
-| 4 — Profile Consolidation + Write-Back Rule + Grounding Audit | 🔄 In Progress | single SSOT `skills/01-candidate-profile.md` |
+| 4 — Profile Consolidation + Write-Back Rule + Grounding Audit | 🔄 In Progress | single SSOT `data/master.yaml` (gitignored, PII) |
 | 5 — Writing Style Guardrails + Verification Integration | ✅ Complete | `style_verifier.py`; runs in verification loop |
 | 6 — Template Registry + `/add-template` (Typst-Native) | ✅ Complete | `template_registry.py`; manifest + test compile |
 | 7 — Application Lifecycle Tracker + `/outcome` + Archives | ✅ Complete | `application_tracker.py`; CSV ledger + archives |
@@ -331,7 +333,7 @@ To change an agent's behavior, edit the `## System Prompt` section in the skill 
 
 | Skill File | Agent / Purpose | LLM? |
 |-----------|-----------------|------|
-| `01-candidate-profile.md` | Candidate profile — **single source of truth** for user facts | — |
+| `01-candidate-profile.md` | Candidate profile — **generated read-only view** from `data/master.yaml` | — |
 | `02-behavioral-profile.md` | Behavioral profile / tone alignment (Phase 9 — planned) | — |
 | `03-writing-style.md` | `StyleVerifier` — deterministic writing style guardrails | No |
 | `ingestion.md` | IngestionAgent — PDF/text → MasterExperience | Yes |

@@ -130,7 +130,7 @@ evaluate  →  draft  →  reviewer  →  verify  →  outcome
 
 1. **evaluate** — `JobEvaluatorAgent`: eligibility gate (citizenship/visa/clearance) + LLM fit scoring (Technical 30%, Experience 25%, Behavioral 15%, Career 30%, Location pass/fail). Blocks generation (exit 1) if eligibility fails.
 2. **draft** — `SelectionAgent` + `CoverLetterAgent` + `TemplateSelector`: select/rank experiences, apply enhancements, fit layout via HeuristicLoop/AgenticLoop, generate Typst cover letter.
-3. **review** — `ApplicationReviewer`: critiques CV + cover letter against JD and 3 profile sources (01-candidate-profile.md, master YAML, CLAUDE.md operational). Part A: structured JSON edits applied deterministically. Part B: narrative suggestions surfaced.
+3. **review** — `ApplicationReviewer`: critiques CV + cover letter against JD and grounding sources (`data/master.yaml` plus approved submitted-application archives). Part A: structured JSON edits applied deterministically. Part B: narrative suggestions surfaced.
 4. **verify** — `PDFVerifier`: compiles Typst → counts pages → `pdftotext` extraction → contact details, reading order, keyword coverage, style guardrails (no em-dashes, no clichés, cited company claims). `--verify-only` checks existing PDF.
 5. **outcome** — `ApplicationTracker`: archives submitted docs to `documents/applications/{company}_{role}/`, updates `job_search_tracker.csv`, supports follow-up/thank-you drafts and fit-framework calibration.
 
@@ -171,8 +171,8 @@ cv_typist/
 │   │   ├── application_tracker.py # Application archive + CSV ledger
 │   │   └── cover_letter.py       # CoverLetterAgent + CoverLetterRenderer
 │   └── entrypoints/          ← Thin wrappers (CLI, API, Telegram bot)
-├── skills/                   ← Externalized prompts + candidate profile (SSOT)
-│   ├── 01-candidate-profile.md
+├── skills/                   ← Externalized prompts + generated profile view
+│   ├── 01-candidate-profile.md  # Generated read-only view from data/master.yaml
 │   ├── 02-behavioral-profile.md
 │   ├── 03-writing-style.md
 │   ├── job_evaluation.md

@@ -30,7 +30,7 @@ metadata:
 - [x] **Phase 1 (CVT-26):** PDF Verification Loop + ATS Text-Layer Checks — `infra/verifier.py`, `domain/verification.py`, `pdftotext` extraction, keyword coverage
 - [x] **Phase 2 (CVT-27):** Drafter-Reviewer Two-Agent Pattern — `infra/application_reviewer.py`, Part A (structured edits) + Part B (narrative suggestions), grounding audit
 - [x] **Phase 3 (CVT-28):** Job Evaluation Skill + Eligibility Gate — `skills/job_evaluation.md`, `infra/job_evaluator.py`, 5-dimension scoring, eligibility gate
-- [x] **Phase 4 (CVT-29):** Profile Consolidation + Write-Back — `skills/01-candidate-profile.md` (SSOT), `infra/profile_loader.py`, `profile-edit` CLI
+- [x] **Phase 4 (CVT-29):** Profile Consolidation + Write-Back — `data/master.yaml` (SSOT), `infra/profile_loader.py`, `profile-edit` CLI
 - [x] **Phase 5 (CVT-30):** Writing Style Guardrails — `skills/03-writing-style.md`, `infra/style_verifier.py`, `--style-check`
 - [x] **Phase 6 (CVT-31):** Template Registry + `/add-template` — `infra/template_registry.py`, `domain/template.py`, 5 template manifests
 - [x] **Phase 7 (CVT-32):** Application Lifecycle Tracker + `/outcome` — `documents/applications/`, `job_search_tracker.csv`, `outcome record/followup/thankyou/calibrate`

@@ -128,8 +128,8 @@ cv_typist/
 │   ├── resume.typ.j2   # Jinja2 + Typst CV template
 │   ├── cover_letter/   # Typst cover-letter template
 │   └── <name>/         # Registered templates (add-template)
-├── skills/              # Externalized agent prompts + candidate profile (SSOT)
-│   ├── 01-candidate-profile.md
+├── skills/              # Externalized agent prompts + generated profile view
+│   ├── 01-candidate-profile.md  # Generated read-only view from data/master.yaml
 │   ├── job_evaluation.md, application_reviewer.md, 03-writing-style.md, ...
 │   └── README.md
 ├── documents/           # Application archives + job_search_tracker.csv (outcome)
@@ -226,7 +226,7 @@ uv run python -m src.entrypoints.cli \
 | `generate` | Full generation (see flags below) |
 | `ingest` | Parse a PDF/text resume → master YAML |
 | `edit-master` | Edit master profile interactively / single command |
-| `profile-edit` | Edit the candidate-profile markdown (single source of truth) |
+| `profile-edit` | Edit `data/master.yaml` (single source of truth) |
 | `add-template` | Register a Typst template manifest + mandatory test compile |
 | `outcome record` | Record an application result + archive submitted documents |
 | `outcome followup` | Draft follow-ups for stalled applications |
@@ -395,7 +395,7 @@ uv run ruff check src/ tests/ --fix       # auto-fix
 | **1 — PDF Verification + ATS** | ✅ Done | `pdftotext` text-layer checks; pypdf fallback |
 | **2 — Drafter-Reviewer** | ✅ Done | Two-agent review pass with deterministic Part A edits |
 | **3 — Job Evaluation + Eligibility Gate** | ✅ Done | Deterministic eligibility + LLM fit scoring |
-| **4 — Profile Consolidation + Grounding** | 🔄 In Progress | single SSOT `skills/01-candidate-profile.md` |
+| **4 — Profile Consolidation + Grounding** | 🔄 In Progress | single SSOT `data/master.yaml` (gitignored, PII) |
 | **5 — Writing Style Guardrails** | ✅ Done | Deterministic style checks in the verification loop |
 | **6 — Template Registry (Typst)** | ✅ Done | Manifest + mandatory test compile |
 | **7 — Application Lifecycle Tracker** | ✅ Done | Outcome records, follow-ups, archives |

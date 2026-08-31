@@ -53,7 +53,7 @@ Complete inventory of all features in CV Typist (ACTE), organized by category.
 | **ApplicationReviewer** | `infra/application_reviewer.py` | Fresh-context LLM review of CV + cover letter |
 | **Part A: Structured Edits** | `domain/review.py` | JSON edits: `file`, `old_string`, `new_string`, `reason` |
 | **Part B: Narrative Suggestions** | `domain/review.py` | Missed keywords, company angles, action reframing, tone/style |
-| **Grounding Audit** | `infra/application_reviewer.py` | 3-source check: 01-candidate-profile.md + master YAML + CLAUDE.md |
+| **Grounding Audit** | `infra/application_reviewer.py` | 2-source check: data/master.yaml + approved archives (never CLAUDE.md or generated markdown) |
 | **Company Research Mandate** | `skills/application_reviewer.md` | Official site only, never posting URLs |
 | **ReviewerPort Protocol** | `application/ports.py` | DI for testability |
 
@@ -72,12 +72,15 @@ Complete inventory of all features in CV Typist (ACTE), organized by category.
 ### Phase 4: Profile Consolidation (CVT-29)
 | Feature | Component | Description |
 |---------|-----------|-------------|
-| **Single SSOT** | `skills/01-candidate-profile.md` | Human-readable markdown with YAML frontmatter |
-| **YAML Generation** | `infra/profile_loader.py` | Parses MD → `MasterExperience` + `TailoredConfig` |
-| **Write-Back Rule** | `CLAUDE.md` | User confirms fact → update `.md` only; YAML regenerated on load |
-| **Source Tags** | `skills/01-candidate-profile.md` | `[source: user_confirmed]`, `[source: document_ingest]`, `[source: imported]` |
-| **`profile-edit` CLI** | `entrypoints/cli.py` | Interactive, `--validate`, `--command` |
-| **Legacy YAML Support** | `infra/loader.py` | Accepts `.md` (SSOT) + legacy `.yaml`/`.json` |
+| **Single SSOT** | `data/master.yaml` (gitignored, PII) | YAML envelope with metadata + provenance + MasterExperience |
+| **Envelope Model** | `domain/models.py` | `MasterEnvelope` wraps MasterExperience with provenance map |
+| **Envelope Load/Save** | `infra/master_yaml.py` | Atomic writes (tmp + rename), bare-YAML legacy compat |
+| **Write-Back Rule** | `CLAUDE.md` | User confirms fact → update `data/master.yaml` only |
+| **Provenance Tags** | `data/master.yaml` | `user_confirmed`, `document_ingest`, `imported` per fact path |
+| **`profile-edit` CLI** | `entrypoints/cli.py` | Interactive, `--validate`, `--command`; YAML-envelope backed |
+| **`profile-view` CLI** | `entrypoints/cli.py` | Generated read-only Markdown from YAML envelope |
+| **Legacy Fallback** | `infra/loader.py` | `.md` files load with deprecation warning; bare YAML wraps with imported provenance |
+| **Legacy YAML Support** | `infra/loader.py` | Accepts deprecated `.md` + legacy `.yaml`/`.json` |
 
 ### Phase 5: Writing Style Guardrails (CVT-30)
 | Feature | Component | Description |
@@ -175,8 +178,8 @@ Complete inventory of all features in CV Typist (ACTE), organized by category.
 
 | Format | Location | Purpose |
 |--------|----------|---------|
-| **Master Profile (SSOT)** | `skills/01-candidate-profile.md` | Human-readable markdown with YAML frontmatter |
-| **Generated YAML** | (in-memory) | `MasterExperience` + `TailoredConfig` from profile loader |
+| **Master Profile (SSOT)** | `data/master.yaml` (gitignored, PII) | YAML envelope with metadata + provenance + MasterExperience |
+| **Generated Markdown View** | `skills/01-candidate-profile.md` | Read-only projection from `data/master.yaml` via `profile-view` |
 | **Job Description** | `data/job_description.txt` / `--jd-file` | Raw text or URL |
 | **Parsed JD** | `domain/models.ParsedJD` | Structured: skills, language, contact, requirements |
 | **Evaluation** | `skills/job_evaluation.md` + `domain/evaluation.py` | EligibilityResult, EvaluationDimension, EvaluationResult |

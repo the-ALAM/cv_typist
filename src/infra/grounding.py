@@ -18,7 +18,7 @@ import re
 
 from ..application.ports import LLMClientPort
 from ..domain.exceptions import GroundingError
-from ..domain.models import MasterExperience, ResolvedContent
+from ..domain.models import GroundingFailure, MasterExperience, ResolvedContent
 from .skill_loader import load_skill_prompt_or_default
 
 logger = logging.getLogger(__name__)
@@ -126,6 +126,118 @@ class GroundingGuard:
                 return False, (f"Protected {cat} entity invented: {invented!r}")
 
         return True, ""
+
+    def validate_bullet_structured(
+        self,
+        original: str,
+        rephrased: str,
+        experience_id: str | None = None,
+    ) -> tuple[bool, list[GroundingFailure]]:
+        """Validate a bullet rephrase and return structured failure data.
+
+        Returns (is_valid, failures). Each failure captures the category,
+        entity text, and source context for pipeline collection.
+        """
+        orig_entities = self._extract_entities(original)
+        new_entities = self._extract_entities(rephrased)
+
+        orig_by_cat: dict[str, set[str]] = {}
+        for text, cat in orig_entities:
+            orig_by_cat.setdefault(cat, set()).add(text.lower())
+
+        new_by_cat: dict[str, set[str]] = {}
+        for text, cat in new_entities:
+            new_by_cat.setdefault(cat, set()).add(text.lower())
+
+        failures: list[GroundingFailure] = []
+
+        for cat in PROTECTED_CATEGORIES:
+            orig_set = orig_by_cat.get(cat, set())
+            new_set = new_by_cat.get(cat, set())
+
+            removed = orig_set - new_set
+            if removed:
+                for entity in removed:
+                    failures.append(
+                        GroundingFailure(
+                            kind=f"removed_{cat.lower()}",
+                            category=cat,
+                            text=entity,
+                            source_experience_id=experience_id,
+                            source_bullet=original,
+                            message=f"Protected {cat} entity removed: {entity!r}",
+                        )
+                    )
+
+            invented = new_set - orig_set
+            if invented:
+                for entity in invented:
+                    failures.append(
+                        GroundingFailure(
+                            kind=f"invented_{cat.lower()}",
+                            category=cat,
+                            text=entity,
+                            source_experience_id=experience_id,
+                            source_bullet=original,
+                            message=f"Protected {cat} entity invented: {entity!r}",
+                        )
+                    )
+
+        is_valid = len(failures) == 0
+        return is_valid, failures
+
+    def verify_collecting(
+        self,
+        resolved: ResolvedContent,
+        source: MasterExperience,
+    ) -> list[GroundingFailure]:
+        """Verify bullets and collect structured failures instead of raising.
+
+        Returns a list of all grounding failures found. An empty list means
+        all bullets are grounded.
+        """
+        source_map = {exp.id: exp for exp in source.experiences}
+        all_failures: list[GroundingFailure] = []
+
+        for exp in resolved.experiences:
+            original = source_map.get(exp.id)
+            if original is None:
+                all_failures.append(
+                    GroundingFailure(
+                        kind="unknown_experience",
+                        category="EXPERIENCE",
+                        text=exp.id,
+                        source_experience_id=exp.id,
+                        message=f"Experience {exp.id!r} not found in source master",
+                    )
+                )
+                continue
+            if len(exp.bullets) != len(original.bullets):
+                all_failures.append(
+                    GroundingFailure(
+                        kind="bullet_count_mismatch",
+                        category="EXPERIENCE",
+                        text=exp.id,
+                        source_experience_id=exp.id,
+                        message=(
+                            f"Experience {exp.id!r}: bullet count changed from "
+                            f"{len(original.bullets)} to {len(exp.bullets)}"
+                        ),
+                    )
+                )
+                continue
+            for _i, (orig_bullet, new_bullet) in enumerate(
+                zip(original.bullets, exp.bullets, strict=True)
+            ):
+                if orig_bullet == new_bullet:
+                    continue
+                is_valid, failures = self.validate_bullet_structured(
+                    orig_bullet, new_bullet, experience_id=exp.id
+                )
+                if not is_valid:
+                    all_failures.extend(failures)
+
+        return all_failures
 
     def _extract_entities(self, text: str) -> set[tuple[str, str]]:
         """Extract entities using regex fast-path + LLM fallback.

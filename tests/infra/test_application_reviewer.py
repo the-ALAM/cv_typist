@@ -255,10 +255,11 @@ class TestApplyStructuredEdits:
             new_string="Architected scalable APIs in Python",
             reason=ReviewEditReason.REFRAMING,
         )
-        new_content, cl_body, notes = apply_structured_edits(content, None, [edit])
+        new_content, cl_body, notes, failures = apply_structured_edits(content, None, [edit])
         assert new_content.experiences[0].bullets[0] == "Architected scalable APIs in Python"
         assert cl_body is None
         assert notes[0].startswith("Applied CV edit")
+        assert failures == []
 
     def test_applies_cover_letter_edit(self) -> None:
         content = _sample_content()
@@ -268,11 +269,12 @@ class TestApplyStructuredEdits:
             new_string="I am genuinely excited",
             reason=ReviewEditReason.STYLE,
         )
-        new_content, cl_body, notes = apply_structured_edits(
+        new_content, cl_body, notes, failures = apply_structured_edits(
             content, "I am excited to apply.", [edit]
         )
         assert cl_body == "I am genuinely excited to apply."
         assert notes[0].startswith("Applied cover-letter edit")
+        assert failures == []
 
     def test_skips_unmatched_edit(self) -> None:
         content = _sample_content()
@@ -282,9 +284,10 @@ class TestApplyStructuredEdits:
             new_string="replacement",
             reason=ReviewEditReason.STYLE,
         )
-        new_content, _, notes = apply_structured_edits(content, None, [edit])
+        new_content, _, notes, failures = apply_structured_edits(content, None, [edit])
         assert new_content == content
         assert any("unmatched" in note for note in notes)
+        assert failures == []
 
     def test_skips_ambiguous_edit(self) -> None:
         content = ResolvedContent(
@@ -313,9 +316,10 @@ class TestApplyStructuredEdits:
             new_string="Shipped scalable APIs in Python",
             reason=ReviewEditReason.REFRAMING,
         )
-        new_content, _, notes = apply_structured_edits(content, None, [edit])
+        new_content, _, notes, failures = apply_structured_edits(content, None, [edit])
         assert new_content == content
         assert any("ambiguous" in note for note in notes)
+        assert failures == []
 
     def test_skips_cover_letter_edit_when_no_draft(self) -> None:
         edit = StructuredEdit(
@@ -324,9 +328,10 @@ class TestApplyStructuredEdits:
             new_string="I am happy",
             reason=ReviewEditReason.STYLE,
         )
-        _, cl_body, notes = apply_structured_edits(_sample_content(), None, [edit])
+        _, cl_body, notes, failures = apply_structured_edits(_sample_content(), None, [edit])
         assert cl_body is None
         assert any("no cover letter draft" in note for note in notes)
+        assert failures == []
 
     def test_skips_duplicate_occurrence_in_same_field(self) -> None:
         content = ResolvedContent(
@@ -347,6 +352,7 @@ class TestApplyStructuredEdits:
             new_string="Python3",
             reason=ReviewEditReason.KEYWORD_MATCH,
         )
-        new_content, _, notes = apply_structured_edits(content, None, [edit])
+        new_content, _, notes, failures = apply_structured_edits(content, None, [edit])
         assert new_content == content
         assert any("ambiguous" in note for note in notes)
+        assert failures == []

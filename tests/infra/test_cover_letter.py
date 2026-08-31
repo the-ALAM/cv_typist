@@ -187,14 +187,19 @@ class TestCoverLetterAgent:
 
     def test_retry_on_parse_failure_then_succeeds(self) -> None:
         llm = MagicMock()
+        # First call: malformed JSON → retry
+        # Second call: valid JSON → success
+        # Additional calls: grounding validation entity extraction (returns empty)
         llm.complete.side_effect = [
             '{"opening": "oops", "body_paragraphs": 5, "motivation": "", "closing": ""}',
             '{"opening": "ok", "body_paragraphs": [], "motivation": "", "closing": ""}',
+            "[]",  # entity extraction for grounding validation
         ]
         agent = CoverLetterAgent(llm=llm)
         cover = agent.generate(_resolved_content(), ParsedJD())
         assert cover.opening == "ok"
-        assert llm.complete.call_count == 2
+        # At least 2 calls for the LLM generation + grounding calls
+        assert llm.complete.call_count >= 2
 
 
 class TestCoverLetterRenderer:

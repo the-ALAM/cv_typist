@@ -9,7 +9,8 @@ import logging
 
 from ..application.ports import LLMClientPort
 from ..domain.exceptions import SelectionError
-from ..domain.models import ParsedJD, ResolvedContent
+from ..domain.models import GroundingFailure, ParsedJD, ResolvedContent
+from .grounding import GroundingGuard
 from .skill_loader import load_skill_prompt_or_default
 
 logger = logging.getLogger(__name__)
@@ -32,25 +33,46 @@ SUMMARY_SYSTEM_PROMPT = load_skill_prompt_or_default("summary_writer", _FALLBACK
 class SummaryWriter:
     """Generates a tailored professional summary from ResolvedContent.
 
+    Validates the generated summary against canonical/selected content using
+    GroundingGuard. If ungrounded entities are detected, fails closed by
+    returning None (omission) so the pipeline preserves the prior state.
+
     Example::
 
         writer = SummaryWriter(llm=llm_client)
         summary = writer.write(resolved_content, parsed_jd)
+        failures = writer.grounding_failures  # structured failure data
     """
 
     def __init__(self, llm: LLMClientPort) -> None:
         self._llm = llm
+        self._guard = GroundingGuard(llm=llm)
+        self._grounding_failures: list[GroundingFailure] = []
+
+    @property
+    def grounding_failures(self) -> list[GroundingFailure]:
+        """Return grounding failures collected during the last write() call."""
+        return list(self._grounding_failures)
 
     def write(
         self,
         content: ResolvedContent,
         parsed_jd: ParsedJD | None = None,
-    ) -> str:
-        """Return a 2-3 sentence professional summary.
+    ) -> str | None:
+        """Return a 2-3 sentence professional summary, or None if ungrounded.
+
+        The summary is validated against canonical experience data. If the LLM
+        invents metrics, technologies, employers, roles, or dates not present
+        in the source content, the summary is rejected (fail closed) and None
+        is returned so the pipeline omits it.
+
+        Returns:
+            The summary string, or None when grounding validation fails.
 
         Raises:
             SelectionError: on LLM failure.
         """
+        self._grounding_failures = []
         user_msg = self._build_user_message(content, parsed_jd)
 
         try:
@@ -61,11 +83,77 @@ class SummaryWriter:
             summary = response.strip().strip('"').strip("'")
             if not summary:
                 raise SelectionError("LLM returned empty summary")
+
+            # Validate against canonical content
+            is_valid, failures = self._validate_summary(summary, content)
+            if not is_valid:
+                self._grounding_failures.extend(failures)
+                logger.warning(
+                    "Summary failed grounding validation; omitting (fail closed)"
+                )
+                return None
+
             return summary
         except SelectionError:
             raise
         except Exception as exc:
             raise SelectionError(f"Summary generation failed: {exc}") from exc
+
+    def _validate_summary(
+        self, summary: str, content: ResolvedContent
+    ) -> tuple[bool, list[GroundingFailure]]:
+        """Validate a generated summary against canonical content.
+
+        Builds a composite 'original' text from all experience bullets, skills,
+        and other canonical fields. Then checks that every protected entity in
+        the summary also appears in the canonical text.
+        """
+        # Build canonical text from all source content
+        canonical_parts: list[str] = []
+        for exp in content.experiences:
+            canonical_parts.append(exp.role)
+            canonical_parts.append(exp.company)
+            canonical_parts.extend(exp.bullets)
+            canonical_parts.extend(exp.keywords)
+        if content.skills:
+            for items in content.skills.values():
+                canonical_parts.extend(items)
+        if content.projects:
+            for proj in content.projects:
+                canonical_parts.append(proj.name)
+                canonical_parts.extend(proj.bullets)
+                if proj.tech_used:
+                    canonical_parts.append(proj.tech_used)
+        if content.education:
+            for edu in content.education:
+                canonical_parts.append(edu.institution)
+                canonical_parts.append(edu.degree)
+
+        canonical_text = " ".join(canonical_parts)
+
+        # Extract entities from both summary and canonical
+        summary_entities = self._guard._extract_entities(summary)
+        canonical_entities = self._guard._extract_entities(canonical_text)
+
+        canonical_by_cat: dict[str, set[str]] = {}
+        for text, cat in canonical_entities:
+            canonical_by_cat.setdefault(cat, set()).add(text.lower())
+
+        failures: list[GroundingFailure] = []
+        for text, cat in summary_entities:
+            canonical_set = canonical_by_cat.get(cat, set())
+            if text.lower() not in canonical_set:
+                failures.append(
+                    GroundingFailure(
+                        kind=f"invented_{cat.lower()}",
+                        category=cat,
+                        text=text,
+                        source_bullet=summary,
+                        message=f"Summary contains {cat} entity not in canonical content: {text!r}",
+                    )
+                )
+
+        return len(failures) == 0, failures
 
     def _build_user_message(
         self,

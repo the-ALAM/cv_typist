@@ -100,7 +100,8 @@ class TestSummaryWriter:
         summary = writer.write(sample_content, sample_parsed_jd)
 
         assert "engineer" in summary.lower()
-        assert mock_llm.complete.call_count == 1
+        # At least 1 call for generation + grounding validation calls
+        assert mock_llm.complete.call_count >= 1
 
     def test_generates_without_jd(
         self, mock_llm: MagicMock, sample_content: ResolvedContent

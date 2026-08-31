@@ -11,6 +11,7 @@ from ..application.ports import LLMClientPort
 from ..domain.models import (
     ExperienceItem,
     KeywordCoverage,
+    MasterExperience,
     ParsedJD,
     ResolvedContent,
 )
@@ -41,6 +42,9 @@ KEYWORD_INJECT_SYSTEM_PROMPT = load_skill_prompt_or_default(
 class KeywordOptimizer:
     """Audits ATS keyword coverage and suggests enhancements.
 
+    Only injects keywords that have evidence in the master experience.
+    Unsupported JD requirements remain explicit gaps, not CV content.
+
     Example::
 
         optimizer = KeywordOptimizer(llm=llm_client)
@@ -54,18 +58,34 @@ class KeywordOptimizer:
         self,
         content: ResolvedContent,
         parsed_jd: ParsedJD,
+        master: MasterExperience | None = None,
     ) -> tuple[ResolvedContent, KeywordCoverage]:
-        """Return enhanced content and keyword coverage report."""
+        """Return enhanced content and keyword coverage report.
+
+        When *master* is provided, only keywords with evidence are injected
+        into skills/bullets. Unsupported JD requirements remain as explicit
+        gaps in the coverage report.
+        """
+        import re as _re
+
         jd_keywords = self._extract_jd_keywords(parsed_jd)
         if not jd_keywords:
             return content, KeywordCoverage(
                 coverage_pct=100.0, matched_keywords=[], missing_keywords=[]
             )
 
-        # Audit current coverage
+        # Audit current coverage using word-boundary matching
         cv_text = self._extract_cv_text(content)
-        cv_text_lower = cv_text.lower()
-        missing = [k for k in jd_keywords if k.lower() not in cv_text_lower]
+        missing = [
+            k for k in jd_keywords
+            if not _re.search(r"\b" + _re.escape(k) + r"\b", cv_text, _re.IGNORECASE)
+        ]
+
+        # Filter to only keywords with evidence in master (if provided)
+        if master is not None:
+            evidenced_keywords = self._find_evidenced_keywords(missing, master)
+            # Keywords without evidence stay as gaps (not injected)
+            missing = evidenced_keywords
 
         # Enhance skills section with missing keywords
         enhanced_content = self._enhance_skills(content, missing)
@@ -74,10 +94,16 @@ class KeywordOptimizer:
         if missing:
             enhanced_content = self._enhance_bullets(enhanced_content, missing)
 
-        # Recalculate coverage after enhancement
-        new_cv_text = self._extract_cv_text(enhanced_content).lower()
-        final_matched = [k for k in jd_keywords if k.lower() in new_cv_text]
-        final_missing = [k for k in jd_keywords if k.lower() not in new_cv_text]
+        # Recalculate coverage after enhancement using word-boundary matching
+        new_cv_text = self._extract_cv_text(enhanced_content)
+        final_matched = [
+            k for k in jd_keywords
+            if _re.search(r"\b" + _re.escape(k) + r"\b", new_cv_text, _re.IGNORECASE)
+        ]
+        final_missing = [
+            k for k in jd_keywords
+            if not _re.search(r"\b" + _re.escape(k) + r"\b", new_cv_text, _re.IGNORECASE)
+        ]
         final_pct = (len(final_matched) / len(jd_keywords) * 100) if jd_keywords else 100.0
 
         coverage = KeywordCoverage(
@@ -86,6 +112,39 @@ class KeywordOptimizer:
             missing_keywords=final_missing,
         )
         return enhanced_content, coverage
+
+    def _find_evidenced_keywords(
+        self, keywords: list[str], master: MasterExperience
+    ) -> list[str]:
+        """Return only keywords that have evidence in the master experience.
+
+        A keyword is evidenced if it appears as a whole word in any experience's
+        keywords, bullets, role, company, or in the master skills section.
+        """
+        import re as _re
+
+        # Build evidence set from master
+        evidence_parts: list[str] = []
+        for exp in master.experiences:
+            evidence_parts.append(exp.role)
+            evidence_parts.append(exp.company)
+            for bullet in exp.bullets:
+                evidence_parts.append(bullet)
+            for kw in exp.keywords:
+                evidence_parts.append(kw)
+        if master.skills:
+            for items in master.skills.values():
+                for item in items:
+                    evidence_parts.append(item)
+
+        evidenced: list[str] = []
+        for keyword in keywords:
+            # Use word-boundary regex to avoid substring false positives
+            pattern = _re.compile(r"\b" + _re.escape(keyword) + r"\b", _re.IGNORECASE)
+            found = any(pattern.search(part) for part in evidence_parts)
+            if found:
+                evidenced.append(keyword)
+        return evidenced
 
     def _extract_jd_keywords(self, parsed_jd: ParsedJD) -> list[str]:
         """Collect all keywords from parsed JD."""

@@ -178,8 +178,12 @@ class KeywordOptimizerPort(Protocol):
         self,
         content: ResolvedContent,
         parsed_jd: ParsedJD,
+        master: MasterExperience | None = None,
     ) -> tuple[ResolvedContent, KeywordCoverage]:
         """Return enhanced content and coverage report.
+
+        When master is provided, only keywords with evidence are injected.
+        Unsupported JD requirements remain as explicit gaps.
 
         Raises:
             SelectionError: on LLM failure.

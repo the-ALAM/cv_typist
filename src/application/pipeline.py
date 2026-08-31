@@ -22,6 +22,7 @@ from ..domain.models import (
     CoverLetterContent,
     GapReport,
     GenerationArtifact,
+    GroundingFailure,
     MasterExperience,
     ParsedJD,
     ResolvedContent,
@@ -222,23 +223,119 @@ def _apply_cv_edit(
     return new_content, f"Applied CV edit [{edit.reason.value}]: {edit.old_string[:40]!r}"
 
 
+def _validate_edit_grounding(
+    edit: StructuredEdit,
+    source: MasterExperience,
+    parsed_jd: ParsedJD | None = None,
+) -> tuple[bool, str]:
+    """Check that a Part A edit's new_string is grounded in source data.
+
+    Returns (is_valid, reason). An edit is invalid if new_string introduces
+    protected entities (metrics, technologies, companies, roles, dates) that
+    do not appear anywhere in the source MasterExperience.
+    """
+    # Build canonical text from source
+    canonical_parts: list[str] = []
+    for exp in source.experiences:
+        canonical_parts.append(exp.role)
+        canonical_parts.append(exp.company)
+        canonical_parts.append(exp.date)
+        canonical_parts.extend(exp.bullets)
+        canonical_parts.extend(exp.keywords)
+    if source.skills:
+        for items in source.skills.values():
+            canonical_parts.extend(items)
+    if source.projects:
+        for proj in source.projects:
+            canonical_parts.append(proj.name)
+            canonical_parts.extend(proj.bullets)
+            if proj.tech_used:
+                canonical_parts.append(proj.tech_used)
+    canonical_text = " ".join(canonical_parts)
+    if edit.file == "cover_letter" and parsed_jd is not None:
+        canonical_text = " ".join(
+            part
+            for part in (
+                canonical_text,
+                parsed_jd.title or "",
+                parsed_jd.company or "",
+                parsed_jd.raw_text,
+            )
+            if part
+        )
+
+    # Extract protected entities from new_string using simple heuristics
+    # (company names, role titles, technologies, metrics, dates)
+    new_text = edit.new_string
+
+    # Check if the new_string contains any substring that looks like a
+    # protected entity not present in the canonical text.
+    canonical_lower = canonical_text.lower()
+
+    # Simple heuristic: split new_string into words/phrases and check
+    # against canonical. Focus on entities that appear in quotes or
+    # are clearly proper nouns.
+    import re as _re
+
+    # Check for quoted strings or clearly new proper nouns
+    quoted = _re.findall(r'"([^"]+)"', new_text)
+    for q in quoted:
+        if q.lower() not in canonical_lower:
+            return False, f'Edit introduces ungrounded quoted entity: "{q}"'
+
+    # Check specific entity patterns
+    from ..infra.grounding import _DATE_RE, _METRIC_RE
+
+    for match in _METRIC_RE.finditer(new_text):
+        metric = match.group()
+        if metric.lower() not in canonical_lower:
+            return False, f"Edit introduces ungrounded metric: {metric!r}"
+
+    for match in _DATE_RE.finditer(new_text):
+        date_str = match.group()
+        if date_str.lower() not in canonical_lower:
+            return False, f"Edit introduces ungrounded date: {date_str!r}"
+
+    return True, ""
+
+
 def apply_structured_edits(
     content: ResolvedContent,
     cover_letter_body: str | None,
     edits: list[StructuredEdit],
-) -> tuple[ResolvedContent, str | None, list[str]]:
+    source: MasterExperience | None = None,
+    parsed_jd: ParsedJD | None = None,
+) -> tuple[ResolvedContent, str | None, list[str], list[GroundingFailure]]:
     """Apply Part A edits to the CV content and/or cover letter body.
 
-    Returns ``(new_content, new_cover_letter_body, notes)``. Edits are matched
-    as exact substrings of the serialized draft; ambiguous or unmatched edits
-    are skipped with a note. ``new_cover_letter_body`` is None when no cover
-    letter edit applied (or no cover letter draft was provided).
+    Returns ``(new_content, new_cover_letter_body, notes, grounding_failures)``.
+    Edits are matched as exact substrings of the serialized draft; ambiguous or
+    unmatched edits are skipped with a note. When *source* is provided, each
+    edit's new_string is validated against canonical data; ungrounded edits are
+    skipped and recorded as grounding failures.
     """
     new_content = content
     new_cl_body = cover_letter_body
     notes: list[str] = []
+    grounding_failures: list[GroundingFailure] = []
 
     for edit in edits:
+        # Grounding validation when source is provided
+        if source is not None:
+            is_valid, reason = _validate_edit_grounding(edit, source, parsed_jd)
+            if not is_valid:
+                grounding_failures.append(
+                    GroundingFailure(
+                        kind="ungrounded_edit",
+                        category="EDIT",
+                        text=edit.new_string[:80],
+                        source_bullet=edit.old_string,
+                        message=reason,
+                    )
+                )
+                notes.append(f"Skipped ungrounded edit: {edit.old_string[:40]!r} — {reason}")
+                continue
+
         if edit.file == "cover_letter":
             if new_cl_body is None:
                 notes.append(
@@ -264,7 +361,7 @@ def apply_structured_edits(
             new_content = replaced
         notes.append(note)  # type: ignore[arg-type]
 
-    return new_content, new_cl_body, notes
+    return new_content, new_cl_body, notes, grounding_failures
 
 
 class Pipeline:
@@ -375,7 +472,9 @@ class Pipeline:
             )
 
         # Apply optional enhancements
-        resolved = self._apply_enhancements(resolved, parsed_jd, config)
+        resolved, enhancement_grounding_failures = self._apply_enhancements(
+            resolved, parsed_jd, config, master=master
+        )
 
         # JD skill names (with priority) for ATS keyword verification.
         # None → loops fall back to content-derived keywords.
@@ -388,12 +487,29 @@ class Pipeline:
 
         artifact = self._run_layout_loop(resolved, config, tmp_dir, jd_keywords)
 
+        # Attach grounding failures from enhancements
+        if enhancement_grounding_failures:
+            artifact = artifact.model_copy(
+                update={"grounding_failures": enhancement_grounding_failures}
+            )
+
         # Cover letter
         if config.generate_cover_letter and self._cover_letter is not None:
             with p.phase("Generating cover letter") if p is not None else _noop_phase():
                 try:
                     cl = self._cover_letter.generate(resolved, parsed_jd)
                     artifact = artifact.model_copy(update={"cover_letter": cl})
+                    # Collect grounding failures from cover letter agent
+                    if hasattr(self._cover_letter, "grounding_failures"):
+                        cl_failures = self._cover_letter.grounding_failures
+                        if cl_failures:
+                            artifact = artifact.model_copy(
+                                update={
+                                    "grounding_failures": (
+                                        artifact.grounding_failures + cl_failures
+                                    )
+                                }
+                            )
                     logger.info("Cover letter generated")
                 except Exception as exc:
                     logger.warning("Cover letter generation failed: %s", exc)
@@ -422,8 +538,14 @@ class Pipeline:
                         parsed_jd=parsed_jd,
                         profile_sources=profile_sources,
                     )
-                    edited_resolved, edited_cl_body, notes = apply_structured_edits(
-                        resolved, cl_draft, feedback.part_a
+                    edited_resolved, edited_cl_body, notes, review_grounding_failures = (
+                        apply_structured_edits(
+                            resolved,
+                            cl_draft,
+                            feedback.part_a,
+                            source=master,
+                            parsed_jd=parsed_jd,
+                        )
                     )
                     for note in notes:
                         logger.info("Review edit: %s", note)
@@ -454,6 +576,16 @@ class Pipeline:
                     if extra_warnings:
                         artifact = artifact.model_copy(
                             update={"warnings": artifact.warnings + extra_warnings}
+                        )
+
+                    # Collect grounding failures from review edits
+                    if review_grounding_failures:
+                        artifact = artifact.model_copy(
+                            update={
+                                "grounding_failures": (
+                                    artifact.grounding_failures + review_grounding_failures
+                                )
+                            }
                         )
                 except Exception as exc:
                     logger.warning("Application review failed: %s", exc)
@@ -552,15 +684,22 @@ class Pipeline:
         resolved: ResolvedContent,
         parsed_jd: ParsedJD | None,
         config: TailoredConfig,
-    ) -> ResolvedContent:
-        """Apply optional agent enhancements to ResolvedContent."""
+        master: MasterExperience | None = None,
+    ) -> tuple[ResolvedContent, list[GroundingFailure]]:
+        """Apply optional agent enhancements to ResolvedContent.
+
+        Returns ``(resolved, grounding_failures)`` so the pipeline can attach
+        structured failure data to the GenerationArtifact.
+        """
         p = self._progress
+        grounding_failures: list[GroundingFailure] = []
 
         # Bullet enhancement
         if config.enhance_bullets and self._bullet_enhancer is not None:
             with p.phase("Enhancing bullet points") if p is not None else _noop_phase():
                 try:
                     resolved = self._bullet_enhancer.enhance(resolved, parsed_jd)
+                    grounding_failures.extend(self._bullet_enhancer.grounding_failures)
                     logger.info("Bullets enhanced")
                 except Exception as exc:
                     logger.warning("Bullet enhancement failed: %s", exc)
@@ -570,7 +709,9 @@ class Pipeline:
             with p.phase("Generating professional summary") if p is not None else _noop_phase():
                 try:
                     summary = self._summary_writer.write(resolved, parsed_jd)
-                    resolved = resolved.model_copy(update={"summary": summary})
+                    grounding_failures.extend(self._summary_writer.grounding_failures)
+                    if summary is not None:
+                        resolved = resolved.model_copy(update={"summary": summary})
                     logger.info("Summary generated")
                 except Exception as exc:
                     logger.warning("Summary generation failed: %s", exc)
@@ -579,7 +720,9 @@ class Pipeline:
         if parsed_jd is not None and self._keyword_optimizer is not None:
             with p.phase("Optimizing keywords") if p is not None else _noop_phase():
                 try:
-                    resolved, coverage = self._keyword_optimizer.optimize(resolved, parsed_jd)
+                    resolved, coverage = self._keyword_optimizer.optimize(
+                        resolved, parsed_jd, master=master
+                    )
                     logger.info("Keyword coverage: %.1f%%", coverage.coverage_pct)
                 except Exception as exc:
                     logger.warning("Keyword optimization failed: %s", exc)
@@ -594,7 +737,7 @@ class Pipeline:
                 except Exception as exc:
                     logger.warning("Section ordering failed: %s", exc)
 
-        return resolved
+        return resolved, grounding_failures
 
     def _resolve_with_ai(
         self,

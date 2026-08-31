@@ -26,9 +26,10 @@ from pypdf import PdfReader
 from ..application.ports import LLMClientPort
 from ..domain.cover_letter import CoverLetterContent
 from ..domain.exceptions import RenderError, SelectionError, TemplateNotFoundError
-from ..domain.models import ParsedJD, ResolvedContent
+from ..domain.models import GroundingFailure, ParsedJD, ResolvedContent
 from ..domain.template import TemplateManifest, load_template_manifest
 from ..domain.verification import VerificationResult
+from .grounding import GroundingGuard
 from .renderer import _typst_escape
 from .skill_loader import load_skill_prompt_or_default
 from .template_registry import run_compile
@@ -178,14 +179,27 @@ COVER_LETTER_SYSTEM_PROMPT = load_skill_prompt_or_default(
 class CoverLetterAgent:
     """Generates a tailored cover letter from CV content and JD context.
 
+    Validates candidate claim-bearing structured fields (opening, body_paragraphs,
+    motivation, closing) against canonical evidence. Ungrounded content is
+    omitted or replaced with a conservative grounded statement. Company-fact
+    verification remains separate (handled by the COMPANY_CLAIM_PLACEHOLDER).
+
     Example::
 
         agent = CoverLetterAgent(llm=llm_client)
         cover = agent.generate(resolved_content, parsed_jd)
+        failures = agent.grounding_failures  # structured failure data
     """
 
     def __init__(self, llm: LLMClientPort) -> None:
         self._llm = llm
+        self._guard = GroundingGuard(llm=llm)
+        self._grounding_failures: list[GroundingFailure] = []
+
+    @property
+    def grounding_failures(self) -> list[GroundingFailure]:
+        """Return grounding failures collected during the last generate() call."""
+        return list(self._grounding_failures)
 
     def generate(
         self,
@@ -197,9 +211,14 @@ class CoverLetterAgent:
         The letter is written in ``parsed_jd.language`` (default ``en``) and
         addressed to ``parsed_jd.contact_name`` when present.
 
+        Candidate claim-bearing fields (opening, body_paragraphs, motivation,
+        closing) are validated against canonical evidence. Ungrounded claims
+        are omitted and recorded as structured failures.
+
         Raises:
             SelectionError: on LLM failure.
         """
+        self._grounding_failures = []
         language = parsed_jd.language if parsed_jd else "en"
         addressee = parsed_jd.contact_name if parsed_jd else None
         user_msg = self._build_user_message(content, parsed_jd, language)
@@ -213,7 +232,10 @@ class CoverLetterAgent:
                 if not response or not response.strip():
                     raise SelectionError("LLM returned empty cover letter")
                 data = self._parse_response(response)
-                return self._build_content(data, content, parsed_jd, language, addressee)
+                cl_content = self._build_content(data, content, parsed_jd, language, addressee)
+                # Validate candidate claims in structured fields
+                cl_content = self._validate_claims(cl_content, content, parsed_jd)
+                return cl_content
             except SelectionError:
                 raise
             except Exception as exc:
@@ -223,6 +245,107 @@ class CoverLetterAgent:
                 raise SelectionError(f"Cover letter generation failed: {exc}") from exc
 
         raise SelectionError("Cover letter generation failed")  # pragma: no cover
+
+    def _validate_claims(
+        self,
+        cl: CoverLetterContent,
+        content: ResolvedContent,
+        parsed_jd: ParsedJD | None = None,
+    ) -> CoverLetterContent:
+        """Validate candidate claim-bearing fields against canonical evidence.
+
+        For each structured field (opening, body_paragraphs, motivation, closing),
+        check that protected entities (metrics, technologies, companies, roles,
+        dates) are grounded in the source content. Ungrounded fields are omitted
+        and recorded as grounding failures.
+        """
+        # Build canonical text from source content
+        canonical_parts: list[str] = []
+        for exp in content.experiences:
+            canonical_parts.append(exp.role)
+            canonical_parts.append(exp.company)
+            canonical_parts.extend(exp.bullets)
+            canonical_parts.extend(exp.keywords)
+        if content.skills:
+            for items in content.skills.values():
+                canonical_parts.extend(items)
+        if content.projects:
+            for proj in content.projects:
+                canonical_parts.append(proj.name)
+                canonical_parts.extend(proj.bullets)
+                if proj.tech_used:
+                    canonical_parts.append(proj.tech_used)
+        candidate_entities = self._guard._extract_entities(" ".join(canonical_parts))
+        allowed_by_cat: dict[str, set[str]] = {}
+        for text, cat in candidate_entities:
+            allowed_by_cat.setdefault(cat, set()).add(text.lower())
+
+        # The JD is evidence for statements about the advertised company, role,
+        # product, and stack. It is not candidate evidence and is therefore kept
+        # as a separate validation source.
+        if parsed_jd is not None:
+            jd_parts = [parsed_jd.title or "", parsed_jd.company or "", parsed_jd.raw_text]
+            jd_parts.extend(skill.name for skill in parsed_jd.required_skills)
+            jd_parts.extend(skill.name for skill in parsed_jd.preferred_skills)
+            jd_parts.extend(parsed_jd.industry_keywords)
+            for text, cat in self._guard._extract_entities(" ".join(jd_parts)):
+                allowed_by_cat.setdefault(cat, set()).add(text.lower())
+
+        fields_to_check = [
+            ("opening", cl.opening),
+            ("motivation", cl.motivation),
+            ("closing", cl.closing),
+        ]
+        for i, para in enumerate(cl.body_paragraphs):
+            fields_to_check.append((f"body_paragraphs[{i}]", para))
+
+        filtered_paras: list[str] = []
+        for label, text in fields_to_check:
+            if not text or not text.strip():
+                continue
+            entities = self._guard._extract_entities(text)
+            ungrounded: list[GroundingFailure] = []
+            for entity_text, cat in entities:
+                allowed = allowed_by_cat.get(cat, set())
+                if entity_text.lower() not in allowed:
+                    ungrounded.append(
+                        GroundingFailure(
+                            kind=f"invented_{cat.lower()}",
+                            category=cat,
+                            text=entity_text,
+                            source_bullet=text,
+                            message=f"Cover letter {label} contains ungrounded {cat}: {entity_text!r}",
+                        )
+                    )
+            if ungrounded:
+                self._grounding_failures.extend(ungrounded)
+                logger.warning(
+                    "Cover letter field '%s' has ungrounded claims; omitting", label
+                )
+                # Skip body_paragraphs items; clear opening/motivation/closing
+                if label.startswith("body_paragraphs"):
+                    continue  # skip this paragraph
+                if label == "opening":
+                    cl = cl.model_copy(update={"opening": ""})
+                elif label == "motivation":
+                    cl = cl.model_copy(update={"motivation": ""})
+                elif label == "closing":
+                    cl = cl.model_copy(update={"closing": ""})
+            else:
+                if label.startswith("body_paragraphs"):
+                    filtered_paras.append(text)
+
+        # Update body_paragraphs to only include validated ones
+        cl = cl.model_copy(update={"body_paragraphs": filtered_paras})
+
+        # Rebuild body from validated fields
+        parts = [
+            p for p in (cl.opening, *filtered_paras, cl.motivation, cl.closing) if p and p.strip()
+        ]
+        if parts:
+            cl = cl.model_copy(update={"body": "\n\n".join(parts)})
+
+        return cl
 
     def _parse_response(self, response: str) -> dict:
         """Parse the LLM response as JSON; fall back to plain prose.

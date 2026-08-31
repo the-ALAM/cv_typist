@@ -14,6 +14,7 @@ import logging
 from ..application.ports import LLMClientPort
 from ..domain.models import (
     ExperienceItem,
+    GroundingFailure,
     ParsedJD,
     ResolvedContent,
 )
@@ -49,11 +50,18 @@ class BulletEnhancer:
 
         enhancer = BulletEnhancer(llm=llm_client)
         enhanced = enhancer.enhance(content, parsed_jd)
+        failures = enhancer.grounding_failures  # structured failure data
     """
 
     def __init__(self, llm: LLMClientPort) -> None:
         self._llm = llm
         self._guard = GroundingGuard(llm=llm)
+        self._grounding_failures: list[GroundingFailure] = []
+
+    @property
+    def grounding_failures(self) -> list[GroundingFailure]:
+        """Return grounding failures collected during the last enhance() call."""
+        return list(self._grounding_failures)
 
     def enhance(
         self,
@@ -61,16 +69,19 @@ class BulletEnhancer:
         parsed_jd: ParsedJD | None = None,
     ) -> ResolvedContent:
         """Return content with enhanced bullets. Falls back to originals on failure."""
+        self._grounding_failures = []
         enhanced_experiences: list[ExperienceItem] = []
 
         for exp in content.experiences:
             new_bullets = self._enhance_bullets(exp, parsed_jd)
             if new_bullets is not None:
                 candidate = exp.model_copy(update={"bullets": new_bullets})
-                # Validate via GroundingGuard
-                if self._validate_grounding(exp, candidate):
+                # Validate via GroundingGuard with structured failures
+                is_valid, failures = self._validate_grounding_structured(exp, candidate)
+                if is_valid:
                     enhanced_experiences.append(candidate)
                 else:
+                    self._grounding_failures.extend(failures)
                     logger.warning(
                         "Enhanced bullets for %s failed grounding; keeping originals",
                         exp.id,
@@ -126,15 +137,33 @@ class BulletEnhancer:
 
     def _validate_grounding(self, original: ExperienceItem, enhanced: ExperienceItem) -> bool:
         """Check that enhanced bullets pass grounding validation."""
+        is_valid, _failures = self._validate_grounding_structured(original, enhanced)
+        return is_valid
+
+    def _validate_grounding_structured(
+        self, original: ExperienceItem, enhanced: ExperienceItem
+    ) -> tuple[bool, list[GroundingFailure]]:
+        """Check enhanced bullets and return structured failure data."""
+        all_failures: list[GroundingFailure] = []
         for orig_bullet, new_bullet in zip(original.bullets, enhanced.bullets, strict=True):
             if orig_bullet == new_bullet:
                 continue
             try:
-                is_valid, reason = self._guard.validate_bullet(orig_bullet, new_bullet)
+                is_valid, failures = self._guard.validate_bullet_structured(
+                    orig_bullet, new_bullet, experience_id=original.id
+                )
                 if not is_valid:
-                    logger.warning("Grounding check failed: %s", reason)
-                    return False
+                    all_failures.extend(failures)
             except Exception as exc:
                 logger.warning("Grounding check error: %s", exc)
-                return False
-        return True
+                all_failures.append(
+                    GroundingFailure(
+                        kind="grounding_check_error",
+                        category="UNKNOWN",
+                        text=orig_bullet,
+                        source_experience_id=original.id,
+                        source_bullet=orig_bullet,
+                        message=str(exc),
+                    )
+                )
+        return len(all_failures) == 0, all_failures

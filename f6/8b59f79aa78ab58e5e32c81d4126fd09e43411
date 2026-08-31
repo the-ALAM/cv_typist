@@ -1,0 +1,55 @@
+skills/application_reviewer.md
+  s_12ae25cabd251d::t_8d64bed1750eee 27-29
+README.md
+  s_0c4df30710f8ec::t_8357c8dc2c60e9 131-132,229
+  s_12ae25cabd251d::t_c7c657fefd51f8 398
+CLAUDE.md
+  s_12ae25cabd251d::t_c78b10fe7eb453 175,181
+  s_0c4df30710f8ec::t_82324f2a5981b7 165
+  s_12ae25cabd251d::t_a248b8313afbe5 272
+  s_12ae25cabd251d::t_41e641879e98f6 315
+  s_12ae25cabd251d::t_05e0628ce59713 336
+  s_12ae25cabd251d::t_7a70cc2a2fbb01 274
+  s_12ae25cabd251d::t_757613ad048777 254-257
+  s_12ae25cabd251d::t_9b5a4fb45b930a 280-296
+.memory/roadmap.md
+  s_0c4df30710f8ec::t_8357c8dc2c60e9 33
+docs/system-features.md
+  s_12ae25cabd251d::t_74235112d2f784 181-182
+  s_12ae25cabd251d::t_f97a054c1a1360 75-82
+  s_0c4df30710f8ec::t_82324f2a5981b7 56
+  s_0c4df30710f8ec::t_8357c8dc2c60e9 83
+.memory/architecture.md
+  s_0c4df30710f8ec::t_8357c8dc2c60e9 133,174-175
+skills/job_evaluation.md
+  s_12ae25cabd251d::t_ff5d53ccb0f6aa 91
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.0",
+  "base_commit_sha": "f68b59f79aa78ab58e5e32c81d4126fd09e43411",
+  "prompts": {},
+  "humans": {
+    "h_0e5a6b3101229c": {
+      "author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_0c4df30710f8ec": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_fa63b38b9ffeRDEz116kmMol9v",
+        "model": "gpt-5.6-luna"
+      },
+      "human_author": "the_alam <dev.alameldeen@gmail.com>"
+    },
+    "s_12ae25cabd251d": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_fa65f5750ffeXmwPA2TUpn3MEC",
+        "model": "mimo-v2.5-free"
+      },
+      "human_author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  }
+}

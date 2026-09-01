@@ -52,17 +52,32 @@ def rich_content() -> ResolvedContent:
 
 class TestHeuristicLoopVerification:
     def test_calls_verifier_with_pdf_and_expected_pages(
-        self, mock_renderer, mock_verifier, rich_content, tmp_work_dir,
+        self,
+        mock_renderer,
+        mock_verifier,
+        rich_content,
+        tmp_work_dir,
     ) -> None:
         loop = HeuristicLoop(renderer=mock_renderer, verifier=mock_verifier)
-        artifact = loop.run(rich_content, __import__("src.domain.models", fromlist=["TailoredConfig"]).TailoredConfig(max_pages=1), tmp_work_dir, jd_keywords=["Python"])
+        artifact = loop.run(
+            rich_content,
+            __import__("src.domain.models", fromlist=["TailoredConfig"]).TailoredConfig(
+                max_pages=1
+            ),
+            tmp_work_dir,
+            jd_keywords=["Python"],
+        )
         assert artifact.verification is not None
         args = mock_verifier.verify_pdf_output.call_args
         assert args.kwargs["expected_pages"] == 1
         assert args.kwargs["jd_keywords"] == ["Python"]
 
     def test_calls_verifier_with_content_context(
-        self, mock_renderer, mock_verifier, rich_content, tmp_work_dir,
+        self,
+        mock_renderer,
+        mock_verifier,
+        rich_content,
+        tmp_work_dir,
     ) -> None:
         from src.domain.models import TailoredConfig
 
@@ -76,7 +91,11 @@ class TestHeuristicLoopVerification:
         assert {"Python", "FastAPI", "Go", "PostgreSQL"} <= candidates
 
     def test_fallback_keywords_derived_from_content(
-        self, mock_renderer, mock_verifier, rich_content, tmp_work_dir,
+        self,
+        mock_renderer,
+        mock_verifier,
+        rich_content,
+        tmp_work_dir,
     ) -> None:
         from src.domain.models import TailoredConfig
 
@@ -88,7 +107,11 @@ class TestHeuristicLoopVerification:
         assert "Python" in names and "Go" in names
 
     def test_attaches_verification_and_warnings(
-        self, mock_renderer, mock_verifier, rich_content, tmp_work_dir,
+        self,
+        mock_renderer,
+        mock_verifier,
+        rich_content,
+        tmp_work_dir,
     ) -> None:
         from src.domain.models import TailoredConfig
 
@@ -100,7 +123,10 @@ class TestHeuristicLoopVerification:
         assert "pdftotext degraded" in artifact.warnings
 
     def test_no_verifier_skips_verification(
-        self, mock_renderer, rich_content, tmp_work_dir,
+        self,
+        mock_renderer,
+        rich_content,
+        tmp_work_dir,
     ) -> None:
         from src.domain.models import TailoredConfig
 
@@ -109,7 +135,11 @@ class TestHeuristicLoopVerification:
         assert artifact.verification is None
 
     def test_multiple_pages_still_verifies_final_pdf(
-        self, mock_renderer, mock_verifier, rich_content, tmp_work_dir,
+        self,
+        mock_renderer,
+        mock_verifier,
+        rich_content,
+        tmp_work_dir,
     ) -> None:
         from src.domain.models import TailoredConfig
 
@@ -123,7 +153,13 @@ class TestHeuristicLoopVerification:
 
 class TestAgenticLoopVerification:
     def test_calls_verifier_on_fit(
-        self, mock_renderer, mock_verifier, mock_advisor, mock_llm, rich_content, tmp_work_dir,
+        self,
+        mock_renderer,
+        mock_verifier,
+        mock_advisor,
+        mock_llm,
+        rich_content,
+        tmp_work_dir,
     ) -> None:
         mock_renderer.render.return_value = (b"%PDF", 1)
         loop = AgenticLoop(
@@ -132,12 +168,24 @@ class TestAgenticLoopVerification:
             llm=mock_llm,
             verifier=mock_verifier,
         )
-        artifact = loop.run(rich_content, __import__("src.domain.models", fromlist=["TailoredConfig"]).TailoredConfig(max_pages=1, agentic_loop=True), tmp_work_dir, jd_keywords=["Python"])
+        artifact = loop.run(
+            rich_content,
+            __import__("src.domain.models", fromlist=["TailoredConfig"]).TailoredConfig(
+                max_pages=1, agentic_loop=True
+            ),
+            tmp_work_dir,
+            jd_keywords=["Python"],
+        )
         assert artifact.verification is not None
         mock_verifier.verify_pdf_output.assert_called_once()
 
     def test_verifier_none_no_verification(
-        self, mock_renderer, mock_advisor, mock_llm, rich_content, tmp_work_dir,
+        self,
+        mock_renderer,
+        mock_advisor,
+        mock_llm,
+        rich_content,
+        tmp_work_dir,
     ) -> None:
         from src.domain.models import TailoredConfig
 
@@ -145,7 +193,9 @@ class TestAgenticLoopVerification:
         loop = AgenticLoop(
             renderer=mock_renderer, advisor=mock_advisor, llm=mock_llm, verifier=None
         )
-        artifact = loop.run(rich_content, TailoredConfig(max_pages=1, agentic_loop=True), tmp_work_dir)
+        artifact = loop.run(
+            rich_content, TailoredConfig(max_pages=1, agentic_loop=True), tmp_work_dir
+        )
         assert artifact.verification is None
 
 

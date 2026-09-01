@@ -26,8 +26,12 @@ def mock_llm() -> LLMClientPort:
 @pytest.fixture
 def sample_content() -> ResolvedContent:
     exp = ExperienceItem(
-        id="exp-1", role="Engineer", company="Co",
-        date="2024", bullets=["Did things"], priority=0.9,
+        id="exp-1",
+        role="Engineer",
+        company="Co",
+        date="2024",
+        bullets=["Did things"],
+        priority=0.9,
     )
     return ResolvedContent(
         experiences=[exp],
@@ -44,8 +48,11 @@ class TestLoopAdvisorSuggestions:
         )
         advisor = LoopAdvisor(llm=mock_llm)
         result = advisor.suggest_action(
-            content=sample_content, layout=LayoutParams(),
-            page_count=2, max_pages=1, actions_taken=[],
+            content=sample_content,
+            layout=LayoutParams(),
+            page_count=2,
+            max_pages=1,
+            actions_taken=[],
         )
         assert result == "spacing"
 
@@ -55,8 +62,11 @@ class TestLoopAdvisorSuggestions:
         )
         advisor = LoopAdvisor(llm=mock_llm)
         result = advisor.suggest_action(
-            content=sample_content, layout=LayoutParams(),
-            page_count=2, max_pages=1, actions_taken=[],
+            content=sample_content,
+            layout=LayoutParams(),
+            page_count=2,
+            max_pages=1,
+            actions_taken=[],
         )
         assert result == "font"
 
@@ -66,8 +76,11 @@ class TestLoopAdvisorSuggestions:
         )
         advisor = LoopAdvisor(llm=mock_llm)
         result = advisor.suggest_action(
-            content=sample_content, layout=LayoutParams(),
-            page_count=2, max_pages=1, actions_taken=[],
+            content=sample_content,
+            layout=LayoutParams(),
+            page_count=2,
+            max_pages=1,
+            actions_taken=[],
         )
         assert result == "rephrase_bullet"
 
@@ -77,8 +90,11 @@ class TestLoopAdvisorSuggestions:
         )
         advisor = LoopAdvisor(llm=mock_llm)
         result = advisor.suggest_action(
-            content=sample_content, layout=LayoutParams(),
-            page_count=2, max_pages=1, actions_taken=[],
+            content=sample_content,
+            layout=LayoutParams(),
+            page_count=2,
+            max_pages=1,
+            actions_taken=[],
         )
         assert result == "done"
 
@@ -89,8 +105,11 @@ class TestLoopAdvisorFallback:
         mock_llm.complete.side_effect = RuntimeError("LLM down")
         advisor = LoopAdvisor(llm=mock_llm)
         result = advisor.suggest_action(
-            content=sample_content, layout=LayoutParams(),
-            page_count=2, max_pages=1, actions_taken=[],
+            content=sample_content,
+            layout=LayoutParams(),
+            page_count=2,
+            max_pages=1,
+            actions_taken=[],
         )
         # With default layout (margin 36pt > 24pt), spacing should be suggested
         assert result == "spacing"
@@ -99,19 +118,23 @@ class TestLoopAdvisorFallback:
         mock_llm.complete.return_value = "not valid json"
         advisor = LoopAdvisor(llm=mock_llm)
         result = advisor.suggest_action(
-            content=sample_content, layout=LayoutParams(),
-            page_count=2, max_pages=1, actions_taken=[],
+            content=sample_content,
+            layout=LayoutParams(),
+            page_count=2,
+            max_pages=1,
+            actions_taken=[],
         )
         assert result in {"spacing", "font", "prune_section", "prune_experience", "done"}
 
     def test_fallback_on_invalid_action_name(self, mock_llm, sample_content):
-        mock_llm.complete.return_value = json.dumps(
-            {"action": "invalid_action", "reason": "test"}
-        )
+        mock_llm.complete.return_value = json.dumps({"action": "invalid_action", "reason": "test"})
         advisor = LoopAdvisor(llm=mock_llm)
         result = advisor.suggest_action(
-            content=sample_content, layout=LayoutParams(),
-            page_count=2, max_pages=1, actions_taken=[],
+            content=sample_content,
+            layout=LayoutParams(),
+            page_count=2,
+            max_pages=1,
+            actions_taken=[],
         )
         # Should return a valid fallback
         assert result in {"spacing", "font", "prune_section", "prune_experience", "done"}
@@ -125,15 +148,21 @@ class TestLoopAdvisorFallback:
         content = ResolvedContent(
             experiences=[
                 ExperienceItem(
-                    id="e", role="R", company="C", date="D",
-                    bullets=["b"], priority=0.5,
+                    id="e",
+                    role="R",
+                    company="C",
+                    date="D",
+                    bullets=["b"],
+                    priority=0.5,
                 ),
             ],
         )
         layout = LayoutParams(margin_pt=20.0, font_size_pt=8.5)
         result = advisor.suggest_action(
-            content=content, layout=layout,
-            page_count=2, max_pages=1,
+            content=content,
+            layout=layout,
+            page_count=2,
+            max_pages=1,
             actions_taken=["spacing"] * 3 + ["font"] * 4,
         )
         assert result == "done"

@@ -121,9 +121,7 @@ class TestPartialAndFailedRuns:
     def test_missing_companion_downgrades_to_partial(self, tmp_path: Path) -> None:
         # Gap report requested but artifact carries none.
         writer = RunArtifactWriter(tmp_path / "runs")
-        run = writer.write(
-            _package(requested_outputs=RequestedOutputs(gap_report=True))
-        )
+        run = writer.write(_package(requested_outputs=RequestedOutputs(gap_report=True)))
         assert run.status is RunStatus.PARTIAL
         assert "gap_report" in " ".join(run.errors)
         # CV still written — partial runs preserve successful files (AC #8).

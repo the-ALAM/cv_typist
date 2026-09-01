@@ -78,9 +78,7 @@ class TestLoadSkillPrompt:
         assert "entity" in prompt.lower() or "extract" in prompt.lower()
 
     def test_loads_keyword_optimizer(self):
-        prompt = load_skill_prompt(
-            "keyword_optimizer", "System Prompt (for bullet injection)"
-        )
+        prompt = load_skill_prompt("keyword_optimizer", "System Prompt (for bullet injection)")
         assert len(prompt) > 0
         assert "keyword" in prompt.lower()
 
@@ -98,7 +96,5 @@ class TestLoadSkillPromptOrDefault:
         assert result == "FALLBACK"
 
     def test_returns_default_when_section_missing(self):
-        result = load_skill_prompt_or_default(
-            "ingestion", "FALLBACK", "No Such Section"
-        )
+        result = load_skill_prompt_or_default("ingestion", "FALLBACK", "No Such Section")
         assert result == "FALLBACK"

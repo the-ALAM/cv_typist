@@ -199,16 +199,12 @@ class RunArtifactWriter:
                 )
             )
         except OSError as exc:
-            raise ArtifactWriteError(
-                f"Failed to stage run {package.run_id}: {exc}"
-            ) from exc
+            raise ArtifactWriteError(f"Failed to stage run {package.run_id}: {exc}") from exc
 
         try:
             # 1. Primary CV — failure makes the whole run FAILED.
             try:
-                outputs.append(
-                    self._write_file(tmp_dir, "cv.pdf", package.artifact.pdf_bytes)
-                )
+                outputs.append(self._write_file(tmp_dir, "cv.pdf", package.artifact.pdf_bytes))
             except OSError as exc:
                 raise ArtifactWriteError(
                     f"Failed to write cv.pdf for run {package.run_id}: {exc}"
@@ -240,9 +236,7 @@ class RunArtifactWriter:
                     self._write_file(
                         tmp_dir,
                         "verification.json",
-                        package.artifact.verification.model_dump_json(indent=2).encode(
-                            "utf-8"
-                        ),
+                        package.artifact.verification.model_dump_json(indent=2).encode("utf-8"),
                     )
                 )
 
@@ -275,9 +269,7 @@ class RunArtifactWriter:
                             )
                         )
                     elif package.artifact.cover_letter is not None:
-                        errors.append(
-                            "cover_letter.pdf missing: no rendered PDF bytes provided"
-                        )
+                        errors.append("cover_letter.pdf missing: no rendered PDF bytes provided")
                 except OSError as exc:
                     errors.append(f"cover_letter write failed: {exc}")
 
@@ -287,9 +279,7 @@ class RunArtifactWriter:
                         self._write_file(
                             tmp_dir,
                             "gap_report.md",
-                            render_gap_report_md(package.artifact.gap_report).encode(
-                                "utf-8"
-                            ),
+                            render_gap_report_md(package.artifact.gap_report).encode("utf-8"),
                         )
                     )
                 except OSError as exc:
@@ -324,9 +314,7 @@ class RunArtifactWriter:
                 updated_at=utc_now_iso(),
                 requested=package.requested_outputs,
                 outputs=outputs,
-                profile_sha256=_sha256_text(
-                    package.master.model_dump_json()
-                ),
+                profile_sha256=_sha256_text(package.master.model_dump_json()),
                 jd_sha256=_sha256_text(jd_text) if jd_text else None,
                 telemetry=package.telemetry,
                 selected_source_ids=[e.id for e in package.resolved_content.experiences]
@@ -344,9 +332,7 @@ class RunArtifactWriter:
                     w for w in warnings if "degraded" in w.lower() or "failed" in w.lower()
                 ],
             )
-            self._write_file(
-                tmp_dir, MANIFEST_NAME, run.model_dump_json(indent=2).encode("utf-8")
-            )
+            self._write_file(tmp_dir, MANIFEST_NAME, run.model_dump_json(indent=2).encode("utf-8"))
 
             # 6. Atomic finalize: rename temp → final. Same filesystem by
             # construction (both under runs_dir), so os.replace works.
@@ -363,9 +349,7 @@ class RunArtifactWriter:
             raise
         except OSError as exc:
             shutil.rmtree(tmp_dir, ignore_errors=True)
-            raise ArtifactWriteError(
-                f"Failed to finalize run {package.run_id}: {exc}"
-            ) from exc
+            raise ArtifactWriteError(f"Failed to finalize run {package.run_id}: {exc}") from exc
 
         return run.model_copy(update={"run_dir": str(final_dir)})
 
@@ -374,9 +358,7 @@ class RunArtifactWriter:
     def _write_file(self, run_dir: Path, name: str, data: bytes) -> OutputRecord:
         target = run_dir / name
         target.write_bytes(data)
-        return OutputRecord(
-            path=name, sha256=_sha256_bytes(data), bytes=len(data)
-        )
+        return OutputRecord(path=name, sha256=_sha256_bytes(data), bytes=len(data))
 
     def _missing_requested(
         self, package: RunPackage, outputs: list[OutputRecord], errors: list[str]
@@ -391,8 +373,10 @@ class RunArtifactWriter:
             and package.artifact.cover_letter is None
         ):
             missing.append("cover_letter.md")
-        if req.gap_report and "gap_report.md" not in written and not any(
-            "gap_report" in e for e in errors
+        if (
+            req.gap_report
+            and "gap_report.md" not in written
+            and not any("gap_report" in e for e in errors)
         ):
             missing.append("gap_report.md")
         if req.review_report and "review_report.md" not in written:

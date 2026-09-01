@@ -19,6 +19,7 @@ from src.domain.models import (
 
 # ── Shared fixtures ──────────────────────────────────────────────────────────
 
+
 @pytest.fixture
 def mock_llm() -> MagicMock:
     return MagicMock()
@@ -86,10 +87,10 @@ def sample_master() -> MasterExperience:
 
 # ── SummaryWriter ────────────────────────────────────────────────────────────
 
+
 class TestSummaryWriter:
     def test_generates_summary(
-        self, mock_llm: MagicMock, sample_content: ResolvedContent,
-        sample_parsed_jd: ParsedJD
+        self, mock_llm: MagicMock, sample_content: ResolvedContent, sample_parsed_jd: ParsedJD
     ) -> None:
         from src.infra.summary_writer import SummaryWriter
 
@@ -133,9 +134,12 @@ class TestSummaryWriter:
 
 # ── KeywordOptimizer ─────────────────────────────────────────────────────────
 
+
 class TestKeywordOptimizer:
     def test_reports_coverage(
-        self, mock_llm: MagicMock, sample_content: ResolvedContent,
+        self,
+        mock_llm: MagicMock,
+        sample_content: ResolvedContent,
         sample_parsed_jd: ParsedJD,
     ) -> None:
         from src.infra.keyword_optimizer import KeywordOptimizer
@@ -149,7 +153,9 @@ class TestKeywordOptimizer:
         assert isinstance(coverage.missing_keywords, list)
 
     def test_returns_content_unchanged_when_no_keywords(
-        self, mock_llm: MagicMock, sample_content: ResolvedContent,
+        self,
+        mock_llm: MagicMock,
+        sample_content: ResolvedContent,
     ) -> None:
         from src.infra.keyword_optimizer import KeywordOptimizer
 
@@ -161,7 +167,9 @@ class TestKeywordOptimizer:
         assert enhanced == sample_content
 
     def test_enhances_skills(
-        self, mock_llm: MagicMock, sample_content: ResolvedContent,
+        self,
+        mock_llm: MagicMock,
+        sample_content: ResolvedContent,
         sample_parsed_jd: ParsedJD,
     ) -> None:
         from src.infra.keyword_optimizer import KeywordOptimizer
@@ -174,6 +182,7 @@ class TestKeywordOptimizer:
 
 
 # ── TemplateSelector ─────────────────────────────────────────────────────────
+
 
 class TestTemplateSelector:
     def test_default_template(self) -> None:
@@ -219,9 +228,12 @@ class TestTemplateSelector:
 
 # ── CoverLetterAgent ────────────────────────────────────────────────────────
 
+
 class TestCoverLetterAgent:
     def test_generates_cover_letter(
-        self, mock_llm: MagicMock, sample_content: ResolvedContent,
+        self,
+        mock_llm: MagicMock,
+        sample_content: ResolvedContent,
         sample_parsed_jd: ParsedJD,
     ) -> None:
         from src.infra.cover_letter import CoverLetterAgent
@@ -238,7 +250,9 @@ class TestCoverLetterAgent:
         assert cover.role == "Senior Data Engineer"
 
     def test_generates_without_jd(
-        self, mock_llm: MagicMock, sample_content: ResolvedContent,
+        self,
+        mock_llm: MagicMock,
+        sample_content: ResolvedContent,
     ) -> None:
         from src.infra.cover_letter import CoverLetterAgent
 
@@ -250,7 +264,9 @@ class TestCoverLetterAgent:
         assert cover.company is None
 
     def test_raises_on_empty(
-        self, mock_llm: MagicMock, sample_content: ResolvedContent,
+        self,
+        mock_llm: MagicMock,
+        sample_content: ResolvedContent,
     ) -> None:
         from src.domain.exceptions import SelectionError
         from src.infra.cover_letter import CoverLetterAgent
@@ -263,19 +279,32 @@ class TestCoverLetterAgent:
 
 # ── GapAnalysisAgent ────────────────────────────────────────────────────────
 
+
 class TestGapAnalysisAgent:
     def test_analyzes_gaps(
-        self, mock_llm: MagicMock, sample_master: MasterExperience,
+        self,
+        mock_llm: MagicMock,
+        sample_master: MasterExperience,
         sample_parsed_jd: ParsedJD,
     ) -> None:
         from src.infra.gap_analysis import GapAnalysisAgent
 
-        mock_llm.complete.return_value = json.dumps([
-            {"requirement": "Python", "status": "matched",
-             "evidence": "Senior Engineer at Acme", "suggestion": None},
-            {"requirement": "Snowflake", "status": "unmatched",
-             "evidence": None, "suggestion": "Highlight cloud experience"},
-        ])
+        mock_llm.complete.return_value = json.dumps(
+            [
+                {
+                    "requirement": "Python",
+                    "status": "matched",
+                    "evidence": "Senior Engineer at Acme",
+                    "suggestion": None,
+                },
+                {
+                    "requirement": "Snowflake",
+                    "status": "unmatched",
+                    "evidence": None,
+                    "suggestion": "Highlight cloud experience",
+                },
+            ]
+        )
         agent = GapAnalysisAgent(llm=mock_llm)
         report = agent.analyze(sample_master, sample_parsed_jd)
 
@@ -285,7 +314,9 @@ class TestGapAnalysisAgent:
         assert report.overall_match_pct == 50.0
 
     def test_handles_llm_failure(
-        self, mock_llm: MagicMock, sample_master: MasterExperience,
+        self,
+        mock_llm: MagicMock,
+        sample_master: MasterExperience,
         sample_parsed_jd: ParsedJD,
     ) -> None:
         from src.infra.gap_analysis import GapAnalysisAgent
@@ -301,20 +332,28 @@ class TestGapAnalysisAgent:
 
 # ── BulletEnhancer ──────────────────────────────────────────────────────────
 
+
 class TestBulletEnhancer:
     def test_enhances_bullets(
-        self, mock_llm: MagicMock, sample_content: ResolvedContent,
+        self,
+        mock_llm: MagicMock,
+        sample_content: ResolvedContent,
     ) -> None:
         from src.infra.bullet_enhancer import BulletEnhancer
 
         # First call: enhancement, subsequent calls: grounding entity extraction
         mock_llm.complete.side_effect = [
-            json.dumps([
-                "Architected and deployed APIs serving 50k+ daily requests",
-                "Spearheaded a 5-person engineering team",
-            ]),
+            json.dumps(
+                [
+                    "Architected and deployed APIs serving 50k+ daily requests",
+                    "Spearheaded a 5-person engineering team",
+                ]
+            ),
             # Grounding calls (entity extraction)
-            '[]', '[]', '[]', '[]',
+            "[]",
+            "[]",
+            "[]",
+            "[]",
         ]
         enhancer = BulletEnhancer(llm=mock_llm)
         result = enhancer.enhance(sample_content)
@@ -324,7 +363,9 @@ class TestBulletEnhancer:
         assert len(result.experiences[0].bullets) == 2
 
     def test_keeps_originals_on_llm_failure(
-        self, mock_llm: MagicMock, sample_content: ResolvedContent,
+        self,
+        mock_llm: MagicMock,
+        sample_content: ResolvedContent,
     ) -> None:
         from src.infra.bullet_enhancer import BulletEnhancer
 
@@ -336,6 +377,7 @@ class TestBulletEnhancer:
 
 
 # ── SectionOrderer ──────────────────────────────────────────────────────────
+
 
 class TestSectionOrderer:
     def test_default_order(self) -> None:
@@ -389,9 +431,7 @@ class TestSectionOrderer:
 
         orderer = SectionOrderer()
         jd = ParsedJD(
-            required_skills=[
-                SkillRequirement(name=f"Tech{i}") for i in range(10)
-            ],
+            required_skills=[SkillRequirement(name=f"Tech{i}") for i in range(10)],
         )
         order = orderer.order(jd)
         assert order[0] == "skills"

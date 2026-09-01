@@ -94,9 +94,7 @@ class SummaryWriter:
             is_valid, failures = self._validate_summary(summary, content)
             if not is_valid:
                 self._grounding_failures.extend(failures)
-                logger.warning(
-                    "Summary failed grounding validation; omitting (fail closed)"
-                )
+                logger.warning("Summary failed grounding validation; omitting (fail closed)")
                 return None
 
             return summary

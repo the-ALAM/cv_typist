@@ -15,8 +15,12 @@ def _make_resolved() -> ResolvedContent:
     return ResolvedContent(
         experiences=[
             ExperienceItem(
-                id="exp-001", role="Engineer", company="Co",
-                date="2022", bullets=["Built APIs"], priority=0.8,
+                id="exp-001",
+                role="Engineer",
+                company="Co",
+                date="2022",
+                bullets=["Built APIs"],
+                priority=0.8,
             )
         ],
         job_description="Python engineer",
@@ -68,8 +72,12 @@ class TestContentCacheGetSet:
         r2 = ResolvedContent(
             experiences=[
                 ExperienceItem(
-                    id="exp-002", role="Senior", company="Co2",
-                    date="2023", bullets=["Led team"], priority=0.9,
+                    id="exp-002",
+                    role="Senior",
+                    company="Co2",
+                    date="2023",
+                    bullets=["Led team"],
+                    priority=0.9,
                 )
             ],
         )

@@ -112,7 +112,11 @@ def _default_fetch(url: str, timeout: float, max_bytes: int) -> _PageFetchResult
 
     if resp.status_code in (301, 302, 303, 307, 308):
         return _PageFetchResult(
-            False, resp.status_code, "", "redirect (not followed)", str(resp.headers.get("location", ""))
+            False,
+            resp.status_code,
+            "",
+            "redirect (not followed)",
+            str(resp.headers.get("location", "")),
         )
     if resp.status_code != 200:
         return _PageFetchResult(False, resp.status_code, "", f"http status {resp.status_code}")
@@ -245,7 +249,11 @@ class CompanyResearcher:
             # token (medica.com ~ "medica") or vice versa.
             registrable = domain.split(".")[0]
             registrable_token = re.sub(r"[^a-z0-9]", "", registrable)
-            if token and (token in registrable_token or registrable_token in token) and len(token) >= 3:
+            if (
+                token
+                and (token in registrable_token or registrable_token in token)
+                and len(token) >= 3
+            ):
                 return domain
         return ""
 
@@ -262,9 +270,7 @@ class CompanyResearcher:
         off-domain result aborts that attempt. All failures degrade to an
         empty-citation report (never invented facts).
         """
-        report = CompanyResearchReport(
-            company=company, official_domain=official_domain
-        )
+        report = CompanyResearchReport(company=company, official_domain=official_domain)
         if not official_domain or "." not in official_domain:
             report.notes.append("no official domain provided; no research performed")
             return report
@@ -291,9 +297,7 @@ class CompanyResearcher:
             text = html_to_text(result.text)
             title = _title_of(result.text, company)
             for quote in _quotes_from_text(text, kws):
-                report.citations.append(
-                    CompanyCitation(url=url, title=title, quote=quote[:300])
-                )
+                report.citations.append(CompanyCitation(url=url, title=title, quote=quote[:300]))
 
         if not report.has_citations and not report.attempts:
             report.notes.append("research produced no attempts")

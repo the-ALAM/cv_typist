@@ -50,9 +50,7 @@ class GateExpectation(BaseModel):
     @classmethod
     def _validate_gate(cls, value: str) -> str:
         if value not in KNOWN_GATES:
-            raise ValueError(
-                f"Unknown gate {value!r}; known gates: {sorted(KNOWN_GATES)}"
-            )
+            raise ValueError(f"Unknown gate {value!r}; known gates: {sorted(KNOWN_GATES)}")
         return value
 
 
@@ -110,10 +108,12 @@ class EvalScenario(BaseModel):
     def _validate_master(cls, value: MasterExperience) -> MasterExperience:
         # Profile-safety: synthetic fixtures must carry a PersonalInfo whose
         # email is clearly synthetic. Real PII must never enter the corpus.
-        if value.personal is not None and value.personal.email and "example.com" not in value.personal.email:
-            raise ValueError(
-                "Scenario fixtures must use example.com emails (synthetic data only)"
-            )
+        if (
+            value.personal is not None
+            and value.personal.email
+            and "example.com" not in value.personal.email
+        ):
+            raise ValueError("Scenario fixtures must use example.com emails (synthetic data only)")
         if not value.experiences:
             raise ValueError("Scenario needs at least one experience")
         return value

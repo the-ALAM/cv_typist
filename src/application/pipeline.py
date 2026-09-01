@@ -190,8 +190,7 @@ def serialize_review_draft(content: ResolvedContent) -> str:
 
     if content.skills:
         skill_lines = [
-            f"{category}: {', '.join(skills)}"
-            for category, skills in content.skills.items()
+            f"{category}: {', '.join(skills)}" for category, skills in content.skills.items()
         ]
         parts.append("SKILLS\n" + "\n".join(skill_lines))
 
@@ -204,10 +203,7 @@ def serialize_review_draft(content: ResolvedContent) -> str:
         parts.append("PROJECTS\n" + "\n".join(proj_lines))
 
     if content.education:
-        edu_lines = [
-            f"{edu.degree} | {edu.institution} | {edu.date}"
-            for edu in content.education
-        ]
+        edu_lines = [f"{edu.degree} | {edu.institution} | {edu.date}" for edu in content.education]
         parts.append("EDUCATION\n" + "\n".join(edu_lines))
 
     return "\n\n".join(parts)
@@ -224,13 +220,21 @@ def _cv_locations(content: ResolvedContent) -> list[tuple[str, str]]:
         for j, bullet in enumerate(exp.bullets):
             locations.append((f"experiences.{i}.bullets.{j}", bullet))
     for i, proj in enumerate(content.projects or []):
-        for field, value in (("name", proj.name), ("date", proj.date), ("tech_used", proj.tech_used)):
+        for field, value in (
+            ("name", proj.name),
+            ("date", proj.date),
+            ("tech_used", proj.tech_used),
+        ):
             if value:
                 locations.append((f"projects.{i}.{field}", value))
         for j, bullet in enumerate(proj.bullets):
             locations.append((f"projects.{i}.bullets.{j}", bullet))
     for i, edu in enumerate(content.education or []):
-        for field, value in (("institution", edu.institution), ("degree", edu.degree), ("date", edu.date)):
+        for field, value in (
+            ("institution", edu.institution),
+            ("degree", edu.degree),
+            ("date", edu.date),
+        ):
             locations.append((f"education.{i}.{field}", value))
     if content.skills:
         for category, skills in content.skills.items():
@@ -270,11 +274,7 @@ def _apply_cv_edit(
     edit: StructuredEdit,
 ) -> tuple[ResolvedContent | None, str | None]:
     """Apply a single 'cv' edit. Returns (new_content, note) or (None, note)."""
-    matches = [
-        (path, value)
-        for path, value in _cv_locations(content)
-        if edit.old_string in value
-    ]
+    matches = [(path, value) for path, value in _cv_locations(content) if edit.old_string in value]
     if not matches:
         return None, f"Skipped CV edit (unmatched): {edit.old_string[:40]!r}"
     if len(matches) > 1:
@@ -402,8 +402,7 @@ def apply_structured_edits(
         if edit.file == "cover_letter":
             if new_cl_body is None:
                 notes.append(
-                    f"Skipped cover-letter edit (no cover letter draft): "
-                    f"{edit.old_string[:40]!r}"
+                    f"Skipped cover-letter edit (no cover letter draft): {edit.old_string[:40]!r}"
                 )
                 continue
             count = new_cl_body.count(edit.old_string)
@@ -414,8 +413,7 @@ def apply_structured_edits(
             else:
                 new_cl_body = new_cl_body.replace(edit.old_string, edit.new_string)
                 notes.append(
-                    f"Applied cover-letter edit [{edit.reason.value}]: "
-                    f"{edit.old_string[:40]!r}"
+                    f"Applied cover-letter edit [{edit.reason.value}]: {edit.old_string[:40]!r}"
                 )
             continue
 
@@ -556,8 +554,12 @@ class Pipeline:
         phase_timings: dict[str, float] = {}
         try:
             artifact = self._run_instrumented(
-                master, job_description, config, tmp_dir,
-                profile_sources=profile_sources, as_of=as_of,
+                master,
+                job_description,
+                config,
+                tmp_dir,
+                profile_sources=profile_sources,
+                as_of=as_of,
                 phase_timings=phase_timings,
             )
         finally:
@@ -608,7 +610,10 @@ class Pipeline:
         if job_description and job_description.strip():
             # Parse JD if parser available
             if self._jd_parser is not None:
-                with _timed(timings, "parse_jd_ms"), p.phase("Parsing job description") if p is not None else _noop_phase():
+                with (
+                    _timed(timings, "parse_jd_ms"),
+                    p.phase("Parsing job description") if p is not None else _noop_phase(),
+                ):
                     try:
                         parsed_jd = self._jd_parser.parse(job_description.strip())
                         logger.info(
@@ -644,7 +649,12 @@ class Pipeline:
 
             if resolved is None:
                 # Specialist path: score and optionally rephrase
-                with _timed(timings, "selection_ms"), p.phase("Selecting and scoring experiences") if p is not None else _noop_phase():
+                with (
+                    _timed(timings, "selection_ms"),
+                    p.phase("Selecting and scoring experiences")
+                    if p is not None
+                    else _noop_phase(),
+                ):
                     resolved = self._resolve_with_ai(master, job_description.strip(), config)
         else:
             # Non-AI path: no JD provided (or empty/whitespace-only), sort by priority
@@ -692,8 +702,8 @@ class Pipeline:
         jd_keywords = None
         if parsed_jd is not None:
             jd_keywords = [
-                *( (skill.name, 1.0) for skill in parsed_jd.required_skills if skill.name ),
-                *( (skill.name, 0.5) for skill in parsed_jd.preferred_skills if skill.name ),
+                *((skill.name, 1.0) for skill in parsed_jd.required_skills if skill.name),
+                *((skill.name, 0.5) for skill in parsed_jd.preferred_skills if skill.name),
             ]
 
         with _timed(timings, "layout_ms"):
@@ -712,7 +722,10 @@ class Pipeline:
                 artifact = artifact.model_copy(update={"cover_letter": consolidated_cl})
                 logger.info("Cover letter from consolidated draft")
             elif self._cover_letter is not None:
-                with _timed(timings, "cover_letter_ms"), p.phase("Generating cover letter") if p is not None else _noop_phase():
+                with (
+                    _timed(timings, "cover_letter_ms"),
+                    p.phase("Generating cover letter") if p is not None else _noop_phase(),
+                ):
                     try:
                         cl = self._cover_letter.generate(resolved, parsed_jd)
                         artifact = artifact.model_copy(update={"cover_letter": cl})
@@ -742,12 +755,13 @@ class Pipeline:
             and parsed_jd is not None
             and profile_sources
         ):
-            with _timed(timings, "review_ms"), p.phase("Reviewing application draft") if p is not None else _noop_phase():
+            with (
+                _timed(timings, "review_ms"),
+                p.phase("Reviewing application draft") if p is not None else _noop_phase(),
+            ):
                 try:
                     cl_draft = (
-                        artifact.cover_letter.body
-                        if artifact.cover_letter is not None
-                        else None
+                        artifact.cover_letter.body if artifact.cover_letter is not None else None
                     )
                     feedback = self._reviewer.review(
                         cv_draft=serialize_review_draft(resolved),
@@ -785,9 +799,7 @@ class Pipeline:
 
                     artifact = artifact.model_copy(update={"review_feedback": feedback})
 
-                    extra_warnings = [
-                        note for note in notes if note.startswith("Skipped")
-                    ]
+                    extra_warnings = [note for note in notes if note.startswith("Skipped")]
                     if feedback.degraded:
                         extra_warnings.extend(feedback.warnings)
                     if extra_warnings:
@@ -808,14 +820,16 @@ class Pipeline:
                     logger.warning("Application review failed: %s", exc)
                     artifact = artifact.model_copy(
                         update={
-                            "warnings": artifact.warnings
-                            + [f"Application review failed: {exc}"]
+                            "warnings": artifact.warnings + [f"Application review failed: {exc}"]
                         }
                     )
 
         # Gap report
         if config.gap_report and self._gap_analysis is not None and parsed_jd is not None:
-            with _timed(timings, "gap_analysis_ms"), p.phase("Running gap analysis") if p is not None else _noop_phase():
+            with (
+                _timed(timings, "gap_analysis_ms"),
+                p.phase("Running gap analysis") if p is not None else _noop_phase(),
+            ):
                 try:
                     report = self._gap_analysis.analyze(master, parsed_jd)
                     artifact = artifact.model_copy(update={"gap_report": report})
@@ -830,9 +844,7 @@ class Pipeline:
         # exist in the master profile (deterministic check, never trusted
         # from the LLM), plus a code-built requirement→evidence mapping.
         master_ids = {e.id for e in master.experiences}
-        unknown_ids = [
-            eid for eid in (e.id for e in resolved.experiences) if eid not in master_ids
-        ]
+        unknown_ids = [eid for eid in (e.id for e in resolved.experiences) if eid not in master_ids]
         evidence_map = self._requirement_evidence_map(parsed_jd, resolved)
 
         used_jd_path = bool(job_description and job_description.strip())
@@ -1012,9 +1024,7 @@ class Pipeline:
         mapping: list[dict[str, object]] = []
         requirements = [
             (skill.name, "required") for skill in parsed_jd.required_skills if skill.name
-        ] + [
-            (skill.name, "preferred") for skill in parsed_jd.preferred_skills if skill.name
-        ]
+        ] + [(skill.name, "preferred") for skill in parsed_jd.preferred_skills if skill.name]
         for name, level in requirements:
             needle = name.lower()
             evidence: list[str] = []

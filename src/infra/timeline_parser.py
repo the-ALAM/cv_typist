@@ -32,10 +32,18 @@ from ..domain.timeline import (
 _MONTH_NAMES: dict[str, int] = {}
 for _i, (_full, _abbr) in enumerate(
     [
-        ("january", "jan"), ("february", "feb"), ("march", "mar"),
-        ("april", "apr"), ("may", "may"), ("june", "jun"),
-        ("july", "jul"), ("august", "aug"), ("september", "sep"),
-        ("october", "oct"), ("november", "nov"), ("december", "dec"),
+        ("january", "jan"),
+        ("february", "feb"),
+        ("march", "mar"),
+        ("april", "apr"),
+        ("may", "may"),
+        ("june", "jun"),
+        ("july", "jul"),
+        ("august", "aug"),
+        ("september", "sep"),
+        ("october", "oct"),
+        ("november", "nov"),
+        ("december", "dec"),
     ]
 ):
     _MONTH_NAMES[_full] = _i
@@ -50,8 +58,12 @@ for _i, (_full, _abbr) in enumerate(
         _MONTH_NAMES["juli"] = _i
 # Other German months (full names) share stems with English; add explicit ones.
 for _de, _idx in (
-    ("januar", 0), ("februar", 1), ("april", 3), ("august", 7),
-    ("oktober", 9), ("dezember", 11),
+    ("januar", 0),
+    ("februar", 1),
+    ("april", 3),
+    ("august", 7),
+    ("oktober", 9),
+    ("dezember", 11),
 ):
     _MONTH_NAMES[_de] = _idx
 
@@ -236,21 +248,15 @@ def normalize_employment(
         if interval is not None:
             record = record.model_copy(
                 update={
-                    "interval": interval.model_copy(
-                        update={"source_experience_id": exp.id}
-                    ),
-                    "warnings": [
-                        w.model_copy(update={"experience_id": exp.id}) for w in warns
-                    ],
+                    "interval": interval.model_copy(update={"source_experience_id": exp.id}),
+                    "warnings": [w.model_copy(update={"experience_id": exp.id}) for w in warns],
                 }
             )
         else:
             record = record.model_copy(
                 update={
                     "warnings": [
-                        w.model_copy(
-                            update={"experience_id": exp.id, "raw": exp.date}
-                        )
+                        w.model_copy(update={"experience_id": exp.id, "raw": exp.date})
                         for w in warns
                     ]
                 }

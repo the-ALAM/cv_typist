@@ -17,7 +17,9 @@ def _make_exp(
     bullets: list[str] | None = None,
 ) -> ExperienceItem:
     return ExperienceItem(
-        id=exp_id, role="Engineer", company="Acme Corp",
+        id=exp_id,
+        role="Engineer",
+        company="Acme Corp",
         date="2022-01 – 2024-01",
         bullets=bullets or ["Built scalable APIs in Python"],
         priority=0.8,
@@ -128,9 +130,11 @@ class TestGroundingGuardEntityExtraction:
 
     def test_llm_fallback_on_regex_failure(self) -> None:
         llm = MagicMock()
-        llm.complete.return_value = json.dumps([
-            {"text": "React", "category": "TECHNOLOGY"},
-        ])
+        llm.complete.return_value = json.dumps(
+            [
+                {"text": "React", "category": "TECHNOLOGY"},
+            ]
+        )
         guard = GroundingGuard(llm=llm)
         entities = guard._extract_entities("Built frontend with React")
         assert ("React", "TECHNOLOGY") in entities

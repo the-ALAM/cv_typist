@@ -49,9 +49,7 @@ class TestPipelineTelemetry:
         llm = _llm([json.dumps({"exp-001": 0.9})])
         pipeline = Pipeline(llm=llm, renderer=_renderer())
         with tempfile.TemporaryDirectory() as tmp:
-            artifact = pipeline.run(
-                _master(), "Senior engineer JD", TailoredConfig(), Path(tmp)
-            )
+            artifact = pipeline.run(_master(), "Senior engineer JD", TailoredConfig(), Path(tmp))
         assert artifact.telemetry is not None
         assert artifact.telemetry["llm_call_count"] >= 1
         assert len(artifact.telemetry["prompt_hashes"]) == artifact.telemetry["llm_call_count"]
@@ -64,9 +62,7 @@ class TestPipelineTelemetry:
         llm = _llm([json.dumps({"exp-001": 0.9})])
         pipeline = Pipeline(llm=llm, renderer=_renderer())
         with tempfile.TemporaryDirectory() as tmp:
-            artifact = pipeline.run(
-                _master(), "Senior engineer JD", TailoredConfig(), Path(tmp)
-            )
+            artifact = pipeline.run(_master(), "Senior engineer JD", TailoredConfig(), Path(tmp))
         t = artifact.telemetry
         assert t is not None
         assert t["model"] == "openai/test-model"
@@ -95,9 +91,7 @@ class TestPipelineTelemetry:
         llm = _llm([json.dumps({"exp-001": 0.9})])
         pipeline = Pipeline(llm=llm, renderer=_renderer())
         with tempfile.TemporaryDirectory() as tmp:
-            artifact = pipeline.run(
-                _master(), "Senior engineer JD", TailoredConfig(), Path(tmp)
-            )
+            artifact = pipeline.run(_master(), "Senior engineer JD", TailoredConfig(), Path(tmp))
         assert artifact.resolved_content is not None
         assert [e.id for e in artifact.resolved_content.experiences] == ["exp-001"]
         assert artifact.tailoring_plan is not None

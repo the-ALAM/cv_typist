@@ -63,9 +63,7 @@ def build_pdf(texts: list[str]) -> bytes:
     out += b"0000000000 65535 f \n"
     for off in offsets:
         out += f"{off:010d} 00000 n \n".encode()
-    out += (
-        f"trailer\n<< /Size {count} /Root 1 0 R >>\nstartxref\n{xref_pos}\n%%EOF\n".encode()
-    )
+    out += f"trailer\n<< /Size {count} /Root 1 0 R >>\nstartxref\n{xref_pos}\n%%EOF\n".encode()
     return bytes(out)
 
 
@@ -124,9 +122,7 @@ class TestContact:
         phone = "+49 30 1234 5678"
         contact = PersonalInfo(name="Hans", email="hans@example.com", phone=phone)
         text = f"Hans {phone} hans@example.com"
-        result = verify_pdf_output(
-            build_pdf([text]), expected_pages=1, contact=contact
-        )
+        result = verify_pdf_output(build_pdf([text]), expected_pages=1, contact=contact)
         check = next(c for c in result.checks if c.name == "contact")
         assert check.status == CheckStatus.PASSED
 
@@ -135,9 +131,7 @@ class TestContact:
         phone = "(555) 123-4567"
         contact = PersonalInfo(name="Jane", email="jane@example.com", phone=phone)
         text = f"Jane {phone} jane@example.com"
-        result = verify_pdf_output(
-            build_pdf([text]), expected_pages=1, contact=contact
-        )
+        result = verify_pdf_output(build_pdf([text]), expected_pages=1, contact=contact)
         check = next(c for c in result.checks if c.name == "contact")
         assert check.status == CheckStatus.PASSED
 
@@ -181,9 +175,7 @@ class TestReadingOrder:
 
 class TestTextIntegrity:
     def test_cid_marker_fails(self) -> None:
-        result = verify_pdf_output(
-            build_pdf(["Some (cid:12) glyph"]), expected_pages=1
-        )
+        result = verify_pdf_output(build_pdf(["Some (cid:12) glyph"]), expected_pages=1)
         check = next(c for c in result.checks if c.name == "text_integrity")
         assert check.status == CheckStatus.FAILED
 
@@ -194,9 +186,7 @@ class TestTextIntegrity:
             "src.infra.verifier._extract_with_pdftotext",
             lambda pdf: "Broken \ufffd char",
         )
-        result = verify_pdf_output(
-            build_pdf(["placeholder"]), expected_pages=1
-        )
+        result = verify_pdf_output(build_pdf(["placeholder"]), expected_pages=1)
         check = next(c for c in result.checks if c.name == "text_integrity")
         assert check.status == CheckStatus.FAILED
 
@@ -334,7 +324,8 @@ class TestTemplateRules:
 
     def test_required_rule_pass(self) -> None:
         result = verify_pdf_output(
-            build_pdf(["Typst bullet with matching font"]), expected_pages=1,
+            build_pdf(["Typst bullet with matching font"]),
+            expected_pages=1,
             template_manifest=self.MANIFEST,
         )
         by_name = {c.name: c.status for c in result.checks}
@@ -342,7 +333,8 @@ class TestTemplateRules:
 
     def test_required_rule_fail(self) -> None:
         result = verify_pdf_output(
-            build_pdf(["no required token here"]), expected_pages=1,
+            build_pdf(["no required token here"]),
+            expected_pages=1,
             template_manifest=self.MANIFEST,
         )
         by_name = {c.name: c.status for c in result.checks}
@@ -350,7 +342,8 @@ class TestTemplateRules:
 
     def test_absent_rule_pass(self) -> None:
         result = verify_pdf_output(
-            build_pdf(["clean text, no forbidden phrase"]), expected_pages=1,
+            build_pdf(["clean text, no forbidden phrase"]),
+            expected_pages=1,
             template_manifest=self.MANIFEST,
         )
         by_name = {c.name: c.status for c in result.checks}
@@ -358,7 +351,8 @@ class TestTemplateRules:
 
     def test_absent_rule_fail(self) -> None:
         result = verify_pdf_output(
-            build_pdf(["hidden links in this text"]), expected_pages=1,
+            build_pdf(["hidden links in this text"]),
+            expected_pages=1,
             template_manifest=self.MANIFEST,
         )
         by_name = {c.name: c.status for c in result.checks}
@@ -366,7 +360,8 @@ class TestTemplateRules:
 
     def test_advisory_rule_always_passes(self) -> None:
         result = verify_pdf_output(
-            build_pdf(["whatever"]), expected_pages=1,
+            build_pdf(["whatever"]),
+            expected_pages=1,
             template_manifest=self.MANIFEST,
         )
         by_name = {c.name: c.status for c in result.checks}
@@ -374,7 +369,8 @@ class TestTemplateRules:
 
     def test_regex_rule(self) -> None:
         result = verify_pdf_output(
-            build_pdf(["email: jane@example.com"]), expected_pages=1,
+            build_pdf(["email: jane@example.com"]),
+            expected_pages=1,
             template_manifest=self.MANIFEST,
         )
         by_name = {c.name: c.status for c in result.checks}
@@ -382,7 +378,8 @@ class TestTemplateRules:
 
     def test_known_pitfalls_present_fails(self) -> None:
         result = verify_pdf_output(
-            build_pdf(["orphaned entry titles need a hanging indent"]), expected_pages=1,
+            build_pdf(["orphaned entry titles need a hanging indent"]),
+            expected_pages=1,
             template_manifest=self.MANIFEST,
         )
         by_name = {c.name: c.status for c in result.checks}
@@ -390,7 +387,8 @@ class TestTemplateRules:
 
     def test_known_pitfalls_absent_passes(self) -> None:
         result = verify_pdf_output(
-            build_pdf(["clean well-formatted output"]), expected_pages=1,
+            build_pdf(["clean well-formatted output"]),
+            expected_pages=1,
             template_manifest=self.MANIFEST,
         )
         by_name = {c.name: c.status for c in result.checks}
@@ -403,6 +401,7 @@ class TestTemplateRules:
 
 
 # ── PdfVerifier port adapter ─────────────────────────────────────────────────
+
 
 class TestPdfVerifierAdapter:
     def test_delegates_to_function(self) -> None:

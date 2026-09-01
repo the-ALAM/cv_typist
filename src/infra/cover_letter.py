@@ -60,6 +60,7 @@ def _escape_paragraph(value: str) -> str:
         value = value.replace(char, replacement)
     return value
 
+
 # Company-specific statements that are not backed by the provided data carry
 # this literal marker until a CompanyResearcher agent can verify them.
 COMPANY_CLAIM_PLACEHOLDER = "[Company claim: verify independently]"
@@ -140,12 +141,12 @@ _FALLBACK_COVER_LETTER_PROMPT = (
     "key experiences and a job description.\n"
     "Write a tailored cover letter body in the language requested by the user.\n\n"
     "Return ONLY valid JSON with this schema:\n"
-    '{\n'
+    "{\n"
     '  "opening": "1-2 sentences expressing interest in the role and company. '
     'Hook with the task you can solve or a concrete connection, never a cliché.",\n'
     '  "body_paragraphs": [\n'
     '    "3-5 short paragraphs, each task-solving: a specific problem this role '
-    'faces plus the concrete evidence you bring, framed forward-looking (what you '
+    "faces plus the concrete evidence you bring, framed forward-looking (what you "
     'will do here, not a history of duties)."\n'
     "  ],\n"
     '  "motivation": "1-2 sentences on why this company, tied to signals in the '
@@ -351,9 +352,7 @@ class CoverLetterAgent:
                     )
             if ungrounded:
                 self._grounding_failures.extend(ungrounded)
-                logger.warning(
-                    "Cover letter field '%s' has ungrounded claims; omitting", label
-                )
+                logger.warning("Cover letter field '%s' has ungrounded claims; omitting", label)
                 # Skip body_paragraphs items; clear opening/motivation/closing
                 if label.startswith("body_paragraphs"):
                     continue  # skip this paragraph
@@ -396,9 +395,7 @@ class CoverLetterAgent:
                 return {"opening": paragraphs[0]}
             return {"opening": paragraphs[0], "body_paragraphs": paragraphs[1:]}
         if not isinstance(data, dict):
-            raise SelectionError(
-                f"Expected JSON object, got {type(data).__name__}"
-            )
+            raise SelectionError(f"Expected JSON object, got {type(data).__name__}")
         return data
 
     def _build_content(

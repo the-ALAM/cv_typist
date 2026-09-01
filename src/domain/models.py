@@ -382,11 +382,7 @@ class MasterEnvelope(BaseModel):
 
     @model_validator(mode="after")
     def _validate_provenance(self) -> MasterEnvelope:
-        bad = {
-            k: v
-            for k, v in self.provenance.items()
-            if v not in ALLOWED_PROVENANCE
-        }
+        bad = {k: v for k, v in self.provenance.items() if v not in ALLOWED_PROVENANCE}
         if bad:
             bad_preview = dict(list(bad.items())[:5])
             raise ValueError(

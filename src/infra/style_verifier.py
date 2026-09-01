@@ -238,9 +238,7 @@ def _check_company_claims(
 
 
 def _check_bullets(text: str) -> VerificationCheck:
-    bullet_lines = [
-        line for line in text.splitlines() if re.match(r"^\s*[-•*·]\s+", line)
-    ]
+    bullet_lines = [line for line in text.splitlines() if re.match(r"^\s*[-•*·]\s+", line)]
     if not bullet_lines:
         return VerificationCheck(
             name="style_bullets",
@@ -294,15 +292,37 @@ def _check_cover_letter_structure(text: str) -> VerificationCheck:
     # Check last few paragraphs for closing (template may add sign-off/author after body)
     closing_candidates = " ".join(_normalise(p) for p in paragraphs[-3:])
     opening_ok = any(
-        k in first for k in ("role", "position", "opportunity", "company", "apply", "excited", "writing")
+        k in first
+        for k in ("role", "position", "opportunity", "company", "apply", "excited", "writing")
     )
     motivation_ok = any(
         k in _normalise(text)
-        for k in ("why", "motivated", "inspired", "admire", "values", "mission", "culture", "focus", "interest", "match", "align", "drawn")
+        for k in (
+            "why",
+            "motivated",
+            "inspired",
+            "admire",
+            "values",
+            "mission",
+            "culture",
+            "focus",
+            "interest",
+            "match",
+            "align",
+            "drawn",
+        )
     )
     closing_ok = any(
         k in closing_candidates
-        for k in ("look forward", "thank you", "sincerely", "best regards", "would welcome", "eager to", "would love to")
+        for k in (
+            "look forward",
+            "thank you",
+            "sincerely",
+            "best regards",
+            "would welcome",
+            "eager to",
+            "would love to",
+        )
     )
     missing: list[str] = []
     if not opening_ok:

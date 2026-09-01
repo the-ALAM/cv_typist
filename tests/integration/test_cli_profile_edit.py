@@ -64,12 +64,11 @@ class TestProfileEditCommand:
         assert result.exit_code == 0
         assert "consistent" in result.output
 
-    def test_validate_warns_on_empty_bullets(
-        self, runner: CliRunner, profile_path: Path
-    ) -> None:
+    def test_validate_warns_on_empty_bullets(self, runner: CliRunner, profile_path: Path) -> None:
         env = load_master_envelope(profile_path)
         env.master_experience.experiences[0].bullets = []
         from src.infra.master_yaml import save_master_envelope
+
         save_master_envelope(env, profile_path)
         result = runner.invoke(app, ["profile-edit", "--profile", str(profile_path), "--validate"])
         assert result.exit_code == 1
@@ -78,7 +77,13 @@ class TestProfileEditCommand:
     def test_single_command_set(self, runner: CliRunner, profile_path: Path) -> None:
         result = runner.invoke(
             app,
-            ["profile-edit", "--profile", str(profile_path), "--command", "set identity.email x@y.com"],
+            [
+                "profile-edit",
+                "--profile",
+                str(profile_path),
+                "--command",
+                "set identity.email x@y.com",
+            ],
         )
         assert result.exit_code == 0
         envelope = load_master_envelope(profile_path)
@@ -100,9 +105,7 @@ class TestProfileEditCommand:
         envelope = load_master_envelope(profile_path)
         assert "Rust" in envelope.master_experience.skills["Languages"]
 
-    def test_single_command_add_experience(
-        self, runner: CliRunner, profile_path: Path
-    ) -> None:
+    def test_single_command_add_experience(self, runner: CliRunner, profile_path: Path) -> None:
         result = runner.invoke(
             app,
             [

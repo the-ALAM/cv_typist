@@ -58,7 +58,7 @@ _FALLBACK_EVALUATOR_PROMPT = (
     "experience, and — when available — their behavioral profile and career "
     "goals.\n\n"
     "Score the candidate on the FOUR weighted dimensions and return ONLY valid "
-    'JSON with this schema:\n{\n'
+    "JSON with this schema:\n{\n"
     '  "technical_skills": { "score": 0-100, "notes": "brief justification" },\n'
     '  "experience_match": { "score": 0-100, "notes": "brief justification" },\n'
     '  "behavioral_fit": { "score": 0-100, "notes": "brief justification" },\n'
@@ -199,9 +199,9 @@ class JobEvaluator:
         dimensions: list[DimensionScore] = []
 
         for name in _SCORED_DIMENSIONS:
-            context_missing = (
-                name == "behavioral_fit" and not behavioral_present
-            ) or (name == "career_alignment" and not career_present)
+            context_missing = (name == "behavioral_fit" and not behavioral_present) or (
+                name == "career_alignment" and not career_present
+            )
 
             if context_missing:
                 dimensions.append(
@@ -335,9 +335,7 @@ class JobEvaluator:
         """Deterministic Pass/Fail location assessment (advisory, not gated)."""
         text = jd_text.lower()
         deal_breakers = list(profile.deal_breakers) if profile else []
-        candidate_location = (
-            master.personal.location if master and master.personal else None
-        )
+        candidate_location = master.personal.location if master and master.personal else None
 
         if any(k in text for k in ("remote", "work from home", "100% wfh", "hybrid")):
             return LocationCheck(passed=True, note="Remote/hybrid opportunity")

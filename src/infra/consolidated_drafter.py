@@ -125,9 +125,7 @@ class ConsolidatedDrafter:
         if config.generate_cover_letter:
             cl = data.get("cover_letter")
             if isinstance(cl, dict) and self._cover_letter_ok(cl):
-                draft.cover_letter = self._build_cover_letter(
-                    cl, resolved, parsed_jd
-                )
+                draft.cover_letter = self._build_cover_letter(cl, resolved, parsed_jd)
             else:
                 warnings.append(
                     "Consolidated cover letter missing/invalid: falling back to specialist path"
@@ -255,7 +253,9 @@ class ConsolidatedDrafter:
                         f"Consolidated rephrase for {exp.id} dropped: bullet count mismatch"
                     )
                 else:
-                    candidate = exp.model_copy(update={"bullets": [str(b) for b in candidate_bullets]})
+                    candidate = exp.model_copy(
+                        update={"bullets": [str(b) for b in candidate_bullets]}
+                    )
                     source = MasterExperience(experiences=[source_map[exp.id]])
                     check = ResolvedContent(experiences=[candidate])
                     failures = self._guard.verify_collecting(check, source)
@@ -275,8 +275,12 @@ class ConsolidatedDrafter:
         if not isinstance(body, list) or not body:
             return False
         text = " ".join(
-            [str(cl.get("opening") or ""), *body, str(cl.get("motivation") or ""),
-             str(cl.get("closing") or "")]
+            [
+                str(cl.get("opening") or ""),
+                *body,
+                str(cl.get("motivation") or ""),
+                str(cl.get("closing") or ""),
+            ]
         )
         if _EM_DASH_RE.search(text):
             return False

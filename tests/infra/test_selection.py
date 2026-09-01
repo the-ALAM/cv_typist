@@ -34,12 +34,20 @@ class TestSelectionAgentInterface:
 class TestSelectionAgentScoring:
     def test_scores_all_items(self) -> None:
         exp1 = ExperienceItem(
-            id="exp-001", role="Engineer", company="Co",
-            date="2022", bullets=["Built APIs"], priority=0.9,
+            id="exp-001",
+            role="Engineer",
+            company="Co",
+            date="2022",
+            bullets=["Built APIs"],
+            priority=0.9,
         )
         exp2 = ExperienceItem(
-            id="exp-002", role="Intern", company="Co2",
-            date="2021", bullets=["Wrote tests"], priority=0.3,
+            id="exp-002",
+            role="Intern",
+            company="Co2",
+            date="2021",
+            bullets=["Wrote tests"],
+            priority=0.3,
         )
         master = _make_master(exp1, exp2)
         llm = _make_llm_with_scores({"exp-001": 0.95, "exp-002": 0.4})
@@ -51,12 +59,20 @@ class TestSelectionAgentScoring:
 
     def test_orders_by_score_descending(self) -> None:
         exp1 = ExperienceItem(
-            id="exp-001", role="Engineer", company="Co",
-            date="2022", bullets=["Built APIs"], priority=0.5,
+            id="exp-001",
+            role="Engineer",
+            company="Co",
+            date="2022",
+            bullets=["Built APIs"],
+            priority=0.5,
         )
         exp2 = ExperienceItem(
-            id="exp-002", role="Senior", company="Co2",
-            date="2023", bullets=["Led team"], priority=0.5,
+            id="exp-002",
+            role="Senior",
+            company="Co2",
+            date="2023",
+            bullets=["Led team"],
+            priority=0.5,
         )
         master = _make_master(exp1, exp2)
         llm = _make_llm_with_scores({"exp-001": 0.3, "exp-002": 0.9})
@@ -74,8 +90,12 @@ class TestSelectionAgentScoring:
         explicit degraded warning.
         """
         exp = ExperienceItem(
-            id="exp-001", role="Engineer", company="Co",
-            date="2022", bullets=["Built APIs"], priority=0.5,
+            id="exp-001",
+            role="Engineer",
+            company="Co",
+            date="2022",
+            bullets=["Built APIs"],
+            priority=0.5,
         )
         master = _make_master(exp)
         llm = MagicMock()
@@ -88,8 +108,12 @@ class TestSelectionAgentScoring:
 
     def test_clamps_scores_to_valid_range(self) -> None:
         exp = ExperienceItem(
-            id="exp-001", role="Engineer", company="Co",
-            date="2022", bullets=["Built APIs"], priority=0.5,
+            id="exp-001",
+            role="Engineer",
+            company="Co",
+            date="2022",
+            bullets=["Built APIs"],
+            priority=0.5,
         )
         master = _make_master(exp)
         llm = _make_llm_with_scores({"exp-001": 1.5})
@@ -102,8 +126,12 @@ class TestSelectionAgentRephrasing:
     def test_rephrasing_calls_llm_twice(self) -> None:
         """One call for scoring, one for rephrasing."""
         exp = ExperienceItem(
-            id="exp-001", role="Engineer", company="Co",
-            date="2022", bullets=["Built scalable APIs"], priority=0.5,
+            id="exp-001",
+            role="Engineer",
+            company="Co",
+            date="2022",
+            bullets=["Built scalable APIs"],
+            priority=0.5,
         )
         master = _make_master(exp)
         config = TailoredConfig(allow_rephrasing=True)
@@ -122,8 +150,12 @@ class TestSelectionAgentRephrasing:
 
     def test_rephrasing_disabled_no_extra_calls(self) -> None:
         exp = ExperienceItem(
-            id="exp-001", role="Engineer", company="Co",
-            date="2022", bullets=["Built APIs"], priority=0.5,
+            id="exp-001",
+            role="Engineer",
+            company="Co",
+            date="2022",
+            bullets=["Built APIs"],
+            priority=0.5,
         )
         master = _make_master(exp)
         config = TailoredConfig(allow_rephrasing=False)
@@ -134,8 +166,12 @@ class TestSelectionAgentRephrasing:
 
     def test_grounding_failure_keeps_original(self) -> None:
         exp = ExperienceItem(
-            id="exp-001", role="Engineer", company="Co",
-            date="2022", bullets=["Reduced latency by 30ms"], priority=0.5,
+            id="exp-001",
+            role="Engineer",
+            company="Co",
+            date="2022",
+            bullets=["Reduced latency by 30ms"],
+            priority=0.5,
         )
         master = _make_master(exp)
         config = TailoredConfig(allow_rephrasing=True)
@@ -159,12 +195,17 @@ class TestSelectionAgentRephrasing:
         from src.domain.models import PersonalInfo
 
         exp = ExperienceItem(
-            id="exp-001", role="Engineer", company="Co",
-            date="2022", bullets=["Built APIs"], priority=0.5,
+            id="exp-001",
+            role="Engineer",
+            company="Co",
+            date="2022",
+            bullets=["Built APIs"],
+            priority=0.5,
         )
         personal = PersonalInfo(name="Jordan", email="j@example.com")
         master = MasterExperience(
-            experiences=[exp], personal=personal,
+            experiences=[exp],
+            personal=personal,
             skills={"Languages": ["Python"]},
         )
         llm = _make_llm_with_scores({"exp-001": 0.8})

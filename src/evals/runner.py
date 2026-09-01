@@ -108,9 +108,7 @@ class EvalRunner:
         failed = [
             {
                 "scenario_id": r["scenario_id"],
-                "gates": [
-                    g for g in r["gates"] if not g["matches_expectation"]
-                ],
+                "gates": [g for g in r["gates"] if not g["matches_expectation"]],
             }
             for r in results
             if not r["ok"]
@@ -123,7 +121,6 @@ class EvalRunner:
             "scenarios": results,
             "failures": failed,
         }
-
 
     def _expected(self, scenario: EvalScenario, gate: str) -> GateExpectation:
         """The scenario's declared expectation for *gate* (default: pass)."""
@@ -155,7 +152,8 @@ class EvalRunner:
             actual = fact.total_months
             results.append(
                 GateResult(
-                    scenario.id, "timeline_total_months",
+                    scenario.id,
+                    "timeline_total_months",
                     passed=(exp is not None and actual == exp.total_months),
                     expected_pass=self._expected(scenario, "timeline_total_months").expect_pass,
                     expected_detail=None,
@@ -166,12 +164,11 @@ class EvalRunner:
             )
         if scenario.gate("timeline_warnings"):
             warned = len(fact.excluded_warnings)
-            expected_warned = (
-                scenario.timeline.excluded_with_warnings if scenario.timeline else 0
-            )
+            expected_warned = scenario.timeline.excluded_with_warnings if scenario.timeline else 0
             results.append(
                 GateResult(
-                    scenario.id, "timeline_warnings",
+                    scenario.id,
+                    "timeline_warnings",
                     passed=(warned == expected_warned),
                     expected_pass=self._expected(scenario, "timeline_warnings").expect_pass,
                     expected_detail=None,
@@ -191,7 +188,8 @@ class EvalRunner:
                 failures = self._guard.verify_collecting(content, master)
                 results.append(
                     GateResult(
-                        scenario.id, "grounding",
+                        scenario.id,
+                        "grounding",
                         passed=not failures,
                         expected_pass=self._expected(scenario, "grounding").expect_pass,
                         expected_detail=None,
@@ -211,7 +209,8 @@ class EvalRunner:
                 detail = "; ".join(f"{c.name}: {c.details}" for c in failed_checks) or "style clean"
                 results.append(
                     GateResult(
-                        scenario.id, "style",
+                        scenario.id,
+                        "style",
                         passed=not failed_checks,
                         expected_pass=self._expected(scenario, "style").expect_pass,
                         expected_detail=None,
@@ -248,7 +247,8 @@ class EvalRunner:
                 detail = "; ".join(f"{c.name}: {c.details}" for c in failed) or "all checks passed"
                 results.append(
                     GateResult(
-                        scenario.id, "pdf_verification",
+                        scenario.id,
+                        "pdf_verification",
                         passed=not failed,
                         expected_pass=self._expected(scenario, "pdf_verification").expect_pass,
                         expected_detail=None,
@@ -259,14 +259,13 @@ class EvalRunner:
                 # Contact-skip expectation: the contact check must be SKIPPED
                 # (no data), not silently failed or passed — honest no-data
                 # behavior is part of the contract.
-                contact_check = next(
-                    (c for c in verification.checks if c.name == "contact"), None
-                )
+                contact_check = next((c for c in verification.checks if c.name == "contact"), None)
                 if scenario.gate("pdf_verification_contact_skipped"):
                     skipped = contact_check is not None and contact_check.status.value == "skipped"
                     results.append(
                         GateResult(
-                            scenario.id, "pdf_verification_contact_skipped",
+                            scenario.id,
+                            "pdf_verification_contact_skipped",
                             passed=skipped,
                             expected_pass=self._expected(
                                 scenario, "pdf_verification_contact_skipped"
@@ -281,9 +280,7 @@ class EvalRunner:
             if scenario.gate("artifact_manifest") or scenario.gate(
                 "artifact_manifest_degradation_recorded"
             ):
-                results.append(
-                    self._manifest_gate(scenario, content, artifact, master)
-                )
+                results.append(self._manifest_gate(scenario, content, artifact, master))
                 if scenario.gate("artifact_manifest_degradation_recorded"):
                     results.append(
                         self._manifest_degradation_gate(scenario, content, artifact, master)
@@ -368,7 +365,8 @@ class EvalRunner:
             f"outputs={len(manifest.get('outputs', []))}"
         )
         return GateResult(
-            scenario.id, "artifact_manifest",
+            scenario.id,
+            "artifact_manifest",
             passed=passed,
             expected_pass=self._expected(scenario, "artifact_manifest").expect_pass,
             expected_detail=None,
@@ -389,11 +387,10 @@ class EvalRunner:
             (Path(run.run_dir) / "generation_manifest.json").read_text(encoding="utf-8")
         )
         degradation = manifest.get("degradation") or []
-        passed = bool(degradation) and any(
-            "Degraded run" in d for d in degradation
-        )
+        passed = bool(degradation) and any("Degraded run" in d for d in degradation)
         return GateResult(
-            scenario.id, "artifact_manifest_degradation_recorded",
+            scenario.id,
+            "artifact_manifest_degradation_recorded",
             passed=passed,
             expected_pass=self._expected(
                 scenario, "artifact_manifest_degradation_recorded"
@@ -428,7 +425,9 @@ def render_markdown_report(json_report: dict[str, Any]) -> str:
     """Concise Markdown summary of a corpus run (AC #5)."""
     lines = ["# Evaluation Corpus Report", ""]
     status = "ALL GREEN" if json_report["all_green"] else "FAILURES"
-    lines.append(f"**Result: {status}** — {json_report['passed']}/{json_report['total']} scenarios OK")
+    lines.append(
+        f"**Result: {status}** — {json_report['passed']}/{json_report['total']} scenarios OK"
+    )
     lines.append("")
     for scenario in json_report["scenarios"]:
         icon = "✅" if scenario["ok"] else "❌"

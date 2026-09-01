@@ -23,22 +23,32 @@ from src.domain.models import ExperienceItem, ResolvedContent, TailoredConfig
 class TestPhase2HeuristicLoop:
     def test_loop_class_importable(self) -> None:
         from src.application.loop import HeuristicLoop
+
         assert HeuristicLoop is not None
 
     def test_layout_error_importable(self) -> None:
         from src.domain.exceptions import LayoutError
+
         assert LayoutError is not None
 
-    def test_loop_fits_content_already_one_page(self, mock_renderer, sample_resolved, default_config, tmp_work_dir) -> None:
+    def test_loop_fits_content_already_one_page(
+        self, mock_renderer, sample_resolved, default_config, tmp_work_dir
+    ) -> None:
         mock_renderer.render.return_value = (b"%PDF", 1)
-        artifact = HeuristicLoop(renderer=mock_renderer).run(sample_resolved, default_config, tmp_work_dir)
+        artifact = HeuristicLoop(renderer=mock_renderer).run(
+            sample_resolved, default_config, tmp_work_dir
+        )
         assert artifact.action_log == []
         assert artifact.final_page_count == 1
 
-    def test_loop_reduces_spacing_before_font(self, mock_renderer_2pages, sample_resolved, tmp_work_dir) -> None:
+    def test_loop_reduces_spacing_before_font(
+        self, mock_renderer_2pages, sample_resolved, tmp_work_dir
+    ) -> None:
         mock_renderer_2pages.render.side_effect = [(b"%PDF", 2)] * 4 + [(b"%PDF", 1)]
         config = TailoredConfig(max_pages=1, min_font_size_pt=8.5)
-        artifact = HeuristicLoop(renderer=mock_renderer_2pages).run(sample_resolved, config, tmp_work_dir)
+        artifact = HeuristicLoop(renderer=mock_renderer_2pages).run(
+            sample_resolved, config, tmp_work_dir
+        )
         kinds = [a["kind"] for a in artifact.action_log]
         spacing_indices = [i for i, k in enumerate(kinds) if k == "spacing"]
         font_indices = [i for i, k in enumerate(kinds) if k == "font"]
@@ -46,7 +56,9 @@ class TestPhase2HeuristicLoop:
             assert max(spacing_indices) < min(font_indices)
 
     def test_loop_raises_layout_error_when_exhausted(self, tmp_work_dir) -> None:
-        exp = ExperienceItem(id="only", role="R", company="C", date="2024", bullets=["b"], priority=1.0)
+        exp = ExperienceItem(
+            id="only", role="R", company="C", date="2024", bullets=["b"], priority=1.0
+        )
         content = ResolvedContent(experiences=[exp])
         renderer = MagicMock(spec=RendererPort)
         renderer.render.return_value = (b"%PDF", 3)

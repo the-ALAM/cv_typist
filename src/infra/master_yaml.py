@@ -214,9 +214,17 @@ def migrate_legacy_markdown(md_path: Path, yaml_path: Path) -> MasterEnvelope:
         provenance={fact.path: fact.source for fact in profile.facts},
         master_experience=profile.master,
         # CandidateProfile-level fields
-        certifications=[{"title": c.title, "details": c.details, "source": c.source} for c in profile.certifications],
-        publications=[{"title": c.title, "details": c.details, "source": c.source} for c in profile.publications],
-        awards=[{"title": c.title, "details": c.details, "source": c.source} for c in profile.awards],
+        certifications=[
+            {"title": c.title, "details": c.details, "source": c.source}
+            for c in profile.certifications
+        ],
+        publications=[
+            {"title": c.title, "details": c.details, "source": c.source}
+            for c in profile.publications
+        ],
+        awards=[
+            {"title": c.title, "details": c.details, "source": c.source} for c in profile.awards
+        ],
         behavioral_profile_ref=profile.behavioral_profile_ref,
         behavioral_notes=profile.behavioral_notes,
         career_goals=profile.career_goals,

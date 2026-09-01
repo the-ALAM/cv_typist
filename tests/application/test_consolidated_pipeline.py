@@ -19,12 +19,20 @@ from src.domain.models import (
 
 def _master() -> MasterExperience:
     e1 = ExperienceItem(
-        id="exp-1", role="Backend Engineer", company="Acme",
-        date="2021-01 - 2023-06", bullets=["Built Python services"], priority=0.9,
+        id="exp-1",
+        role="Backend Engineer",
+        company="Acme",
+        date="2021-01 - 2023-06",
+        bullets=["Built Python services"],
+        priority=0.9,
     )
     e2 = ExperienceItem(
-        id="exp-2", role="Data Engineer", company="Beta",
-        date="2020-01 - 2021-01", bullets=["Built Spark pipelines"], priority=0.6,
+        id="exp-2",
+        role="Data Engineer",
+        company="Beta",
+        date="2020-01 - 2021-01",
+        bullets=["Built Spark pipelines"],
+        priority=0.6,
     )
     return MasterExperience(
         experiences=[e1, e2],
@@ -78,9 +86,7 @@ class TestConsolidatedWiring:
         drafter = _StubDrafter("valid", llm)
         pipeline = Pipeline(llm=llm, renderer=_renderer(), consolidated_drafter=drafter)
         with tempfile.TemporaryDirectory() as tmp:
-            artifact = pipeline.run(
-                _master(), "Senior Python JD", TailoredConfig(), Path(tmp)
-            )
+            artifact = pipeline.run(_master(), "Senior Python JD", TailoredConfig(), Path(tmp))
         assert drafter.calls == 1
         # Tailoring plan records the source
         assert artifact.tailoring_plan["source"] == "consolidated"
@@ -96,9 +102,7 @@ class TestConsolidatedWiring:
         drafter = _StubDrafter("raise", llm)
         pipeline = Pipeline(llm=llm, renderer=_renderer(), consolidated_drafter=drafter)
         with tempfile.TemporaryDirectory() as tmp:
-            artifact = pipeline.run(
-                _master(), "Senior Python JD", TailoredConfig(), Path(tmp)
-            )
+            artifact = pipeline.run(_master(), "Senior Python JD", TailoredConfig(), Path(tmp))
         assert drafter.calls == 1  # tried once
         # Specialist selection ran (exactly 1 selection LLM call after the
         # stub drafter's own zero)
@@ -112,8 +116,10 @@ class TestConsolidatedWiring:
         pipeline = Pipeline(llm=llm, renderer=_renderer(), consolidated_drafter=drafter)
         with tempfile.TemporaryDirectory() as tmp:
             artifact = pipeline.run(
-                _master(), "Senior Python JD",
-                TailoredConfig(consolidated_drafting=False), Path(tmp),
+                _master(),
+                "Senior Python JD",
+                TailoredConfig(consolidated_drafting=False),
+                Path(tmp),
             )
         assert drafter.calls == 0
         assert artifact.tailoring_plan["source"] == "specialists"
@@ -121,9 +127,7 @@ class TestConsolidatedWiring:
     def test_no_drafter_attached_uses_specialists(self, tmp_path: Path) -> None:
         pipeline = Pipeline(llm=_llm(), renderer=_renderer())
         with tempfile.TemporaryDirectory() as tmp:
-            artifact = pipeline.run(
-                _master(), "Senior Python JD", TailoredConfig(), Path(tmp)
-            )
+            artifact = pipeline.run(_master(), "Senior Python JD", TailoredConfig(), Path(tmp))
         assert artifact.tailoring_plan["source"] == "specialists"
 
     def test_unknown_selected_ids_detected_in_plan(self, tmp_path: Path) -> None:
@@ -134,9 +138,7 @@ class TestConsolidatedWiring:
         drafter = _StubDrafter("valid", llm)
         pipeline = Pipeline(llm=llm, renderer=_renderer(), consolidated_drafter=drafter)
         with tempfile.TemporaryDirectory() as tmp:
-            artifact = pipeline.run(
-                _master(), "Senior Python JD", TailoredConfig(), Path(tmp)
-            )
+            artifact = pipeline.run(_master(), "Senior Python JD", TailoredConfig(), Path(tmp))
         # exp-2/exp-1 both exist → no unknowns
         assert artifact.tailoring_plan["unknown_selected_ids"] == []
 
@@ -148,7 +150,8 @@ class TestConsolidatedWiring:
         pipeline = Pipeline(llm=llm, renderer=_renderer(), consolidated_drafter=drafter)
 
         parsed = ParsedJD(
-            title="Senior Engineer", company="ExampleCorp",
+            title="Senior Engineer",
+            company="ExampleCorp",
             required_skills=[SkillRequirement(name="Python")],
             preferred_skills=[SkillRequirement(name="Spark", required=False)],
         )
@@ -157,9 +160,7 @@ class TestConsolidatedWiring:
         pipeline.attach_agents(jd_parser=jd_parser)
 
         with tempfile.TemporaryDirectory() as tmp:
-            artifact = pipeline.run(
-                _master(), "Senior Python JD", TailoredConfig(), Path(tmp)
-            )
+            artifact = pipeline.run(_master(), "Senior Python JD", TailoredConfig(), Path(tmp))
         ev = artifact.tailoring_plan["requirement_evidence"]
         by_req = {e["requirement"]: e for e in ev}
         # exp-1's bullet mentions Python; exp-2's mentions Spark.

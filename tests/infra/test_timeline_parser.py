@@ -30,9 +30,7 @@ class TestParseDateRange:
             ("2021-01 - Present", 2021 * 12, 2026 * 12 + 8, "month"),
         ],
     )
-    def test_supported_formats(
-        self, raw: str, start: int, end: int, precision: str
-    ) -> None:
+    def test_supported_formats(self, raw: str, start: int, end: int, precision: str) -> None:
         interval, warnings = parse_date_range(raw, AS_OF)
         assert interval is not None, f"failed to parse {raw!r}: {warnings}"
         assert interval.start == start

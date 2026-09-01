@@ -73,9 +73,7 @@ def sanitize_and_validate_jd(text: str, *, chars_used: int | None = None) -> JDI
         )
     if chars_used is not None and chars_used + len(clean) > MAX_JD_CHARS:
         return JDIngestionResult(
-            error=_ERROR_VALIDATION.format(
-                chars=chars_used + len(clean), limit=MAX_JD_CHARS
-            ),
+            error=_ERROR_VALIDATION.format(chars=chars_used + len(clean), limit=MAX_JD_CHARS),
             chars=chars_used + len(clean),
         )
     return JDIngestionResult(text=clean, chars=len(clean))
@@ -103,9 +101,7 @@ def classify_document(filename: str | None, size_bytes: int) -> JDIngestionResul
             bytes_size=size_bytes,
             filename=name,
         )
-    return JDIngestionResult(
-        text="", filename=name, bytes_size=size_bytes, supported=True, chars=0
-    )
+    return JDIngestionResult(text="", filename=name, bytes_size=size_bytes, supported=True, chars=0)
 
 
 def format_upload_feedback(result: JDIngestionResult, text: str) -> str:

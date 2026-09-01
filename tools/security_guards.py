@@ -58,7 +58,10 @@ NETWORK_PATTERNS: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"\bimport\s+httpx\b"), "import httpx"),
     (re.compile(r"\b(?:import|from)\s+urllib"), "import/from urllib"),
     (re.compile(r"\brequests\.(?:get|post|put|delete|patch|request)\s*\("), "requests.*("),
-    (re.compile(r"\bhttpx\.(?:get|post|put|delete|patch|stream|Client|AsyncClient)\s*\("), "httpx.*("),
+    (
+        re.compile(r"\bhttpx\.(?:get|post|put|delete|patch|stream|Client|AsyncClient)\s*\("),
+        "httpx.*(",
+    ),
     (re.compile(r"\bcurl\s+(?:-[^\s]+)?\s*(?:https?|ftp)://"), "curl <url>"),
     (re.compile(r"\bfetch\s*\("), "fetch("),
     (re.compile(r"\bwebsocket\s*\("), "websocket("),
@@ -66,7 +69,12 @@ NETWORK_PATTERNS: list[tuple[re.Pattern[str], str]] = [
 
 # File writes outside the dir (path traversal).
 WRITE_PATTERNS: list[tuple[re.Pattern[str], str]] = [
-    (re.compile(r"\bopen\s*\([^)]*(?:['\"][wa][b+]?['\"]|['\"][^'\"]*['\"]\s*,\s*['\"][wa])\s*\)"), "open(..., w/a)"),
+    (
+        re.compile(
+            r"\bopen\s*\([^)]*(?:['\"][wa][b+]?['\"]|['\"][^'\"]*['\"]\s*,\s*['\"][wa])\s*\)"
+        ),
+        "open(..., w/a)",
+    ),
     (re.compile(r"\.write_text\s*\("), ".write_text("),
     (re.compile(r"\.write_bytes\s*\("), ".write_bytes("),
     (re.compile(r"\bos\.remove\s*\("), "os.remove("),
@@ -129,7 +137,10 @@ def check_skills_templates() -> None:
         for path in sorted(base.rglob("*")):
             if not path.is_file():
                 continue
-            if any(part == ".git" or part == "__pycache__" or part == "node_modules" for part in path.parts):
+            if any(
+                part == ".git" or part == "__pycache__" or part == "node_modules"
+                for part in path.parts
+            ):
                 continue
             found_any = True
             _scan_file(path)
@@ -171,9 +182,7 @@ def _scan_file(path: Path) -> None:
 
 
 def check_package_manifests() -> None:
-    manifests = [
-        p for p in ROOT.glob("**/package.json") if "node_modules" not in p.parts
-    ]
+    manifests = [p for p in ROOT.glob("**/package.json") if "node_modules" not in p.parts]
     if not manifests:
         print("note: no **/package.json manifests found to scan")
     for manifest in manifests:

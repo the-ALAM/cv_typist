@@ -77,7 +77,8 @@ class KeywordOptimizer:
         # Audit current coverage using word-boundary matching
         cv_text = self._extract_cv_text(content)
         missing = [
-            k for k in jd_keywords
+            k
+            for k in jd_keywords
             if not _re.search(r"\b" + _re.escape(k) + r"\b", cv_text, _re.IGNORECASE)
         ]
 
@@ -97,11 +98,13 @@ class KeywordOptimizer:
         # Recalculate coverage after enhancement using word-boundary matching
         new_cv_text = self._extract_cv_text(enhanced_content)
         final_matched = [
-            k for k in jd_keywords
+            k
+            for k in jd_keywords
             if _re.search(r"\b" + _re.escape(k) + r"\b", new_cv_text, _re.IGNORECASE)
         ]
         final_missing = [
-            k for k in jd_keywords
+            k
+            for k in jd_keywords
             if not _re.search(r"\b" + _re.escape(k) + r"\b", new_cv_text, _re.IGNORECASE)
         ]
         final_pct = (len(final_matched) / len(jd_keywords) * 100) if jd_keywords else 100.0
@@ -113,9 +116,7 @@ class KeywordOptimizer:
         )
         return enhanced_content, coverage
 
-    def _find_evidenced_keywords(
-        self, keywords: list[str], master: MasterExperience
-    ) -> list[str]:
+    def _find_evidenced_keywords(self, keywords: list[str], master: MasterExperience) -> list[str]:
         """Return only keywords that have evidence in the master experience.
 
         A keyword is evidenced if it appears as a whole word in any experience's

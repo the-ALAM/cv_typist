@@ -62,21 +62,35 @@ class TestExperienceItem:
     def test_priority_bounds(self) -> None:
         with pytest.raises(ValidationError):
             ExperienceItem(
-                id="e1", role="SWE", company="C", date="2024",
-                bullets=["x"], keywords=[], priority=1.5,
+                id="e1",
+                role="SWE",
+                company="C",
+                date="2024",
+                bullets=["x"],
+                keywords=[],
+                priority=1.5,
             )
 
     def test_match_score_optional(self) -> None:
         item = ExperienceItem(
-            id="e1", role="SWE", company="C", date="2024",
-            bullets=["x"], keywords=[], priority=0.5,
+            id="e1",
+            role="SWE",
+            company="C",
+            date="2024",
+            bullets=["x"],
+            keywords=[],
+            priority=0.5,
         )
         assert item.match_score is None
 
     def test_keywords_default_empty(self) -> None:
         item = ExperienceItem(
-            id="e1", role="SWE", company="C", date="2024",
-            bullets=["x"], priority=0.5,
+            id="e1",
+            role="SWE",
+            company="C",
+            date="2024",
+            bullets=["x"],
+            priority=0.5,
         )
         assert item.keywords == []
 
@@ -91,8 +105,13 @@ class TestMasterExperience:
 
     def test_unique_ids_enforced(self) -> None:
         item = ExperienceItem(
-            id="e1", role="SWE", company="C", date="2024",
-            bullets=["x"], keywords=[], priority=0.5,
+            id="e1",
+            role="SWE",
+            company="C",
+            date="2024",
+            bullets=["x"],
+            keywords=[],
+            priority=0.5,
         )
         with pytest.raises(ValidationError, match="unique"):
             MasterExperience(experiences=[item, item])
@@ -159,13 +178,22 @@ class TestGenerationArtifact:
 class TestGenerationState:
     def _make_state(self, page_count: int = 2) -> GenerationState:
         content = ResolvedContent(
-            experiences=[ExperienceItem(
-                id="e1", role="SWE", company="Corp", date="2024",
-                bullets=["Did stuff"], keywords=["Python"], priority=0.8,
-            )]
+            experiences=[
+                ExperienceItem(
+                    id="e1",
+                    role="SWE",
+                    company="Corp",
+                    date="2024",
+                    bullets=["Did stuff"],
+                    keywords=["Python"],
+                    priority=0.8,
+                )
+            ]
         )
         return GenerationState(
-            layout=LayoutParams(), content=content, page_count=page_count,
+            layout=LayoutParams(),
+            content=content,
+            page_count=page_count,
         )
 
     def test_is_immutable(self) -> None:
@@ -200,17 +228,20 @@ class TestActions:
             a.delta_margin_pt = 0  # type: ignore[misc]
 
     def test_action_union(self) -> None:
-        actions: list[Action] = [
-            SpacingAction(), FontAction(), PruneAction(), NoOpAction()
-        ]
+        actions: list[Action] = [SpacingAction(), FontAction(), PruneAction(), NoOpAction()]
         assert len(actions) == 4
 
 
 class TestExceptions:
     def test_all_inherit_from_acte_error(self) -> None:
         for exc_class in (
-            LayoutError, RenderError, TemplateNotFoundError,
-            SelectionError, GroundingError, CacheError, ConfigError,
+            LayoutError,
+            RenderError,
+            TemplateNotFoundError,
+            SelectionError,
+            GroundingError,
+            CacheError,
+            ConfigError,
         ):
             assert issubclass(exc_class, ACTEError), f"{exc_class} must inherit ACTEError"
 

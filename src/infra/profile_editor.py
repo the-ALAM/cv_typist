@@ -37,9 +37,9 @@ class ProfileEditor:
 
         if self._is_markdown:
             import warnings
+
             warnings.warn(
-                f"Editing {self.path} (Markdown) is deprecated. "
-                "Migrate to data/master.yaml.",
+                f"Editing {self.path} (Markdown) is deprecated. Migrate to data/master.yaml.",
                 DeprecationWarning,
                 stacklevel=2,
             )
@@ -50,6 +50,7 @@ class ProfileEditor:
                 self._envelope = load_master_envelope(self.path)
             else:
                 from ..domain.models import MasterEnvelope, MasterEnvelopeMeta
+
                 self._envelope = MasterEnvelope(
                     metadata=MasterEnvelopeMeta(version="1.0"),
                     provenance={},
@@ -59,15 +60,21 @@ class ProfileEditor:
             self.profile = profile_loader.CandidateProfile(
                 master=self._envelope.master_experience,
                 certifications=[
-                    profile_loader.Credential(title=c["title"], details=c["details"], source=c.get("source", "imported"))
+                    profile_loader.Credential(
+                        title=c["title"], details=c["details"], source=c.get("source", "imported")
+                    )
                     for c in self._envelope.certifications
                 ],
                 publications=[
-                    profile_loader.Credential(title=c["title"], details=c["details"], source=c.get("source", "imported"))
+                    profile_loader.Credential(
+                        title=c["title"], details=c["details"], source=c.get("source", "imported")
+                    )
                     for c in self._envelope.publications
                 ],
                 awards=[
-                    profile_loader.Credential(title=c["title"], details=c["details"], source=c.get("source", "imported"))
+                    profile_loader.Credential(
+                        title=c["title"], details=c["details"], source=c.get("source", "imported")
+                    )
                     for c in self._envelope.awards
                 ],
                 behavioral_profile_ref=self._envelope.behavioral_profile_ref,
@@ -114,7 +121,15 @@ class ProfileEditor:
             personal = master.personal
             lines = []
             if personal:
-                for key in ("name", "location", "email", "phone", "linkedin", "github", "portfolio"):
+                for key in (
+                    "name",
+                    "location",
+                    "email",
+                    "phone",
+                    "linkedin",
+                    "github",
+                    "portfolio",
+                ):
                     value = getattr(personal, key)
                     if value is not None:
                         lines.append(f"{key}: {value}")
@@ -123,13 +138,11 @@ class ProfileEditor:
             return lines or ["<empty>"]
         if section in ("experience", "experiences"):
             return [
-                f"{exp.id}: {exp.role} @ {exp.company} ({exp.date})"
-                for exp in master.experiences
+                f"{exp.id}: {exp.role} @ {exp.company} ({exp.date})" for exp in master.experiences
             ]
         if section in ("education",):
             return [
-                f"{edu.degree} @ {edu.institution} ({edu.date})"
-                for edu in master.education or []
+                f"{edu.degree} @ {edu.institution} ({edu.date})" for edu in master.education or []
             ]
         if section in ("skills",):
             return [
@@ -292,11 +305,7 @@ class ProfileEditor:
             if fact.source:
                 prov[fact.path] = fact.source
 
-        meta = (
-            self._envelope.metadata
-            if self._envelope
-            else MasterEnvelopeMeta(version="1.0")
-        )
+        meta = self._envelope.metadata if self._envelope else MasterEnvelopeMeta(version="1.0")
 
         return MasterEnvelope(
             metadata=meta,
@@ -413,10 +422,10 @@ class ProfileEditor:
         return exp_id
 
     def _mark_source(self, path: str, value: str) -> None:
-        self.profile.facts = [
-            fact for fact in self.profile.facts if fact.path != path
-        ]
-        self.profile.facts.append(profile_loader.Fact(path=path, value=value, source="user_confirmed"))
+        self.profile.facts = [fact for fact in self.profile.facts if fact.path != path]
+        self.profile.facts.append(
+            profile_loader.Fact(path=path, value=value, source="user_confirmed")
+        )
 
     def _clear_source(self, path: str) -> None:
         self.profile.facts = [fact for fact in self.profile.facts if fact.path != path]
@@ -428,7 +437,5 @@ class ProfileEditor:
 
     def _clear_experience_facts(self, exp_id: str) -> None:
         self.profile.facts = [
-            fact
-            for fact in self.profile.facts
-            if not fact.path.startswith(f"experience:{exp_id}:")
+            fact for fact in self.profile.facts if not fact.path.startswith(f"experience:{exp_id}:")
         ]

@@ -62,13 +62,21 @@ class TestDetectLanguage:
         assert detect_language("אנחנו מחפשים מפתח Python.") == "he"
 
     def test_german_umlaut(self) -> None:
-        assert detect_language("Wir suchen einen erfahrenen Software-Entwickler für München.") == "de"
+        assert (
+            detect_language("Wir suchen einen erfahrenen Software-Entwickler für München.") == "de"
+        )
 
     def test_french_word_corpus(self) -> None:
-        assert detect_language("Nous recherchons un développeur Python pour rejoindre notre équipe.") == "fr"
+        assert (
+            detect_language("Nous recherchons un développeur Python pour rejoindre notre équipe.")
+            == "fr"
+        )
 
     def test_spanish_word_corpus(self) -> None:
-        assert detect_language("Buscamos un desarrollador de Python con experiencia en equipo.") == "es"
+        assert (
+            detect_language("Buscamos un desarrollador de Python con experiencia en equipo.")
+            == "es"
+        )
 
 
 class TestSalutationLocalization:
@@ -213,7 +221,7 @@ class TestCoverLetterRenderer:
             author_name="Ada Lovelace",
         )
         typ_source = renderer._render_template(content)
-        assert "#set page(paper: \"a4\"" in typ_source
+        assert '#set page(paper: "a4"' in typ_source
         assert "Dear Hiring Team," in typ_source
         assert "I am a great fit." in typ_source
         assert "Best regards," in typ_source

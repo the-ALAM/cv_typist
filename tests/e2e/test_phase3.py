@@ -43,12 +43,20 @@ class TestPhase3AIIntegration:
         from src.infra.selection import SelectionAgent
 
         exp1 = ExperienceItem(
-            id="exp-001", role="Python Dev", company="Co",
-            date="2022", bullets=["Built Python APIs"], priority=0.5,
+            id="exp-001",
+            role="Python Dev",
+            company="Co",
+            date="2022",
+            bullets=["Built Python APIs"],
+            priority=0.5,
         )
         exp2 = ExperienceItem(
-            id="exp-002", role="Go Dev", company="Co2",
-            date="2023", bullets=["Built Go services"], priority=0.5,
+            id="exp-002",
+            role="Go Dev",
+            company="Co2",
+            date="2023",
+            bullets=["Built Go services"],
+            priority=0.5,
         )
         master = MasterExperience(experiences=[exp1, exp2])
         llm = MagicMock()
@@ -62,12 +70,20 @@ class TestPhase3AIIntegration:
         from src.infra.grounding import GroundingGuard
 
         original = ExperienceItem(
-            id="exp-001", role="Engineer", company="Acme",
-            date="2022", bullets=["Reduced latency by 30ms"], priority=0.8,
+            id="exp-001",
+            role="Engineer",
+            company="Acme",
+            date="2022",
+            bullets=["Reduced latency by 30ms"],
+            priority=0.8,
         )
         rephrased = ExperienceItem(
-            id="exp-001", role="Engineer", company="Acme",
-            date="2022", bullets=["Reduced latency by 80ms"], priority=0.8,
+            id="exp-001",
+            role="Engineer",
+            company="Acme",
+            date="2022",
+            bullets=["Reduced latency by 80ms"],
+            priority=0.8,
         )
         source = MasterExperience(experiences=[original])
         resolved = ResolvedContent(experiences=[rephrased])
@@ -84,12 +100,20 @@ class TestPhase3AIIntegration:
         from src.infra.grounding import GroundingGuard
 
         original = ExperienceItem(
-            id="exp-001", role="Engineer", company="Acme",
-            date="2022", bullets=["Built APIs using Python"], priority=0.8,
+            id="exp-001",
+            role="Engineer",
+            company="Acme",
+            date="2022",
+            bullets=["Built APIs using Python"],
+            priority=0.8,
         )
         rephrased = ExperienceItem(
-            id="exp-001", role="Engineer", company="Acme",
-            date="2022", bullets=["Developed APIs leveraging Python"], priority=0.8,
+            id="exp-001",
+            role="Engineer",
+            company="Acme",
+            date="2022",
+            bullets=["Developed APIs leveraging Python"],
+            priority=0.8,
         )
         source = MasterExperience(experiences=[original])
         resolved = ResolvedContent(experiences=[rephrased])
@@ -101,14 +125,16 @@ class TestPhase3AIIntegration:
         guard = GroundingGuard(llm=llm)
         guard.verify(resolved, source)  # should not raise
 
-    def test_full_phase3_pipeline_with_mock_llm(
-        self, mock_renderer, tmp_work_dir
-    ) -> None:
+    def test_full_phase3_pipeline_with_mock_llm(self, mock_renderer, tmp_work_dir) -> None:
         from src.application.pipeline import Pipeline
 
         exp = ExperienceItem(
-            id="exp-001", role="Engineer", company="Co",
-            date="2022", bullets=["Built APIs"], priority=0.8,
+            id="exp-001",
+            role="Engineer",
+            company="Co",
+            date="2022",
+            bullets=["Built APIs"],
+            priority=0.8,
         )
         master = MasterExperience(experiences=[exp])
         config = TailoredConfig(allow_rephrasing=False)
@@ -119,15 +145,18 @@ class TestPhase3AIIntegration:
         assert isinstance(artifact, GenerationArtifact)
         assert artifact.pdf_bytes
 
-    def test_layout_change_does_not_retrigger_llm(
-        self, mock_renderer, tmp_work_dir
-    ) -> None:
+    def test_layout_change_does_not_retrigger_llm(self, mock_renderer, tmp_work_dir) -> None:
         """HeuristicLoop.run() with pre-built ResolvedContent makes 0 LLM calls."""
         from src.application.loop import HeuristicLoop
 
         exp = ExperienceItem(
-            id="exp-001", role="Engineer", company="Co",
-            date="2022", bullets=["Built APIs"], match_score=0.9, priority=0.8,
+            id="exp-001",
+            role="Engineer",
+            company="Co",
+            date="2022",
+            bullets=["Built APIs"],
+            match_score=0.9,
+            priority=0.8,
         )
         content = ResolvedContent(experiences=[exp])
         config = TailoredConfig()
@@ -140,8 +169,12 @@ class TestPhase3AIIntegration:
         from src.infra.selection import SelectionAgent
 
         exp = ExperienceItem(
-            id="exp-001", role="Engineer", company="Acme",
-            date="2022", bullets=["Reduced latency by 30ms"], priority=0.8,
+            id="exp-001",
+            role="Engineer",
+            company="Acme",
+            date="2022",
+            bullets=["Reduced latency by 30ms"],
+            priority=0.8,
         )
         master = MasterExperience(experiences=[exp])
         config = TailoredConfig(allow_rephrasing=True)

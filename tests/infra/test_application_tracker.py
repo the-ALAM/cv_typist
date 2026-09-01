@@ -121,9 +121,7 @@ class TestArchiveDocument:
         assert layout.evaluation_md.exists()
 
     def test_writes_evaluation_yaml_from_object(self, tracker: ApplicationTracker) -> None:
-        layout = archive_document(
-            tracker, company="Acme", role="Dev", evaluation=_evaluation()
-        )
+        layout = archive_document(tracker, company="Acme", role="Dev", evaluation=_evaluation())
         text = layout.evaluation_md.read_text(encoding="utf-8")
         assert "technical_skills" in text
         assert "Strong Fit" in text
@@ -170,9 +168,7 @@ class TestTrackerCsv:
         assert loaded[0].date_applied == date(2026, 7, 20)
 
     def test_upsert_replaces_same_company_role(self, tracker: ApplicationTracker) -> None:
-        tracker.upsert(
-            ApplicationRecord(company="Acme", role="Dev", status=ApplicationStatus.OPEN)
-        )
+        tracker.upsert(ApplicationRecord(company="Acme", role="Dev", status=ApplicationStatus.OPEN))
         tracker.upsert(
             ApplicationRecord(company="Acme", role="Dev", status=ApplicationStatus.INTERVIEW)
         )
@@ -213,7 +209,10 @@ class TestTrackerCsv:
             ApplicationRecord(
                 company="Acme",
                 role="Dev",
-                notes=["2026-07-20: outcome=applied — applied via portal", "follow_up_1 2026-07-30"],
+                notes=[
+                    "2026-07-20: outcome=applied — applied via portal",
+                    "follow_up_1 2026-07-30",
+                ],
             )
         )
         loaded = tracker.read_records()[0]
@@ -248,7 +247,9 @@ class TestApplyOutcome:
         assert tracker.find("Acme", "Dev") is not None
         assert any("outcome=interview" in n for n in record.notes)
 
-    def test_preserves_existing_status_when_applied_earlier(self, tracker: ApplicationTracker) -> None:
+    def test_preserves_existing_status_when_applied_earlier(
+        self, tracker: ApplicationTracker
+    ) -> None:
         tracker.apply_outcome(
             OutcomeEvent(
                 company="Acme",

@@ -41,8 +41,12 @@ def _sample_master_dict() -> dict:
     return MasterExperience(
         experiences=[
             ExperienceItem(
-                id="exp-001", role="Engineer", company="Co",
-                date="2022", bullets=["Built APIs"], priority=0.8,
+                id="exp-001",
+                role="Engineer",
+                company="Co",
+                date="2022",
+                bullets=["Built APIs"],
+                priority=0.8,
             )
         ]
     ).model_dump(mode="json")
@@ -94,10 +98,13 @@ class TestPhase4API:
         set_pipeline(_mock_pipeline())
         transport = ASGITransport(app=app)
         async with AsyncClient(transport=transport, base_url="http://test") as client:
-            resp = await client.post("/generate", json={
-                "master": _sample_master_dict(),
-                "config": _sample_config_dict(),
-            })
+            resp = await client.post(
+                "/generate",
+                json={
+                    "master": _sample_master_dict(),
+                    "config": _sample_config_dict(),
+                },
+            )
         assert resp.status_code == 200
         assert resp.headers["content-type"] == "application/pdf"
 
@@ -109,10 +116,13 @@ class TestPhase4API:
         set_pipeline(_mock_pipeline())
         transport = ASGITransport(app=app)
         async with AsyncClient(transport=transport, base_url="http://test") as client:
-            resp = await client.post("/tailor", json={
-                "master": _sample_master_dict(),
-                "config": _sample_config_dict(),
-            })
+            resp = await client.post(
+                "/tailor",
+                json={
+                    "master": _sample_master_dict(),
+                    "config": _sample_config_dict(),
+                },
+            )
         assert resp.status_code == 200
         data = resp.json()
         assert "job_id" in data
@@ -126,10 +136,13 @@ class TestPhase4API:
         set_pipeline(_mock_pipeline())
         transport = ASGITransport(app=app)
         async with AsyncClient(transport=transport, base_url="http://test") as client:
-            resp = await client.post("/tailor", json={
-                "master": _sample_master_dict(),
-                "config": _sample_config_dict(),
-            })
+            resp = await client.post(
+                "/tailor",
+                json={
+                    "master": _sample_master_dict(),
+                    "config": _sample_config_dict(),
+                },
+            )
             job_id = resp.json()["job_id"]
             # Poll until complete (background task should finish quickly)
             for _ in range(20):
@@ -158,12 +171,18 @@ class TestPhase4API:
         cache = ContentCache(cache_dir=tmp_path / "cache")
         pipeline = Pipeline(llm=llm, renderer=renderer, cache=cache)
 
-        master = MasterExperience(experiences=[
-            ExperienceItem(
-                id="exp-001", role="Eng", company="Co",
-                date="2022", bullets=["x"], priority=0.8,
-            )
-        ])
+        master = MasterExperience(
+            experiences=[
+                ExperienceItem(
+                    id="exp-001",
+                    role="Eng",
+                    company="Co",
+                    date="2022",
+                    bullets=["x"],
+                    priority=0.8,
+                )
+            ]
+        )
         config = TailoredConfig()
         jd = "Python engineer"
 
@@ -176,12 +195,18 @@ class TestPhase4API:
         assert llm.complete.call_count == first_call_count
 
     def test_cache_key_is_canonical(self) -> None:
-        master = MasterExperience(experiences=[
-            ExperienceItem(
-                id="exp-001", role="Eng", company="Co",
-                date="2022", bullets=["x"], priority=0.8,
-            )
-        ])
+        master = MasterExperience(
+            experiences=[
+                ExperienceItem(
+                    id="exp-001",
+                    role="Eng",
+                    company="Co",
+                    date="2022",
+                    bullets=["x"],
+                    priority=0.8,
+                )
+            ]
+        )
         config = TailoredConfig()
         key1 = Pipeline._cache_key(master, "Python role", config)
         key2 = Pipeline._cache_key(master, "Python role", config)
@@ -196,18 +221,25 @@ class TestPhase4API:
         set_pipeline(_mock_pipeline())
         transport = ASGITransport(app=app)
         async with AsyncClient(transport=transport, base_url="http://test") as client:
-            await client.post("/generate", json={
-                "master": _sample_master_dict(),
-                "config": _sample_config_dict(),
-            })
+            await client.post(
+                "/generate",
+                json={
+                    "master": _sample_master_dict(),
+                    "config": _sample_config_dict(),
+                },
+            )
         # CVT-24: runs persist through the shared writer with a typed manifest.
         runs_dir = tmp_path / "runs"
         assert runs_dir.exists()
         run_dirs = list(runs_dir.iterdir())
         assert len(run_dirs) >= 1
         run_dir = run_dirs[0]
-        expected_files = {"cv.pdf", "job_description.txt",
-                          "generation_manifest.json", "warnings.json"}
+        expected_files = {
+            "cv.pdf",
+            "job_description.txt",
+            "generation_manifest.json",
+            "warnings.json",
+        }
         actual_files = {f.name for f in run_dir.iterdir()}
         assert expected_files.issubset(actual_files)
         manifest = json.loads((run_dir / "generation_manifest.json").read_text("utf-8"))
@@ -222,12 +254,18 @@ class TestPhase4API:
         cache = ContentCache(cache_dir=tmp_path / "cache")
         pipeline = Pipeline(llm=llm, renderer=renderer, cache=cache)
 
-        master = MasterExperience(experiences=[
-            ExperienceItem(
-                id="exp-001", role="Eng", company="Co",
-                date="2022", bullets=["x"], priority=0.8,
-            )
-        ])
+        master = MasterExperience(
+            experiences=[
+                ExperienceItem(
+                    id="exp-001",
+                    role="Eng",
+                    company="Co",
+                    date="2022",
+                    bullets=["x"],
+                    priority=0.8,
+                )
+            ]
+        )
         config = TailoredConfig()
 
         pipeline.run(master, "JD Alpha", config, tmp_path)
@@ -248,10 +286,13 @@ class TestPhase4API:
 
         transport = ASGITransport(app=app)
         async with AsyncClient(transport=transport, base_url="http://test") as client:
-            resp = await client.post("/tailor", json={
-                "master": _sample_master_dict(),
-                "config": _sample_config_dict(),
-            })
+            resp = await client.post(
+                "/tailor",
+                json={
+                    "master": _sample_master_dict(),
+                    "config": _sample_config_dict(),
+                },
+            )
             job_id = resp.json()["job_id"]
             for _ in range(20):
                 await asyncio.sleep(0.1)
@@ -272,16 +313,22 @@ class TestPhase4API:
         set_pipeline(_mock_pipeline())
         transport = ASGITransport(app=app)
         async with AsyncClient(transport=transport, base_url="http://test") as client:
-            await client.post("/generate", json={
-                "master": _sample_master_dict(),
-                "config": _sample_config_dict(),
-            })
+            await client.post(
+                "/generate",
+                json={
+                    "master": _sample_master_dict(),
+                    "config": _sample_config_dict(),
+                },
+            )
             # Small delay to ensure different timestamps
             time.sleep(0.01)
-            await client.post("/generate", json={
-                "master": _sample_master_dict(),
-                "config": _sample_config_dict(),
-            })
+            await client.post(
+                "/generate",
+                json={
+                    "master": _sample_master_dict(),
+                    "config": _sample_config_dict(),
+                },
+            )
             resp = await client.get("/history")
         data = resp.json()
         assert data["total"] >= 2
@@ -297,7 +344,10 @@ class TestQuickTailorCancel:
 
         api_module._JOBS.clear()
         api_module._JOBS["job_x"] = {
-            "status": "running", "artifact_path": None, "warnings": [], "error": None
+            "status": "running",
+            "artifact_path": None,
+            "warnings": [],
+            "error": None,
         }
         transport = ASGITransport(app=app)
         async with AsyncClient(transport=transport, base_url="http://test") as client:

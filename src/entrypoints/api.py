@@ -315,9 +315,7 @@ async def quick_generate(request: QuickGenerateRequest) -> dict:
 
     pipeline = _get_pipeline()
     master = load_master(
-        Path(
-            os.environ.get("ACTE_MASTER_PATH", str(_PROJECT_ROOT / "data" / "master.yaml"))
-        )
+        Path(os.environ.get("ACTE_MASTER_PATH", str(_PROJECT_ROOT / "data" / "master.yaml")))
     )
     config = load_config(
         Path(
@@ -398,9 +396,7 @@ async def quick_tailor(
             pipeline = _get_pipeline()
             master = load_master(
                 Path(
-                    os.environ.get(
-                        "ACTE_MASTER_PATH", str(_PROJECT_ROOT / "data" / "master.yaml")
-                    )
+                    os.environ.get("ACTE_MASTER_PATH", str(_PROJECT_ROOT / "data" / "master.yaml"))
                 )
             )
             config = load_config(
@@ -726,7 +722,6 @@ async def generate_cover_letter(request: CoverLetterRequest) -> CoverLetterRespo
     jd = _sanitize_jd(request.job_description)
     if jd:
         parsed_jd = pipeline.parse_jd(jd)
-
 
     content = ResolvedContent(
         experiences=master.experiences,

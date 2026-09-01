@@ -50,8 +50,7 @@ class TestCorpusSchema:
         able to fail independently."""
         scenarios = corpus()
         fail_traps = [
-            s for s in scenarios
-            if s.known_traps and any(not e.expect_pass for e in s.expectations)
+            s for s in scenarios if s.known_traps and any(not e.expect_pass for e in s.expectations)
         ]
         # grounding, style x2, keyword coverage, page limit — one fail-trap
         # per gate category that can deterministically fail.

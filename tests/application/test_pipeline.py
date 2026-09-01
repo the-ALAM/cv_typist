@@ -73,12 +73,20 @@ class TestPipelineRunNoAI:
         master = MasterExperience(
             experiences=[
                 ExperienceItem(
-                    id="low", role="Intern", company="Co", date="2021",
-                    bullets=["x"], priority=0.2,
+                    id="low",
+                    role="Intern",
+                    company="Co",
+                    date="2021",
+                    bullets=["x"],
+                    priority=0.2,
                 ),
                 ExperienceItem(
-                    id="high", role="Senior", company="Co", date="2022",
-                    bullets=["y"], priority=0.9,
+                    id="high",
+                    role="Senior",
+                    company="Co",
+                    date="2022",
+                    bullets=["y"],
+                    priority=0.9,
                 ),
             ]
         )
@@ -101,9 +109,7 @@ class TestPipelineRunWithAI:
         # Scoring response
         llm.complete.return_value = json.dumps({"exp-001": 0.85})
         pipeline = Pipeline(llm=llm, renderer=mock_renderer)
-        artifact = pipeline.run(
-            sample_master, "Python engineer role", default_config, tmp_work_dir
-        )
+        artifact = pipeline.run(sample_master, "Python engineer role", default_config, tmp_work_dir)
         assert isinstance(artifact, GenerationArtifact)
         assert llm.complete.called
 

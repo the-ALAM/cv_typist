@@ -44,13 +44,65 @@ logger = logging.getLogger(__name__)
 
 _STOPWORDS = frozenset(
     {
-        "the", "and", "for", "with", "that", "this", "you", "your", "our",
-        "have", "from", "are", "was", "were", "been", "will", "would", "can",
-        "could", "should", "about", "into", "over", "under", "also", "than",
-        "then", "them", "they", "their", "there", "what", "which", "when",
-        "where", "who", "whom", "its", "has", "had", "but", "not", "all",
-        "any", "each", "some", "such", "only", "own", "same", "so", "very",
-        "just", "through", "during", "before", "after", "above", "below",
+        "the",
+        "and",
+        "for",
+        "with",
+        "that",
+        "this",
+        "you",
+        "your",
+        "our",
+        "have",
+        "from",
+        "are",
+        "was",
+        "were",
+        "been",
+        "will",
+        "would",
+        "can",
+        "could",
+        "should",
+        "about",
+        "into",
+        "over",
+        "under",
+        "also",
+        "than",
+        "then",
+        "them",
+        "they",
+        "their",
+        "there",
+        "what",
+        "which",
+        "when",
+        "where",
+        "who",
+        "whom",
+        "its",
+        "has",
+        "had",
+        "but",
+        "not",
+        "all",
+        "any",
+        "each",
+        "some",
+        "such",
+        "only",
+        "own",
+        "same",
+        "so",
+        "very",
+        "just",
+        "through",
+        "during",
+        "before",
+        "after",
+        "above",
+        "below",
     }
 )
 
@@ -268,7 +320,9 @@ def calibrate(
     for record in tracker.read_records():
         if not record.is_resolved:
             continue
-        evaluation = load_evaluation_from_yaml(tracker.layout(record.company, record.role).evaluation_md)
+        evaluation = load_evaluation_from_yaml(
+            tracker.layout(record.company, record.role).evaluation_md
+        )
         if evaluation is None or not evaluation.dimensions:
             continue
         scores = {d.name: d.score for d in evaluation.dimensions}

@@ -19,12 +19,20 @@ from src.infra.consolidated_drafter import ConsolidatedDrafter
 
 def _master() -> MasterExperience:
     e1 = ExperienceItem(
-        id="exp-1", role="Backend Engineer", company="Acme",
-        date="2021-01 - 2023-06", bullets=["Built Python services"], priority=0.9,
+        id="exp-1",
+        role="Backend Engineer",
+        company="Acme",
+        date="2021-01 - 2023-06",
+        bullets=["Built Python services"],
+        priority=0.9,
     )
     e2 = ExperienceItem(
-        id="exp-2", role="Data Engineer", company="Beta",
-        date="2020-01 - 2021-01", bullets=["Built data pipelines in Spark"], priority=0.6,
+        id="exp-2",
+        role="Data Engineer",
+        company="Beta",
+        date="2020-01 - 2021-01",
+        bullets=["Built data pipelines in Spark"],
+        priority=0.6,
     )
     return MasterExperience(
         experiences=[e1, e2],
@@ -61,9 +69,7 @@ def _valid_payload() -> dict:
 class TestConsolidatedDraft:
     def test_valid_draft_orders_and_rephrases(self) -> None:
         drafter = ConsolidatedDrafter(llm=_llm(_valid_payload()))
-        draft = drafter.draft(
-            _master(), None, "JD text", TailoredConfig(allow_rephrasing=True)
-        )
+        draft = drafter.draft(_master(), None, "JD text", TailoredConfig(allow_rephrasing=True))
         assert [e.id for e in draft.resolved.experiences] == ["exp-2", "exp-1"]
         assert draft.resolved.experiences[1].bullets == ["Built scalable Python services"]
         assert draft.resolved.experiences[0].bullets == ["Built data pipelines in Spark"]
@@ -85,9 +91,7 @@ class TestConsolidatedDraft:
 
     def test_cover_letter_built_when_requested(self) -> None:
         drafter = ConsolidatedDrafter(llm=_llm(_valid_payload()))
-        draft = drafter.draft(
-            _master(), None, "JD", TailoredConfig(generate_cover_letter=True)
-        )
+        draft = drafter.draft(_master(), None, "JD", TailoredConfig(generate_cover_letter=True))
         assert draft.cover_letter is not None
         assert draft.cover_letter.salutation
         assert draft.cover_letter.sign_off
@@ -102,9 +106,7 @@ class TestConsolidatedDraft:
             "closing": "Bye.",
         }
         drafter = ConsolidatedDrafter(llm=_llm(payload))
-        draft = drafter.draft(
-            _master(), None, "JD", TailoredConfig(generate_cover_letter=True)
-        )
+        draft = drafter.draft(_master(), None, "JD", TailoredConfig(generate_cover_letter=True))
         assert draft.cover_letter is None
         assert any("cover letter" in w.lower() for w in draft.warnings)
 
@@ -112,9 +114,7 @@ class TestConsolidatedDraft:
         payload = _valid_payload()
         payload["cover_letter"]["body_paragraphs"][0] += " — with extra flair"
         drafter = ConsolidatedDrafter(llm=_llm(payload))
-        draft = drafter.draft(
-            _master(), None, "JD", TailoredConfig(generate_cover_letter=True)
-        )
+        draft = drafter.draft(_master(), None, "JD", TailoredConfig(generate_cover_letter=True))
         assert draft.cover_letter is None
         assert any("cover letter" in w.lower() for w in draft.warnings)
 
@@ -163,13 +163,9 @@ class TestConsolidatedDraft:
     def test_rephrase_count_mismatch_keeps_original(self) -> None:
         payload = _valid_payload()
         # exp-1 has 1 bullet; returning 2 is a count mismatch.
-        payload["rephrased_bullets"] = {
-            "exp-1": ["first bullet", "second bullet"]
-        }
+        payload["rephrased_bullets"] = {"exp-1": ["first bullet", "second bullet"]}
         drafter = ConsolidatedDrafter(llm=_llm(payload))
-        draft = drafter.draft(
-            _master(), None, "JD", TailoredConfig(allow_rephrasing=True)
-        )
+        draft = drafter.draft(_master(), None, "JD", TailoredConfig(allow_rephrasing=True))
         # Original bullet kept (exp-1 is index 1: order is exp-2, exp-1)
         assert draft.resolved.experiences[1].bullets == ["Built Python services"]
         assert any("count mismatch" in w for w in draft.warnings)
@@ -177,13 +173,9 @@ class TestConsolidatedDraft:
     def test_rephrase_ungrounded_metric_keeps_original(self) -> None:
         payload = _valid_payload()
         # Invent a metric not present in the original bullet.
-        payload["rephrased_bullets"] = {
-            "exp-1": ["Built Python services achieving 99.99% uptime"]
-        }
+        payload["rephrased_bullets"] = {"exp-1": ["Built Python services achieving 99.99% uptime"]}
         drafter = ConsolidatedDrafter(llm=_llm(payload))
-        draft = drafter.draft(
-            _master(), None, "JD", TailoredConfig(allow_rephrasing=True)
-        )
+        draft = drafter.draft(_master(), None, "JD", TailoredConfig(allow_rephrasing=True))
         assert draft.resolved.experiences[1].bullets == ["Built Python services"]
         assert any("grounding" in w.lower() for w in draft.warnings)
 

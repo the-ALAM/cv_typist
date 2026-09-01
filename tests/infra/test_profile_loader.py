@@ -186,9 +186,9 @@ class TestRoundTrip:
         assert p1.deal_breakers == p2.deal_breakers
         assert p1.config == p2.config
         assert p1.identity_extra == p2.identity_extra
-        assert {
-            f.path: (f.value, f.source) for f in p1.facts
-        } == {f.path: (f.value, f.source) for f in p2.facts}
+        assert {f.path: (f.value, f.source) for f in p1.facts} == {
+            f.path: (f.value, f.source) for f in p2.facts
+        }
 
     def test_save_and_load_file(self, tmp_path) -> None:
         p1 = pl.parse_profile_text(SAMPLE_PROFILE)
@@ -222,7 +222,8 @@ class TestLoaderDelegation:
     def test_load_master_from_markdown(self, tmp_path) -> None:
         path = tmp_path / "profile.md"
         pl.save_profile(pl.parse_profile_text(SAMPLE_PROFILE), path)
-        master = load_master(path)
+        with pytest.warns(DeprecationWarning, match="deprecated"):
+            master = load_master(path)
         assert master.personal.name == "Jane Doe"
         assert len(master.experiences) == 1
 
@@ -236,7 +237,8 @@ class TestLoaderDelegation:
     def test_save_master_refuses_markdown(self, tmp_path) -> None:
         path = tmp_path / "profile.md"
         pl.save_profile(pl.parse_profile_text(SAMPLE_PROFILE), path)
-        master = load_master(path)
+        with pytest.warns(DeprecationWarning, match="deprecated"):
+            master = load_master(path)
         with pytest.raises(ConfigError, match="profile-edit"):
             save_master(master, path)
 
@@ -249,7 +251,9 @@ class TestProfileEditor:
     def _editor(self, tmp_path) -> tuple[ProfileEditor, object]:
         path = tmp_path / "profile.md"
         pl.save_profile(pl.parse_profile_text(SAMPLE_PROFILE), path)
-        return ProfileEditor(path), path
+        with pytest.warns(DeprecationWarning, match="deprecated"):
+            editor = ProfileEditor(path)
+        return editor, path
 
     def test_set_identity_persists(self, tmp_path) -> None:
         editor, path = self._editor(tmp_path)

@@ -112,8 +112,7 @@ COVER_LETTER_JSON = json.dumps(
             "care matches my interest in building reliable data foundations."
         ),
         "closing": (
-            "I would welcome the chance to discuss how I can contribute to "
-            "your data team."
+            "I would welcome the chance to discuss how I can contribute to your data team."
         ),
     }
 )
@@ -200,9 +199,7 @@ class RoutingFakeLLM:
     def complete(self, system: str, user: str) -> str:
         self.total += 1
         if _ENTITY_EXTRACTION_MARKER in system:
-            self.calls[_ENTITY_EXTRACTION_MARKER] = (
-                self.calls.get(_ENTITY_EXTRACTION_MARKER, 0) + 1
-            )
+            self.calls[_ENTITY_EXTRACTION_MARKER] = self.calls.get(_ENTITY_EXTRACTION_MARKER, 0) + 1
             entities: list[dict[str, str]] = []
             for value, category in (
                 ("Medica", "COMPANY"),

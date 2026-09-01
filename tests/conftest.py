@@ -23,6 +23,7 @@ from src.domain.models import (
 
 # ── Domain fixtures ───────────────────────────────────────────────────────────
 
+
 @pytest.fixture
 def sample_experience() -> ExperienceItem:
     return ExperienceItem(
@@ -74,6 +75,7 @@ def sample_resolved(sample_experience: ExperienceItem) -> ResolvedContent:
 
 # ── Mock port fixtures ────────────────────────────────────────────────────────
 
+
 @pytest.fixture
 def mock_renderer() -> RendererPort:
     """RendererPort mock that returns a 1-page PDF stub."""
@@ -111,6 +113,7 @@ def mock_advisor() -> LoopAdvisorPort:
 
 
 # ── Filesystem fixtures ───────────────────────────────────────────────────────
+
 
 @pytest.fixture
 def tmp_work_dir(tmp_path: Path) -> Path:

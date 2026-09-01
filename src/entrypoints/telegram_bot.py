@@ -338,9 +338,7 @@ async def process_job_description(
                 if phase in {"failed", "cancelled"}:
                     if phase == "failed":
                         raise _categorize_api_error(data.get("error"), job_id)
-                    await status_message.edit_text(
-                        f"⏹️ Generation cancelled (run `{job_id}`)."
-                    )
+                    await status_message.edit_text(f"⏹️ Generation cancelled (run `{job_id}`).")
                     return
                 # Back off gently to respect Telegram + API rate limits.
                 poll_interval = min(poll_interval + 0.5, 6.0)

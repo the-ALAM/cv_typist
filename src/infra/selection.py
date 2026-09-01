@@ -187,9 +187,7 @@ class SelectionAgent:
                     continue
                 logger.warning("Scoring failed after retry: %s", exc)
 
-        raise SelectionError(
-            f"Scoring failed after retry: {last_exc}"
-        )
+        raise SelectionError(f"Scoring failed after retry: {last_exc}")
 
     def _rephrase_bullets(self, item: ExperienceItem, jd: str) -> list[str] | None:
         """Rephrase bullets for a single experience item.

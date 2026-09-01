@@ -143,7 +143,9 @@ class TestMasterYamlLoadSave:
         assert env.master_experience.personal.name == "Legacy User"
         assert all(v == "imported" for v in env.provenance.values())
 
-    def test_save_and_reload_roundtrip(self, sample_envelope: MasterEnvelope, tmp_path: Path) -> None:
+    def test_save_and_reload_roundtrip(
+        self, sample_envelope: MasterEnvelope, tmp_path: Path
+    ) -> None:
         path = tmp_path / "roundtrip.yaml"
         save_master_envelope(sample_envelope, path)
         reloaded = load_master_envelope(path)
@@ -151,7 +153,9 @@ class TestMasterYamlLoadSave:
         assert reloaded.provenance == sample_envelope.provenance
         assert reloaded.metadata.version == sample_envelope.metadata.version
 
-    def test_atomic_write_no_partial_on_error(self, sample_envelope: MasterEnvelope, tmp_path: Path) -> None:
+    def test_atomic_write_no_partial_on_error(
+        self, sample_envelope: MasterEnvelope, tmp_path: Path
+    ) -> None:
         """Verify no .master_yaml_tmp_ files remain after a successful write."""
         path = tmp_path / "atomic.yaml"
         save_master_envelope(sample_envelope, path)
@@ -244,9 +248,13 @@ class TestProfileEditorYaml:
                 personal=PersonalInfo(name="Jane Doe", email="jane@example.com"),
                 experiences=[
                     ExperienceItem(
-                        id="exp-001", role="Engineer", company="Acme",
-                        date="2020-01 – 2022-01", bullets=["Built APIs"],
-                        keywords=["Python"], priority=0.9,
+                        id="exp-001",
+                        role="Engineer",
+                        company="Acme",
+                        date="2020-01 – 2022-01",
+                        bullets=["Built APIs"],
+                        keywords=["Python"],
+                        priority=0.9,
                     )
                 ],
                 skills={"Languages": ["Python"]},
@@ -342,9 +350,13 @@ class TestSyncEnvelopePreservesAllFields:
                 personal=PersonalInfo(name="Full User", email="full@example.com"),
                 experiences=[
                     ExperienceItem(
-                        id="exp-001", role="Engineer", company="Acme",
-                        date="2020-01 – 2022-01", bullets=["Built APIs"],
-                        keywords=["Python"], priority=0.9,
+                        id="exp-001",
+                        role="Engineer",
+                        company="Acme",
+                        date="2020-01 – 2022-01",
+                        bullets=["Built APIs"],
+                        keywords=["Python"],
+                        priority=0.9,
                     )
                 ],
                 skills={"Languages": ["Python"]},
@@ -430,9 +442,13 @@ class TestEvaluationReceivesCertifications:
                 personal=PersonalInfo(name="Eval User"),
                 experiences=[
                     ExperienceItem(
-                        id="exp-001", role="Engineer", company="Acme",
-                        date="2020-01 – 2022-01", bullets=["Built APIs"],
-                        keywords=["Python"], priority=0.9,
+                        id="exp-001",
+                        role="Engineer",
+                        company="Acme",
+                        date="2020-01 – 2022-01",
+                        bullets=["Built APIs"],
+                        keywords=["Python"],
+                        priority=0.9,
                     )
                 ],
                 skills={"Languages": ["Python"]},
@@ -461,15 +477,21 @@ class TestEvaluationReceivesCertifications:
         profile_data = CandidateProfile(
             master=envelope.master_experience,
             certifications=[
-                Credential(title=c["title"], details=c["details"], source=c.get("source", "imported"))
+                Credential(
+                    title=c["title"], details=c["details"], source=c.get("source", "imported")
+                )
                 for c in envelope.certifications
             ],
             publications=[
-                Credential(title=c["title"], details=c["details"], source=c.get("source", "imported"))
+                Credential(
+                    title=c["title"], details=c["details"], source=c.get("source", "imported")
+                )
                 for c in envelope.publications
             ],
             awards=[
-                Credential(title=c["title"], details=c["details"], source=c.get("source", "imported"))
+                Credential(
+                    title=c["title"], details=c["details"], source=c.get("source", "imported")
+                )
                 for c in envelope.awards
             ],
             behavioral_profile_ref=envelope.behavioral_profile_ref,
@@ -603,7 +625,7 @@ class TestLoadMasterRethrowsOriginalError:
 
         path = tmp_path / "bad.yaml"
         # This YAML parses to a string, not a dict — both envelope and bare paths fail
-        path.write_text("\"just a string\"", encoding="utf-8")
+        path.write_text('"just a string"', encoding="utf-8")
 
         with pytest.raises(ConfigError):
             load_master(path)
@@ -689,9 +711,13 @@ class TestIngestionProducesEnvelope:
             personal=PersonalInfo(name="Ingested User", email="ingest@test.com"),
             experiences=[
                 ExperienceItem(
-                    id="exp-001", role="Engineer", company="IngestCo",
-                    date="2023-01 – 2025-01", bullets=["Built things"],
-                    keywords=["Python"], priority=0.8,
+                    id="exp-001",
+                    role="Engineer",
+                    company="IngestCo",
+                    date="2023-01 – 2025-01",
+                    bullets=["Built things"],
+                    keywords=["Python"],
+                    priority=0.8,
                 )
             ],
             skills={"Languages": ["Python"]},
@@ -759,15 +785,23 @@ class TestEvaluatorRetainsEnvelopeCredentials:
                 personal=PersonalInfo(name="Eval User"),
                 experiences=[
                     ExperienceItem(
-                        id="exp-001", role="Engineer", company="Acme",
-                        date="2020-01 – 2022-01", bullets=["Built APIs"],
-                        keywords=["Python"], priority=0.9,
+                        id="exp-001",
+                        role="Engineer",
+                        company="Acme",
+                        date="2020-01 – 2022-01",
+                        bullets=["Built APIs"],
+                        keywords=["Python"],
+                        priority=0.9,
                     )
                 ],
                 skills={"Languages": ["Python"]},
             ),
-            certifications=[{"title": "AWS SA", "details": "AWS, 2023", "source": "user_confirmed"}],
-            publications=[{"title": "NLP Paper", "details": "ACL 2021", "source": "document_ingest"}],
+            certifications=[
+                {"title": "AWS SA", "details": "AWS, 2023", "source": "user_confirmed"}
+            ],
+            publications=[
+                {"title": "NLP Paper", "details": "ACL 2021", "source": "document_ingest"}
+            ],
             awards=[{"title": "Hackathon Winner", "details": "Berlin 2022", "source": "imported"}],
             career_goals=["Lead teams"],
             target_sectors=["Startups"],
@@ -784,15 +818,21 @@ class TestEvaluatorRetainsEnvelopeCredentials:
         profile_data = CandidateProfile(
             master=envelope.master_experience,
             certifications=[
-                Credential(title=c["title"], details=c["details"], source=c.get("source", "imported"))
+                Credential(
+                    title=c["title"], details=c["details"], source=c.get("source", "imported")
+                )
                 for c in envelope.certifications
             ],
             publications=[
-                Credential(title=c["title"], details=c["details"], source=c.get("source", "imported"))
+                Credential(
+                    title=c["title"], details=c["details"], source=c.get("source", "imported")
+                )
                 for c in envelope.publications
             ],
             awards=[
-                Credential(title=c["title"], details=c["details"], source=c.get("source", "imported"))
+                Credential(
+                    title=c["title"], details=c["details"], source=c.get("source", "imported")
+                )
                 for c in envelope.awards
             ],
             behavioral_profile_ref=envelope.behavioral_profile_ref,

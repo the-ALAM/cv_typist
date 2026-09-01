@@ -127,8 +127,7 @@ def _section_headings(
     if template_manifest and isinstance(template_manifest.get("section_headings"), dict):
         mapping = {**DEFAULT_SECTION_HEADINGS, **template_manifest["section_headings"]}
     return [
-        mapping.get(section, section.replace("_", " ").title())
-        for section in (section_order or ())
+        mapping.get(section, section.replace("_", " ").title()) for section in (section_order or ())
     ]
 
 
@@ -255,22 +254,26 @@ def _apply_style_rule(rule: str, spec: str, norm_text: str) -> VerificationCheck
         needle = _normalise(stripped[len("required:") :])
         if needle and needle in norm_text:
             return VerificationCheck(
-                name=f"style_rule_{rule}", status=CheckStatus.PASSED,
+                name=f"style_rule_{rule}",
+                status=CheckStatus.PASSED,
                 details=f"required text {needle!r} present",
             )
         return VerificationCheck(
-            name=f"style_rule_{rule}", status=CheckStatus.FAILED,
+            name=f"style_rule_{rule}",
+            status=CheckStatus.FAILED,
             details=f"required text {needle!r} missing",
         )
     if stripped.lower().startswith("absent:"):
         needle = _normalise(stripped[len("absent:") :])
         if needle and needle in norm_text:
             return VerificationCheck(
-                name=f"style_rule_{rule}", status=CheckStatus.FAILED,
+                name=f"style_rule_{rule}",
+                status=CheckStatus.FAILED,
                 details=f"forbidden text {needle!r} present",
             )
         return VerificationCheck(
-            name=f"style_rule_{rule}", status=CheckStatus.PASSED,
+            name=f"style_rule_{rule}",
+            status=CheckStatus.PASSED,
             details=f"forbidden text {needle!r} absent",
         )
     if stripped.lower().startswith("regex:"):
@@ -279,7 +282,8 @@ def _apply_style_rule(rule: str, spec: str, norm_text: str) -> VerificationCheck
             matched = re.search(pattern, norm_text) is not None
         except re.error as exc:
             return VerificationCheck(
-                name=f"style_rule_{rule}", status=CheckStatus.SKIPPED,
+                name=f"style_rule_{rule}",
+                status=CheckStatus.SKIPPED,
                 details=f"invalid regex {pattern!r}: {exc}",
             )
         return VerificationCheck(
@@ -288,7 +292,8 @@ def _apply_style_rule(rule: str, spec: str, norm_text: str) -> VerificationCheck
             details=f"regex {pattern!r} matched" if matched else f"regex {pattern!r} did not match",
         )
     return VerificationCheck(
-        name=f"style_rule_{rule}", status=CheckStatus.PASSED,
+        name=f"style_rule_{rule}",
+        status=CheckStatus.PASSED,
         details=f"advisory: {spec}",
     )
 

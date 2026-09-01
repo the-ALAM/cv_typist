@@ -76,10 +76,14 @@ class TestEntrypointParity:
             cli_app,
             [
                 "generate",
-                "--master", "data/master_example.yaml",
-                "--config", str(config),
-                "--jd", str(jd_file),
-                "--output", str(cli_output),
+                "--master",
+                "data/master_example.yaml",
+                "--config",
+                str(config),
+                "--jd",
+                str(jd_file),
+                "--output",
+                str(cli_output),
                 "--quiet",
             ],
         )

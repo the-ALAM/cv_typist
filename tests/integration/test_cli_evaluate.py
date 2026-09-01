@@ -32,9 +32,7 @@ def runner() -> CliRunner:
 
 @pytest.fixture
 def mock_llm_success(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(
-        LiteLLMClient, "complete", lambda self, system, user: SCORING_JSON
-    )
+    monkeypatch.setattr(LiteLLMClient, "complete", lambda self, system, user: SCORING_JSON)
 
 
 @pytest.fixture
@@ -123,7 +121,9 @@ class TestEvaluateCommand:
         assert "citizenship" in result.output
         assert "Eligibility gate FAILED" in result.output
 
-    def test_eligibility_pass_with_citizenship_flag(self, runner: CliRunner, mock_llm_success) -> None:
+    def test_eligibility_pass_with_citizenship_flag(
+        self, runner: CliRunner, mock_llm_success
+    ) -> None:
         with runner.isolated_filesystem():
             jd = _write_jd(Path.cwd(), "Must be a US citizen. Python required.")
             profile = _write_profile(Path.cwd())
@@ -144,7 +144,9 @@ class TestEvaluateCommand:
         assert "Eligibility Gate" in result.output
         assert "Overall score" in result.output
 
-    def test_pass_path_prints_evaluation(self, runner: CliRunner, mock_llm_success, mock_jd_parser) -> None:
+    def test_pass_path_prints_evaluation(
+        self, runner: CliRunner, mock_llm_success, mock_jd_parser
+    ) -> None:
         with runner.isolated_filesystem():
             jd = _write_jd(Path.cwd(), "We welcome all applicants. Python required.")
             profile = _write_profile(Path.cwd())
@@ -162,7 +164,9 @@ class TestEvaluateCommand:
         assert "Recommendation" in result.output
         assert "Calling the Employer" in result.output
 
-    def test_salary_graceful_skip_when_no_data(self, runner: CliRunner, mock_llm_success, mock_jd_parser) -> None:
+    def test_salary_graceful_skip_when_no_data(
+        self, runner: CliRunner, mock_llm_success, mock_jd_parser
+    ) -> None:
         with runner.isolated_filesystem():
             jd = _write_jd(Path.cwd(), "We welcome all applicants. Python required.")
             profile = _write_profile(Path.cwd())
@@ -173,7 +177,9 @@ class TestEvaluateCommand:
         assert result.exit_code == 0
         assert "Salary benchmark" not in result.output
 
-    def test_salary_benchmark_when_data_present(self, runner: CliRunner, mock_llm_success, mock_jd_parser) -> None:
+    def test_salary_benchmark_when_data_present(
+        self, runner: CliRunner, mock_llm_success, mock_jd_parser
+    ) -> None:
         with runner.isolated_filesystem():
             data = {
                 "metadata": {"source": "test", "index_baseline": 100, "index_label": "Index"},
@@ -205,7 +211,9 @@ class TestEvaluateCommand:
         assert "Salary benchmark" in result.output
         assert "108.5" in result.output
 
-    def test_quiet_suppresses_call_guidance(self, runner: CliRunner, mock_llm_success, mock_jd_parser) -> None:
+    def test_quiet_suppresses_call_guidance(
+        self, runner: CliRunner, mock_llm_success, mock_jd_parser
+    ) -> None:
         with runner.isolated_filesystem():
             jd = _write_jd(Path.cwd(), "We welcome all applicants. Python required.")
             profile = _write_profile(Path.cwd())
@@ -221,7 +229,9 @@ class TestEvaluateCommand:
         with runner.isolated_filesystem():
             jd = _write_jd(Path.cwd(), "Must be a US citizen. Python required.")
             master = Path("master.yaml")
-            master.write_text("personal:\n  name: Test\n  location: Berlin\nexperiences: []\n", encoding="utf-8")
+            master.write_text(
+                "personal:\n  name: Test\n  location: Berlin\nexperiences: []\n", encoding="utf-8"
+            )
             config = Path("config.yaml")
             config.write_text("max_pages: 1\n", encoding="utf-8")
 

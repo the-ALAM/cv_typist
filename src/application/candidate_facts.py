@@ -46,9 +46,7 @@ def union_months(intervals: list[MonthInterval]) -> int:
     return total
 
 
-def derive_experience_fact(
-    master: MasterExperience, as_of: _date
-) -> DerivedExperienceFact:
+def derive_experience_fact(master: MasterExperience, as_of: _date) -> DerivedExperienceFact:
     """Derive the deterministic total-experience fact for a master profile.
 
     Employment intervals are normalized with the injected *as_of* (Present /
@@ -83,9 +81,7 @@ def relevant_months(
     normalized, _ = normalize_employment(master, as_of)
     id_set = set(evidence_experience_ids)
     intervals = [
-        n.interval
-        for n in normalized
-        if n.interval is not None and n.experience_id in id_set
+        n.interval for n in normalized if n.interval is not None and n.experience_id in id_set
     ]
     return union_months(intervals)
 

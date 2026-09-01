@@ -299,7 +299,9 @@ class AgenticLoop:
         result = self._verifier.verify_pdf_output(
             pdf_bytes,
             expected_pages=config.max_pages,
-            jd_keywords=jd_keywords if jd_keywords is not None else derive_fallback_keywords(content),
+            jd_keywords=jd_keywords
+            if jd_keywords is not None
+            else derive_fallback_keywords(content),
             contact=content.personal,
             section_order=content.section_order,
             candidate_skills=derive_candidate_skills(content),

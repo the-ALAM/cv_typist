@@ -201,9 +201,7 @@ class TestTelegramBot:
             mock_client = AsyncMock()
             mock_client_cls.return_value.__aenter__.return_value = mock_client
             mock_client.post = AsyncMock(return_value=post_response)
-            mock_client.get = AsyncMock(
-                side_effect=[status_running, status_complete]
-            )
+            mock_client.get = AsyncMock(side_effect=[status_running, status_complete])
 
             with patch("src.entrypoints.telegram_bot.asyncio.sleep", new=AsyncMock()):
                 await process_job_description(
@@ -579,7 +577,10 @@ class TestTelegramCVT23:
             await process_job_description(update, context, "Senior Python role")
 
         # The status message (first reply_text) was edited with real phases.
-        texts = [c.args[0] if c.args else c.kwargs.get("text", "") for c in update.message.reply_text.call_args_list]
+        texts = [
+            c.args[0] if c.args else c.kwargs.get("text", "")
+            for c in update.message.reply_text.call_args_list
+        ]
         assert any("Starting generation" in t for t in texts)
         edits = update.message.reply_text.return_value.edit_text.call_args_list
         edited_texts = [str(e) for e in edits]
@@ -654,9 +655,8 @@ class TestTelegramCVT23:
         from src.entrypoints.telegram_bot import stop_command
 
         update, context = self._mock_update_context()
-        task = AsyncMock()
-        # done() is a sync method on real asyncio.Task — must not be a coroutine.
-        task.done = MagicMock(return_value=False)
+        task = MagicMock()
+        task.done.return_value = False
         context.user_data = {"current_task": task, "active_job_id": "job_s"}
 
         with patch("src.entrypoints.telegram_bot.httpx.AsyncClient") as client_cls:
@@ -747,9 +747,7 @@ class TestTelegramCVT23:
         await jd_collect_text(update, context)
         assert len(context.user_data["jd_parts"]) == 2
 
-        with patch(
-            "src.entrypoints.telegram_bot.process_job_description"
-        ) as process_mock:
+        with patch("src.entrypoints.telegram_bot.process_job_description") as process_mock:
             await jd_done_command(update, context)
             await asyncio.sleep(0)
             process_mock.assert_called_once()

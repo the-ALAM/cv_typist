@@ -72,9 +72,7 @@ class TestOutcomeRecord:
         assert result.exit_code == 0
         assert "Record application results" in result.output
 
-    def test_record_archives_and_updates_tracker(
-        self, runner: CliRunner, tmp_path: Path
-    ) -> None:
+    def test_record_archives_and_updates_tracker(self, runner: CliRunner, tmp_path: Path) -> None:
         cv = _write_cv(tmp_path)
         jd = _write_jd(tmp_path)
         root = tmp_path / "documents"
@@ -179,17 +177,13 @@ class TestOutcomeFollowup:
     ) -> None:
         monkeypatch.setattr("src.entrypoints.cli._today", lambda: date(2026, 8, 3))
         root = self._seed_open_application(tmp_path, applied_days_ago=5)
-        result = runner.invoke(
-            app, ["outcome", "followup", "--root", str(root), "--days", "10"]
-        )
+        result = runner.invoke(app, ["outcome", "followup", "--root", str(root), "--days", "10"])
         assert result.exit_code == 0
         assert "No applications are due" in result.output
 
     def test_drafts_follow_up_grounded_in_cv(self, runner: CliRunner, tmp_path: Path) -> None:
         root = self._seed_open_application(tmp_path, applied_days_ago=15)
-        result = runner.invoke(
-            app, ["outcome", "followup", "--root", str(root), "--days", "10"]
-        )
+        result = runner.invoke(app, ["outcome", "followup", "--root", str(root), "--days", "10"])
         assert result.exit_code == 0, result.output
         assert "due for follow-up" in result.output
         assert "Backend Engineer at Acme Corp" in result.output
@@ -217,9 +211,7 @@ class TestOutcomeFollowup:
 
     def test_send_records_follow_up_note(self, runner: CliRunner, tmp_path: Path) -> None:
         root = self._seed_open_application(tmp_path, applied_days_ago=15)
-        result = runner.invoke(
-            app, ["outcome", "followup", "--root", str(root), "--send"]
-        )
+        result = runner.invoke(app, ["outcome", "followup", "--root", str(root), "--send"])
         assert result.exit_code == 0
         record = ApplicationTracker(root).find("Acme Corp", "Backend Engineer")
         assert record is not None

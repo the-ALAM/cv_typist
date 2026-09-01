@@ -181,7 +181,12 @@ class TestAC2_UnsupportedEntitiesRejected:
         llm = MagicMock()
         llm.complete.side_effect = [
             json.dumps([{"text": "Python", "category": "TECHNOLOGY"}]),
-            json.dumps([{"text": "Python", "category": "TECHNOLOGY"}, {"text": "Rust", "category": "TECHNOLOGY"}]),
+            json.dumps(
+                [
+                    {"text": "Python", "category": "TECHNOLOGY"},
+                    {"text": "Rust", "category": "TECHNOLOGY"},
+                ]
+            ),
         ]
         guard = GroundingGuard(llm=llm)
         is_valid, failures = guard.validate_bullet_structured(
@@ -194,7 +199,12 @@ class TestAC2_UnsupportedEntitiesRejected:
         llm = MagicMock()
         llm.complete.side_effect = [
             json.dumps([{"text": "Acme Corp", "category": "COMPANY"}]),
-            json.dumps([{"text": "Acme Corp", "category": "COMPANY"}, {"text": "Google", "category": "COMPANY"}]),
+            json.dumps(
+                [
+                    {"text": "Acme Corp", "category": "COMPANY"},
+                    {"text": "Google", "category": "COMPANY"},
+                ]
+            ),
         ]
         guard = GroundingGuard(llm=llm)
         is_valid, failures = guard.validate_bullet_structured(
@@ -207,7 +217,9 @@ class TestAC2_UnsupportedEntitiesRejected:
         llm = MagicMock()
         llm.complete.side_effect = [
             json.dumps([{"text": "Engineer", "category": "ROLE"}]),
-            json.dumps([{"text": "Engineer", "category": "ROLE"}, {"text": "CTO", "category": "ROLE"}]),
+            json.dumps(
+                [{"text": "Engineer", "category": "ROLE"}, {"text": "CTO", "category": "ROLE"}]
+            ),
         ]
         guard = GroundingGuard(llm=llm)
         is_valid, failures = guard.validate_bullet_structured(
@@ -308,9 +320,7 @@ class TestAC4_SummaryCoverLetterGrounding:
         assert writer.grounding_failures[0].category == "METRIC"
 
     def test_summary_with_canonical_facts_passes(self) -> None:
-        content = _make_resolved(
-            bullets=["Built APIs in Python", "Reduced latency by 30ms"]
-        )
+        content = _make_resolved(bullets=["Built APIs in Python", "Reduced latency by 30ms"])
         llm = MagicMock()
         llm.complete.return_value = "Engineer with 30ms latency reduction achievements in Python."
         writer = SummaryWriter(llm=llm)
@@ -323,12 +333,14 @@ class TestAC4_SummaryCoverLetterGrounding:
     def test_cover_letter_invented_claims_omitted(self) -> None:
         content = _make_resolved(bullets=["Built APIs in Python"])
         llm = MagicMock()
-        llm.complete.return_value = json.dumps({
-            "opening": "I reduced latency by 50ms at Google.",
-            "body_paragraphs": ["My work at Google was groundbreaking."],
-            "motivation": "Excited about your Rust-based platform.",
-            "closing": "Looking forward to contributing.",
-        })
+        llm.complete.return_value = json.dumps(
+            {
+                "opening": "I reduced latency by 50ms at Google.",
+                "body_paragraphs": ["My work at Google was groundbreaking."],
+                "motivation": "Excited about your Rust-based platform.",
+                "closing": "Looking forward to contributing.",
+            }
+        )
         agent = CoverLetterAgent(llm=llm)
         cl = agent.generate(content)
 
@@ -471,7 +483,12 @@ class TestAC7_AdversarialCases:
         llm = MagicMock()
         llm.complete.side_effect = [
             json.dumps([{"text": "Python", "category": "TECHNOLOGY"}]),
-            json.dumps([{"text": "Python", "category": "TECHNOLOGY"}, {"text": "Blockchain", "category": "TECHNOLOGY"}]),
+            json.dumps(
+                [
+                    {"text": "Python", "category": "TECHNOLOGY"},
+                    {"text": "Blockchain", "category": "TECHNOLOGY"},
+                ]
+            ),
         ]
         guard = GroundingGuard(llm=llm)
         is_valid, failures = guard.validate_bullet_structured(
@@ -491,12 +508,14 @@ class TestAC7_AdversarialCases:
     def test_adversarial_invented_date_in_cover_letter(self) -> None:
         content = _make_resolved(bullets=["Built APIs in Python"])
         llm = MagicMock()
-        llm.complete.return_value = json.dumps({
-            "opening": "Since January 2015, I have been building APIs.",
-            "body_paragraphs": [],
-            "motivation": "",
-            "closing": "",
-        })
+        llm.complete.return_value = json.dumps(
+            {
+                "opening": "Since January 2015, I have been building APIs.",
+                "body_paragraphs": [],
+                "motivation": "",
+                "closing": "",
+            }
+        )
         agent = CoverLetterAgent(llm=llm)
         cl = agent.generate(content)
         # "January 2015" not in source → opening should be cleared
@@ -581,15 +600,18 @@ class TestAC8_GapReportGrounding:
             required_skills=[SkillRequirement(name="Rust")],
         )
         llm = MagicMock()
-        llm.complete.return_value = json.dumps([
-            {
-                "requirement": "Rust programming",
-                "status": "unmatched",
-                "evidence": None,
-                "suggestion": "Learn Rust through personal projects",
-            }
-        ])
+        llm.complete.return_value = json.dumps(
+            [
+                {
+                    "requirement": "Rust programming",
+                    "status": "unmatched",
+                    "evidence": None,
+                    "suggestion": "Learn Rust through personal projects",
+                }
+            ]
+        )
         from src.infra.gap_analysis import GapAnalysisAgent
+
         agent = GapAnalysisAgent(llm=llm)
         report = agent.analyze(master, parsed)
 

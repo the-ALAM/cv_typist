@@ -111,7 +111,9 @@ class TestCliche:
         assert cliche.status == CheckStatus.PASSED
 
     def test_skipped_without_deny_list(self, tmp_path) -> None:
-        skill = _write(tmp_path, "03-writing-style.md", "# Skill: Style\n\n## Purpose\nNo rules here.\n")
+        skill = _write(
+            tmp_path, "03-writing-style.md", "# Skill: Style\n\n## Purpose\nNo rules here.\n"
+        )
         checks = verify_style(
             "Clean text.", skill_path=skill, profile_path=tmp_path / "02-behavioral-profile.md"
         )
@@ -124,9 +126,7 @@ class TestCliche:
 
 class TestCompanyClaims:
     def test_claim_without_citation_fails(self, tmp_path) -> None:
-        checks = _verify(
-            "I admire that your company is the industry-leading platform.", tmp_path
-        )
+        checks = _verify("I admire that your company is the industry-leading platform.", tmp_path)
         claim = next(c for c in checks if c.name == "style_company_claims")
         assert claim.status == CheckStatus.FAILED
         assert "source" in claim.details
@@ -139,9 +139,7 @@ class TestCompanyClaims:
         assert claim.status == CheckStatus.PASSED
 
     def test_reference_without_superlative_passes(self, tmp_path) -> None:
-        checks = _verify(
-            "I am excited to join the company because of its mission.", tmp_path
-        )
+        checks = _verify("I am excited to join the company because of its mission.", tmp_path)
         claim = next(c for c in checks if c.name == "style_company_claims")
         assert claim.status == CheckStatus.PASSED
 
@@ -277,9 +275,7 @@ class TestPdfVerifierIntegration:
         from src.infra.verifier import verify_pdf_output
         from tests.infra.test_verifier import build_pdf
 
-        result = verify_pdf_output(
-            build_pdf(["Built scalable APIs in Python"]), expected_pages=1
-        )
+        result = verify_pdf_output(build_pdf(["Built scalable APIs in Python"]), expected_pages=1)
         assert isinstance(result.style_checks, list)
         assert result.style_checks
         assert all(isinstance(c, VerificationCheck) for c in result.style_checks)

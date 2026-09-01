@@ -45,7 +45,10 @@ def _master(
 class TestUnionMonths:
     def test_disjoint_intervals_sum(self) -> None:
         # 2020 (12mo) + 2022 (12mo)
-        assert union_months([_iv(2020 * 12, 2020 * 12 + 11, "a"), _iv(2022 * 12, 2022 * 12 + 11, "b")]) == 24
+        assert (
+            union_months([_iv(2020 * 12, 2020 * 12 + 11, "a"), _iv(2022 * 12, 2022 * 12 + 11, "b")])
+            == 24
+        )
 
     def test_overlapping_roles_not_double_counted(self) -> None:
         # 2020 full year + 2020-06..2021-05 overlap -> union Jan2020..May2021 = 17
@@ -59,7 +62,10 @@ class TestUnionMonths:
         assert union_months([a, b]) == 12
 
     def test_identical_intervals_count_once(self) -> None:
-        assert union_months([_iv(2020 * 12, 2020 * 12 + 11, "a"), _iv(2020 * 12, 2020 * 12 + 11, "b")]) == 12
+        assert (
+            union_months([_iv(2020 * 12, 2020 * 12 + 11, "a"), _iv(2020 * 12, 2020 * 12 + 11, "b")])
+            == 12
+        )
 
     def test_empty(self) -> None:
         assert union_months([]) == 0
@@ -68,9 +74,7 @@ class TestUnionMonths:
 class TestDeriveExperienceFact:
     def test_total_is_union_of_employment(self) -> None:
         # 2020-01..2020-12 + 2020-06..2021-05 -> union Jan2020..May2021 = 17
-        fact = derive_experience_fact(
-            _master(["2020-01 - 2020-12", "2020-06 - 2021-05"]), AS_OF
-        )
+        fact = derive_experience_fact(_master(["2020-01 - 2020-12", "2020-06 - 2021-05"]), AS_OF)
         assert fact.total_months == 17
         assert fact.total_years_display == "1.4"
         assert fact.as_of == "2026-09-01"
@@ -88,17 +92,13 @@ class TestDeriveExperienceFact:
         assert fact.total_months == 33
 
     def test_bad_ranges_excluded_with_warnings(self) -> None:
-        fact = derive_experience_fact(
-            _master(["2022 - 2020", "2020-01 - 2020-12", "???"]), AS_OF
-        )
+        fact = derive_experience_fact(_master(["2022 - 2020", "2020-01 - 2020-12", "???"]), AS_OF)
         assert fact.total_months == 12
         assert len(fact.excluded_warnings) == 2
         assert {w.reason for w in fact.excluded_warnings} == {"reversed", "unparseable"}
 
     def test_fact_carries_source_ids_and_precision(self) -> None:
-        fact = derive_experience_fact(
-            _master(["2020 - 2021", "2020-01 - Present"]), AS_OF
-        )
+        fact = derive_experience_fact(_master(["2020 - 2021", "2020-01 - Present"]), AS_OF)
         assert [e.experience_id for e in fact.employment] == ["exp-0", "exp-1"]
         assert fact.employment[0].interval.precision is DatePrecision.YEAR
         assert fact.employment[1].interval.precision is DatePrecision.MONTH

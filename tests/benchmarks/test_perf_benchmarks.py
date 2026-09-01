@@ -45,8 +45,9 @@ def _percentiles(samples_ms: list[float]) -> dict[str, float]:
         return {"p50_ms": 0.0, "p95_ms": 0.0, "mean_ms": 0.0}
     ordered = sorted(samples_ms)
     if len(ordered) >= 2:
-        p50, p95 = statistics.quantiles(ordered, n=100, method="inclusive")[49], (
-            statistics.quantiles(ordered, n=100, method="inclusive")[94]
+        p50, p95 = (
+            statistics.quantiles(ordered, n=100, method="inclusive")[49],
+            (statistics.quantiles(ordered, n=100, method="inclusive")[94]),
         )
     else:
         p50 = p95 = ordered[0]
@@ -64,9 +65,7 @@ def _environment() -> dict[str, Any]:
         versions[tool] = found or "missing"
         if found:
             try:
-                out = subprocess.run(
-                    [tool, "--version"], capture_output=True, text=True, timeout=5
-                )
+                out = subprocess.run([tool, "--version"], capture_output=True, text=True, timeout=5)
                 versions[f"{tool}_version"] = (out.stdout or out.stderr).strip()[:60]
             except Exception:  # pragma: no cover - environment metadata best effort
                 versions[f"{tool}_version"] = "unknown"
@@ -86,7 +85,7 @@ def _render_sample_pdf(tmp_dir: Path) -> bytes:
     source = tmp_dir / "bench.typ"
     # Typst markup: '\\' escapes '@' so the email is not parsed as a label ref
     source.write_text(
-        "#set page(paper: \"a4\", margin: 2cm)\n"
+        '#set page(paper: "a4", margin: 2cm)\n'
         "\n"
         "= Jane Doe\n"
         "Berlin, Germany · jane.doe\\@example.com · +49 30 1234 5678\n"
@@ -179,9 +178,7 @@ def _local_model_reachable() -> bool:
 
 @pytest.mark.benchmark
 class TestReviewerLatencyBenchmark:
-    def test_reviewer_agent_latency_against_local_model(
-        self, tmp_path: Path
-    ) -> None:
+    def test_reviewer_agent_latency_against_local_model(self, tmp_path: Path) -> None:
         """Measure one reviewer round against a local LM Studio model.
 
         CVT-38 AC #5: reviewer agent adds <60s. When no local model is
@@ -209,7 +206,9 @@ class TestReviewerLatencyBenchmark:
             llm = LiteLLMClient(model=f"openai/{_LOCAL_MODEL_NAME}", api_base=_LOCAL_MODEL_URL)
             reviewer = ApplicationReviewer(llm=llm)
             cv_text = "Synthetic CV text for benchmarking reviewer latency."
-            parsed_jd = ParsedJD(title="Bench Engineer", company="Bench Corp", raw_text="Synthetic JD")
+            parsed_jd = ParsedJD(
+                title="Bench Engineer", company="Bench Corp", raw_text="Synthetic JD"
+            )
             start = time.perf_counter()
             try:
                 reviewer.review(

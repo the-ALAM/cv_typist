@@ -70,8 +70,10 @@ class TemplateManifest:
             raise TemplateManifestError(
                 f"TemplateManifest.source_ext must start with '.', got {self.source_ext!r}"
             )
-        if self.source_file and self.source_file.strip() and (
-            Path(self.source_file).is_absolute() or ".." in Path(self.source_file).parts
+        if (
+            self.source_file
+            and self.source_file.strip()
+            and (Path(self.source_file).is_absolute() or ".." in Path(self.source_file).parts)
         ):
             raise TemplateManifestError(
                 f"TemplateManifest.source_file must be a relative path, got {self.source_file!r}"
@@ -125,21 +127,17 @@ class TemplateManifest:
             lines.append(f'fonts_dir = "{_esc(self.fonts_dir)}"')
         lines.append(f"page_limit = {self.page_limit}")
         lines.append(
-            "known_pitfalls = ["
-            + ", ".join(f'"{_esc(p)}"' for p in self.known_pitfalls)
-            + "]"
+            "known_pitfalls = [" + ", ".join(f'"{_esc(p)}"' for p in self.known_pitfalls) + "]"
         )
         if self.style_rules:
             lines.append("[style_rules]")
             lines.extend(
-                f'"{_esc(key)}" = "{_esc(value)}"'
-                for key, value in self.style_rules.items()
+                f'"{_esc(key)}" = "{_esc(value)}"' for key, value in self.style_rules.items()
             )
         if self.section_headings:
             lines.append("[section_headings]")
             lines.extend(
-                f'"{_esc(key)}" = "{_esc(value)}"'
-                for key, value in self.section_headings.items()
+                f'"{_esc(key)}" = "{_esc(value)}"' for key, value in self.section_headings.items()
             )
         return "\n".join(lines) + "\n"
 

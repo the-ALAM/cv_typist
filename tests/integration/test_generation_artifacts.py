@@ -67,9 +67,7 @@ class TestGenerateRunPackage:
         assert len(run_dirs) == 1
         run_dir = run_dirs[0]
         assert (run_dir / "cv.pdf").exists()
-        manifest = json.loads(
-            (run_dir / "generation_manifest.json").read_text(encoding="utf-8")
-        )
+        manifest = json.loads((run_dir / "generation_manifest.json").read_text(encoding="utf-8"))
         assert manifest["status"] == "complete"
         assert manifest["schema_version"] == "1.0"
         assert manifest["jd_sha256"]

@@ -103,7 +103,9 @@ class TestResearch:
 
         def fetch(url: str, timeout: float, max_bytes: int) -> _PageFetchResult:
             seen["timeout"], seen["max_bytes"] = timeout, max_bytes
-            return _PageFetchResult(True, 200, "<p>Medica health plan quality care for members everywhere</p>", "", url)
+            return _PageFetchResult(
+                True, 200, "<p>Medica health plan quality care for members everywhere</p>", "", url
+            )
 
         CompanyResearcher(timeout=3.0, max_bytes=1000, fetch=fetch).research(
             "Medica", "medica.com", paths=("/",)
@@ -128,7 +130,9 @@ class TestCoverLetterIntegration:
         letter = json.dumps(
             {
                 "opening": "I am excited about the Data Engineer role at Medica.",
-                "body_paragraphs": ["Your posting calls for ETL systems. I bring Python pipelines."],
+                "body_paragraphs": [
+                    "Your posting calls for ETL systems. I bring Python pipelines."
+                ],
                 "motivation": "Medica's nonprofit mission of coordinated care resonates with me.",
                 "closing": "I would welcome the chance to discuss the role.",
             }
@@ -141,7 +145,9 @@ class TestCoverLetterIntegration:
                 captured["user"] = user
                 return letter
 
-        agent = CoverLetterAgent(llm=FakeLLM(), researcher=CompanyResearcher(fetch=_fetch_ok(_ABOUT_HTML)))
+        agent = CoverLetterAgent(
+            llm=FakeLLM(), researcher=CompanyResearcher(fetch=_fetch_ok(_ABOUT_HTML))
+        )
         parsed = ParsedJD(
             title="Data Engineer",
             company="Medica",

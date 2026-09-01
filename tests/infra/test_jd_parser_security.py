@@ -20,16 +20,18 @@ from src.infra.jd_parser import (
     sanitize_jd_text,
 )
 
-VALID_RESPONSE = json.dumps({
-    "title": "Senior Data Engineer",
-    "company": "Medica",
-    "required_skills": [{"name": "Python", "level": "senior", "required": True}],
-    "preferred_skills": [],
-    "years_experience": 5,
-    "education_requirements": [],
-    "industry_keywords": ["healthcare"],
-    "soft_skills": [],
-})
+VALID_RESPONSE = json.dumps(
+    {
+        "title": "Senior Data Engineer",
+        "company": "Medica",
+        "required_skills": [{"name": "Python", "level": "senior", "required": True}],
+        "preferred_skills": [],
+        "years_experience": 5,
+        "education_requirements": [],
+        "industry_keywords": ["healthcare"],
+        "soft_skills": [],
+    }
+)
 
 
 class TestSanitizeJdText:

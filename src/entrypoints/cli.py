@@ -266,8 +266,8 @@ def _run_verify_only(
             )
             parsed = JDParserAgent(llm=llm).parse(jd.read_text(encoding="utf-8").strip())
             jd_keywords = [
-                *( (skill.name, 1.0) for skill in parsed.required_skills if skill.name ),
-                *( (skill.name, 0.5) for skill in parsed.preferred_skills if skill.name ),
+                *((skill.name, 1.0) for skill in parsed.required_skills if skill.name),
+                *((skill.name, 0.5) for skill in parsed.preferred_skills if skill.name),
             ]
         except Exception as exc:
             typer.echo(f"⚠ JD parsing failed for verification: {exc}", err=True)
@@ -338,9 +338,7 @@ def _verify_cover_letter_pdf(
     result = renderer.verify(pdf_bytes)
     _print_verification(result)
     if style_check and not result.style_passed:
-        typer.echo(
-            "❌ Cover letter style check FAILED — fix writing before submitting.", err=True
-        )
+        typer.echo("❌ Cover letter style check FAILED — fix writing before submitting.", err=True)
         raise typer.Exit(1)
 
 
@@ -370,9 +368,7 @@ def _run_cover_letter_only(
         jd_source = jd.name
     else:
         if sys.stdin.isatty():
-            typer.echo(
-                "❌ No job description provided. Use --jd or pipe text to stdin.", err=True
-            )
+            typer.echo("❌ No job description provided. Use --jd or pipe text to stdin.", err=True)
             raise typer.Exit(1)
         job_description = sys.stdin.read().strip()
         jd_source = "stdin"
@@ -417,7 +413,9 @@ def _run_cover_letter_only(
         txt_path=output.parent / "cover_letter.txt",
         templates_dir=templates_dir,
     )
-    typer.echo(f"✉ Cover letter written to {output.parent / 'cover_letter.pdf'} ({page_count} page(s))")
+    typer.echo(
+        f"✉ Cover letter written to {output.parent / 'cover_letter.pdf'} ({page_count} page(s))"
+    )
     if not quiet:
         _verify_cover_letter_pdf(pdf_bytes, templates_dir=templates_dir, style_check=style_check)
     raise typer.Exit(0)
@@ -446,9 +444,7 @@ def _active_manifest(
     return manifest
 
 
-def _build_renderer(
-    templates_dir: Path, template_name: str, config_data
-) -> Renderer:
+def _build_renderer(templates_dir: Path, template_name: str, config_data) -> Renderer:
     """Build a Renderer honoring the config's active template (if configured)."""
     manifest = _active_manifest(config_data, templates_dir, template_name)
     if manifest is not None:
@@ -510,21 +506,28 @@ def _run_evaluation(
         master_data = profile_data.master
     elif effective_path.suffix.lower() in (".yaml", ".yml", ".json"):
         from ..infra.master_yaml import load_master_envelope
+
         envelope = load_master_envelope(effective_path)
         master_data = envelope.master_experience
         # Build a CandidateProfile from envelope so evaluator has behavioral/career context
         profile_data = CandidateProfile(
             master=envelope.master_experience,
             certifications=[
-                Credential(title=c["title"], details=c["details"], source=c.get("source", "imported"))
+                Credential(
+                    title=c["title"], details=c["details"], source=c.get("source", "imported")
+                )
                 for c in envelope.certifications
             ],
             publications=[
-                Credential(title=c["title"], details=c["details"], source=c.get("source", "imported"))
+                Credential(
+                    title=c["title"], details=c["details"], source=c.get("source", "imported")
+                )
                 for c in envelope.publications
             ],
             awards=[
-                Credential(title=c["title"], details=c["details"], source=c.get("source", "imported"))
+                Credential(
+                    title=c["title"], details=c["details"], source=c.get("source", "imported")
+                )
                 for c in envelope.awards
             ],
             behavioral_profile_ref=envelope.behavioral_profile_ref,
@@ -671,9 +674,7 @@ def evaluate(
     citizenship: list[str] = typer.Option(
         [], "--citizenship", help="Country of citizenship/permanent residency (repeatable)"
     ),
-    visa: list[str] = typer.Option(
-        [], "--visa", help="Work visa/permit class held (repeatable)"
-    ),
+    visa: list[str] = typer.Option([], "--visa", help="Work visa/permit class held (repeatable)"),
     clearance: list[str] = typer.Option(
         [], "--clearance", help="Security clearance held (repeatable)"
     ),
@@ -762,7 +763,6 @@ def evaluate(
     if not quiet:
         _print_call_guidance()
     raise typer.Exit(0)
-
 
 
 @app.command()
@@ -1021,7 +1021,9 @@ def quick_apply(
         config_data=config_data,
         job_description=job_description,
         artifact=artifact,
-        cover_letter_pdf_bytes=pdf_bytes if cover_letter and artifact.cover_letter is not None else None,
+        cover_letter_pdf_bytes=pdf_bytes
+        if cover_letter and artifact.cover_letter is not None
+        else None,
     )
 
 
@@ -1083,9 +1085,7 @@ def generate(
     citizenship: list[str] = typer.Option(
         [], "--citizenship", help="Country of citizenship/permanent residency (repeatable)"
     ),
-    visa: list[str] = typer.Option(
-        [], "--visa", help="Work visa/permit class held (repeatable)"
-    ),
+    visa: list[str] = typer.Option([], "--visa", help="Work visa/permit class held (repeatable)"),
     clearance: list[str] = typer.Option(
         [], "--clearance", help="Security clearance held (repeatable)"
     ),
@@ -1120,11 +1120,16 @@ def generate(
     """
     _configure_logging(verbose)
 
-    if verify_only and style_check and output.suffix.lower() in (
-        ".txt",
-        ".md",
-        ".text",
-        ".markdown",
+    if (
+        verify_only
+        and style_check
+        and output.suffix.lower()
+        in (
+            ".txt",
+            ".md",
+            ".text",
+            ".markdown",
+        )
     ):
         _run_style_check_only(output)
         return
@@ -1354,9 +1359,7 @@ def generate(
                 projects=master_data.projects,
                 education=master_data.education,
             )
-            loop = HeuristicLoop(
-                renderer=renderer, progress_tracker=tracker if not quiet else None
-            )
+            loop = HeuristicLoop(renderer=renderer, progress_tracker=tracker if not quiet else None)
             with tracker.phase("Fitting layout (heuristic loop)") if not quiet else _noop_ctx():
                 with tempfile.TemporaryDirectory() as tmp:
                     artifact = loop.run(content, config_data, Path(tmp))
@@ -1438,7 +1441,9 @@ def generate(
         config_data=config_data,
         job_description=job_description if jd is not None else None,
         artifact=artifact,
-        cover_letter_pdf_bytes=pdf_bytes if cover_letter and artifact.cover_letter is not None else None,
+        cover_letter_pdf_bytes=pdf_bytes
+        if cover_letter and artifact.cover_letter is not None
+        else None,
     )
 
     if artifact.review_feedback is not None:
@@ -1675,9 +1680,7 @@ def _run_profile_command(editor: ProfileEditor, raw: str) -> list[str]:
             else:
                 result = editor.remove_experience(rest)
         else:
-            raise ValueError(
-                f"Unknown {verb} target {target!r}; expected 'skill' or 'experience'"
-            )
+            raise ValueError(f"Unknown {verb} target {target!r}; expected 'skill' or 'experience'")
         warnings = editor.validate()
         output = [f"✓ {result}"]
         output += [f"  ⚠ {w}" for w in warnings]
@@ -1790,6 +1793,7 @@ def profile_view(
     # Rebuild facts from envelope provenance if available
     try:
         from ..infra.master_yaml import load_master_envelope
+
         envelope = load_master_envelope(profile)
         facts = [Fact(path=k, value=v, source=v) for k, v in envelope.provenance.items()]
     except Exception as exc:
@@ -1826,11 +1830,11 @@ def add_template(
         None, "--fonts-dir", help="Fonts directory relative to the template dir"
     ),
     style_rule: list[str] = typer.Option(
-        [], "--style-rule", help="Style rule KEY=VALUE (repeatable; required:/absent:/regex:/advisory)"
+        [],
+        "--style-rule",
+        help="Style rule KEY=VALUE (repeatable; required:/absent:/regex:/advisory)",
     ),
-    pitfall: list[str] = typer.Option(
-        [], "--pitfall", help="Known pitfall phrase (repeatable)"
-    ),
+    pitfall: list[str] = typer.Option([], "--pitfall", help="Known pitfall phrase (repeatable)"),
     page_limit: int = typer.Option(1, "--page-limit", help="Recommended maximum page count"),
     redact: list[str] = typer.Option(
         [],
@@ -1843,9 +1847,7 @@ def add_template(
     config: Path | None = typer.Option(
         None, "--config", exists=True, help="Config YAML/JSON to set active_template on save"
     ),
-    verbose: bool = typer.Option(
-        False, "--verbose", "-v", help="Show detailed progress and logs"
-    ),
+    verbose: bool = typer.Option(False, "--verbose", "-v", help="Show detailed progress and logs"),
 ) -> None:
     """Register a template with a manifest and mandatory test compile.
 
@@ -1906,7 +1908,9 @@ def add_template(
 
     # Mandatory test compile with placeholder substitution.
     typer.echo(f"🧪 Test-compiling {template_name!r} with {resolved_cmd!r} ...")
-    test_source = substitute_placeholders(sanitized_source, dummy_placeholder_values(sanitized_source))
+    test_source = substitute_placeholders(
+        sanitized_source, dummy_placeholder_values(sanitized_source)
+    )
     with tempfile.TemporaryDirectory() as tmp:
         scratch = Path(tmp)
         test_file = scratch / f"test{resolved_ext}"
@@ -1949,12 +1953,22 @@ def outcome_record(
     company: str = typer.Argument(..., help="Company name"),
     role: str = typer.Argument(..., help="Role / job title"),
     status: str = typer.Argument(..., help="interview | offer | rejection | silence"),
-    date_applied: Annotated[str | None, typer.Option("--date-applied", help="Application date (YYYY-MM-DD, default: today)")] = None,
+    date_applied: Annotated[
+        str | None,
+        typer.Option("--date-applied", help="Application date (YYYY-MM-DD, default: today)"),
+    ] = None,
     notes: Annotated[str | None, typer.Option("--notes", help="Optional outcome note")] = None,
     cv: Annotated[Path | None, typer.Option("--cv", exists=True, help="Submitted CV PDF")] = None,
-    cover_letter: Annotated[Path | None, typer.Option("--cover-letter", exists=True, help="Submitted cover letter PDF")] = None,
+    cover_letter: Annotated[
+        Path | None, typer.Option("--cover-letter", exists=True, help="Submitted cover letter PDF")
+    ] = None,
     jd: Annotated[Path | None, typer.Option("--jd", exists=True, help="Job posting text")] = None,
-    evaluation: Annotated[Path | None, typer.Option("--evaluation", exists=True, help="Evaluation.md (YAML dump of JobEvaluation)")] = None,
+    evaluation: Annotated[
+        Path | None,
+        typer.Option(
+            "--evaluation", exists=True, help="Evaluation.md (YAML dump of JobEvaluation)"
+        ),
+    ] = None,
     root: Annotated[Path | None, typer.Option("--root", help="Tracker root directory")] = None,
 ) -> None:
     """Record an application result and archive the submitted documents.
@@ -1999,8 +2013,15 @@ def outcome_record(
 @outcome_app.command("followup")
 def outcome_followup(
     root: Annotated[Path | None, typer.Option("--root", help="Tracker root directory")] = None,
-    days: Annotated[int, typer.Option("--days", help="Only surface applications without update for at least this many days")] = 10,
-    send: Annotated[bool, typer.Option("--send", help="Record the follow-up as sent (marks the tracker note)")] = False,
+    days: Annotated[
+        int,
+        typer.Option(
+            "--days", help="Only surface applications without update for at least this many days"
+        ),
+    ] = 10,
+    send: Annotated[
+        bool, typer.Option("--send", help="Record the follow-up as sent (marks the tracker note)")
+    ] = False,
 ) -> None:
     """Surface open applications past the follow-up threshold and draft follow-ups.
 
@@ -2078,7 +2099,9 @@ setup_app = typer.Typer(
 @setup_app.command("calibration")
 def setup_calibration(
     root: Annotated[Path | None, typer.Option("--root", help="Tracker root directory")] = None,
-    min_resolved: Annotated[int, typer.Option("--min-resolved", help="Minimum resolved applications")] = 5,
+    min_resolved: Annotated[
+        int, typer.Option("--min-resolved", help="Minimum resolved applications")
+    ] = 5,
 ) -> None:
     """Suggest fit-framework weight adjustments from real outcomes.
 

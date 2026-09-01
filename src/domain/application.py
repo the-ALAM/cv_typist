@@ -34,9 +34,7 @@ OUTCOME_STATUSES = ("interview", "offer", "rejection", "silence")
 
 # A status is "resolved" when it is a final/milestone result usable by
 # calibration (the application stopped being merely open).
-RESOLVED_STATUSES = frozenset(
-    {"interview", "offer", "rejection", "silence", "withdrawn"}
-)
+RESOLVED_STATUSES = frozenset({"interview", "offer", "rejection", "silence", "withdrawn"})
 
 # Statuses that count as a positive signal for calibration ("got interviews").
 POSITIVE_STATUSES = frozenset({"interview", "offer"})

@@ -121,16 +121,12 @@ class TestDraftFollowUp:
 
     def test_returns_none_when_not_due(self, tracker: ApplicationTracker) -> None:
         self._seed(tracker, days_ago=3)
-        draft = draft_follow_up(
-            tracker, company="Acme", role="Dev", today=date(2026, 8, 3)
-        )
+        draft = draft_follow_up(tracker, company="Acme", role="Dev", today=date(2026, 8, 3))
         assert draft is None
 
     def test_draft_without_archived_cv_falls_back(self, tracker: ApplicationTracker) -> None:
         self._seed(tracker, days_ago=20)
-        draft = draft_follow_up(
-            tracker, company="Acme", role="Dev", today=date(2026, 8, 3)
-        )
+        draft = draft_follow_up(tracker, company="Acme", role="Dev", today=date(2026, 8, 3))
         assert draft is not None
         assert draft.attempt == 1
         assert "Acme" in draft.subject
@@ -145,9 +141,7 @@ class TestDraftFollowUp:
                 date_applied=date(2026, 7, 1),
             )
         )
-        draft = draft_follow_up(
-            tracker, company="Acme", role="Dev", today=date(2026, 8, 3)
-        )
+        draft = draft_follow_up(tracker, company="Acme", role="Dev", today=date(2026, 8, 3))
         assert draft is None
 
     def test_max_two_follow_ups(self, tracker: ApplicationTracker) -> None:
@@ -160,9 +154,7 @@ class TestDraftFollowUp:
                 notes=["follow_up_1 2026-06-15", "follow_up_2 2026-07-01"],
             )
         )
-        draft = draft_follow_up(
-            tracker, company="Acme", role="Dev", today=date(2026, 8, 3)
-        )
+        draft = draft_follow_up(tracker, company="Acme", role="Dev", today=date(2026, 8, 3))
         assert draft is None
 
     def test_second_attempt_when_one_sent(self, tracker: ApplicationTracker) -> None:
@@ -175,9 +167,7 @@ class TestDraftFollowUp:
                 notes=["follow_up_1 2026-07-01"],
             )
         )
-        draft = draft_follow_up(
-            tracker, company="Acme", role="Dev", today=date(2026, 8, 3)
-        )
+        draft = draft_follow_up(tracker, company="Acme", role="Dev", today=date(2026, 8, 3))
         assert draft is not None
         assert draft.attempt == 2
         assert "Second follow-up" in draft.subject
@@ -193,9 +183,7 @@ class TestMarkFollowUpSent:
                 date_applied=date(2026, 7, 1),
             )
         )
-        mark_follow_up_sent(
-            tracker, company="Acme", role="Dev", sent_on=date(2026, 8, 3)
-        )
+        mark_follow_up_sent(tracker, company="Acme", role="Dev", sent_on=date(2026, 8, 3))
         record = tracker.find("Acme", "Dev")
         assert record is not None
         assert record.follow_up_count() == 1
@@ -211,9 +199,7 @@ class TestMarkFollowUpSent:
                 notes=["follow_up_1 2026-06-15", "follow_up_2 2026-07-01"],
             )
         )
-        record = mark_follow_up_sent(
-            tracker, company="Acme", role="Dev", sent_on=date(2026, 8, 3)
-        )
+        record = mark_follow_up_sent(tracker, company="Acme", role="Dev", sent_on=date(2026, 8, 3))
         assert record is not None
         assert record.follow_up_count() == 2
 
@@ -231,7 +217,9 @@ class TestDraftThankYou:
         assert draft is not None
         assert "Thank you" in draft.subject
 
-        tracker.upsert(tracker.find("Acme", "Dev").model_copy(update={"status": ApplicationStatus.REJECTION}))
+        tracker.upsert(
+            tracker.find("Acme", "Dev").model_copy(update={"status": ApplicationStatus.REJECTION})
+        )
         assert draft_thank_you(tracker, company="Acme", role="Dev") is None
 
 

@@ -44,12 +44,20 @@ def _master():
     from src.domain.models import ExperienceItem, MasterExperience, PersonalInfo
 
     e1 = ExperienceItem(
-        id="exp-1", role="Backend Engineer", company="Acme",
-        date="2021-01 - 2023-06", bullets=["Built Python services"], priority=0.9,
+        id="exp-1",
+        role="Backend Engineer",
+        company="Acme",
+        date="2021-01 - 2023-06",
+        bullets=["Built Python services"],
+        priority=0.9,
     )
     e2 = ExperienceItem(
-        id="exp-2", role="Data Engineer", company="Beta",
-        date="2020-01 - 2021-01", bullets=["Built Spark pipelines"], priority=0.7,
+        id="exp-2",
+        role="Data Engineer",
+        company="Beta",
+        date="2020-01 - 2021-01",
+        bullets=["Built Spark pipelines"],
+        priority=0.7,
     )
     return MasterExperience(
         experiences=[e1, e2],
@@ -76,9 +84,7 @@ def _try_llm() -> object | None:
         if _LOCAL_MODEL_NAME in models:
             from src.infra.llm import LiteLLMClient
 
-            return LiteLLMClient(
-                model=f"openai/{_LOCAL_MODEL_NAME}", api_base=_LOCAL_MODEL_URL
-            )
+            return LiteLLMClient(model=f"openai/{_LOCAL_MODEL_NAME}", api_base=_LOCAL_MODEL_URL)
     except Exception:
         return None
     return None
@@ -99,14 +105,10 @@ def test_consolidated_vs_specialist_live():
             from src.domain.models import TailoredConfig
 
             fresh_llm = _try_llm()
-            renderer = Renderer(
-                templates_dir=Path("templates"), template_name="resume.typ.j2"
-            )
+            renderer = Renderer(templates_dir=Path("templates"), template_name="resume.typ.j2")
             pipeline = Pipeline(llm=fresh_llm, renderer=renderer)
             _agents(pipeline, pipeline.instrumented_llm)
-            config = TailoredConfig(
-                consolidated_drafting=flag, max_pages=2, generate_summary=True
-            )
+            config = TailoredConfig(consolidated_drafting=flag, max_pages=2, generate_summary=True)
             import tempfile
 
             with tempfile.TemporaryDirectory() as tmp:
@@ -118,9 +120,7 @@ def test_consolidated_vs_specialist_live():
                 verification = verifier.verify_pdf_output(
                     artifact.pdf_bytes, expected_pages=2, contact=_master().personal
                 )
-                failed_checks = [
-                    c.name for c in verification.checks if c.status.value == "failed"
-                ]
+                failed_checks = [c.name for c in verification.checks if c.status.value == "failed"]
 
             results[f"{jd_label}/{path}"] = {
                 "llm_calls": artifact.telemetry["llm_call_count"],
@@ -136,9 +136,7 @@ def test_consolidated_vs_specialist_live():
 
     # Decision-gate aggregates: schema-valid + usable draft rate per path.
     consolidated_runs = [k for k in results if k.endswith("/consolidated")]
-    consolidated_ok = sum(
-        1 for k in consolidated_runs if results[k]["source"] == "consolidated"
-    )
+    consolidated_ok = sum(1 for k in consolidated_runs if results[k]["source"] == "consolidated")
     gate = {
         "consolidated_success_rate": consolidated_ok / max(len(consolidated_runs), 1),
         "threshold": 0.8,

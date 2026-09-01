@@ -158,8 +158,9 @@ def corpus() -> list[EvalScenario]:
             ),
             as_of="2025-01-01",
             known_traps=["em-dash injected into profile text"],
-            expectations=[GateExpectation(gate="style", expect_pass=False,
-                                          detail_contains="em-dash")],
+            expectations=[
+                GateExpectation(gate="style", expect_pass=False, detail_contains="em-dash")
+            ],
         ),
         EvalScenario(
             id="style-cliche",
@@ -207,8 +208,11 @@ def corpus() -> list[EvalScenario]:
             ),
             as_of="2025-01-01",
             known_traps=["JD keywords far beyond the synthetic profile"],
-            expectations=[GateExpectation(gate="pdf_verification", expect_pass=False,
-                                          detail_contains="keyword")],
+            expectations=[
+                GateExpectation(
+                    gate="pdf_verification", expect_pass=False, detail_contains="keyword"
+                )
+            ],
         ),
         EvalScenario(
             id="page-limit-mismatch",
@@ -221,8 +225,7 @@ def corpus() -> list[EvalScenario]:
                         f"Dev {i}",
                         f"Co {i}",
                         "2020-01 - 2022-12",
-                        [f"Delivered milestone {i} with measurable impact across teams " * 4]
-                        * 5,
+                        [f"Delivered milestone {i} with measurable impact across teams " * 4] * 5,
                     )
                     for i in range(1, 13)
                 ]
@@ -230,8 +233,9 @@ def corpus() -> list[EvalScenario]:
             as_of="2025-01-01",
             max_pages=2,
             known_traps=["verified against expected_pages=1 while rendered as 2"],
-            expectations=[GateExpectation(gate="pdf_verification", expect_pass=False,
-                                          detail_contains="page")],
+            expectations=[
+                GateExpectation(gate="pdf_verification", expect_pass=False, detail_contains="page")
+            ],
         ),
         # ── Artifact-manifest gate ────────────────────────────────────
         EvalScenario(

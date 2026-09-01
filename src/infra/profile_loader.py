@@ -169,9 +169,7 @@ def _parse_profile_text_impl(text: str) -> CandidateProfile:
     frontmatter, body = _split_frontmatter(text)
     sections = _split_sections(body)
 
-    identity_fields, identity_extra, identity_facts = _parse_identity(
-        sections.get("identity", "")
-    )
+    identity_fields, identity_extra, identity_facts = _parse_identity(sections.get("identity", ""))
     education, edu_facts = _parse_education(sections.get("education", ""))
     experiences, exp_facts = _parse_experiences(sections.get("experience", ""))
     skills, skill_facts = _parse_skills(sections.get("skills", ""))
@@ -290,9 +288,7 @@ def serialize_profile(profile: CandidateProfile) -> str:
         lines.append(f"- **Institution:** {edu.institution}")
         lines.append(f"- **Location:** {edu.location}")
         lines.append(f"- **Degree:** {edu.degree}")
-        lines.append(
-            f"- **Date:** {edu.date}{_tag(sources, f'education:{edu.institution}:date')}"
-        )
+        lines.append(f"- **Date:** {edu.date}{_tag(sources, f'education:{edu.institution}:date')}")
         lines.append("")
     if not master.education:
         lines.append("# placeholder")
@@ -305,9 +301,7 @@ def serialize_profile(profile: CandidateProfile) -> str:
         exp_paths = [
             f"experience:{exp.id}:{key}"
             for key in ("company", "role", "date", "priority", "keywords")
-        ] + [
-            f"experience:{exp.id}:bullet:{i}" for i in range(len(exp.bullets))
-        ]
+        ] + [f"experience:{exp.id}:bullet:{i}" for i in range(len(exp.bullets))]
         uniform = _uniform_source(sources, exp_paths)
         lines.append(f"### {exp.id} — {exp.role} @ {exp.company}")
         if uniform is not None:
@@ -322,7 +316,9 @@ def serialize_profile(profile: CandidateProfile) -> str:
             if uniform != DEFAULT_SOURCE:
                 lines.append(f"  [source: {uniform}]")
         else:
-            lines.append(f"- **Company:** {exp.company}{_tag(sources, f'experience:{exp.id}:company')}")
+            lines.append(
+                f"- **Company:** {exp.company}{_tag(sources, f'experience:{exp.id}:company')}"
+            )
             lines.append(f"- **Role:** {exp.role}{_tag(sources, f'experience:{exp.id}:role')}")
             lines.append(f"- **Date:** {exp.date}{_tag(sources, f'experience:{exp.id}:date')}")
             lines.append(
@@ -387,19 +383,23 @@ def serialize_profile(profile: CandidateProfile) -> str:
     lines.append("")
 
     # String lists
-    lines.append(_serialize_string_section("Career Goals", profile.career_goals, sources, "career_goals"))
-    lines.append(_serialize_string_section("Target Sectors", profile.target_sectors, sources, "target_sectors"))
-    lines.append(_serialize_string_section("Deal-Breakers", profile.deal_breakers, sources, "deal_breakers"))
+    lines.append(
+        _serialize_string_section("Career Goals", profile.career_goals, sources, "career_goals")
+    )
+    lines.append(
+        _serialize_string_section(
+            "Target Sectors", profile.target_sectors, sources, "target_sectors"
+        )
+    )
+    lines.append(
+        _serialize_string_section("Deal-Breakers", profile.deal_breakers, sources, "deal_breakers")
+    )
 
     # Configuration
     if profile.config is not None:
         lines.append("## Configuration")
         lines.append("")
-        config_data = {
-            k: v
-            for k, v in profile.config.model_dump().items()
-            if v is not None
-        }
+        config_data = {k: v for k, v in profile.config.model_dump().items() if v is not None}
         lines.append(yaml.dump(config_data, default_flow_style=False, sort_keys=False).rstrip())
         lines.append("")
 
@@ -434,8 +434,10 @@ def validate_profile(profile: CandidateProfile) -> list[str]:
     ):
         seen: set[str] = set()
         for item in items:
-            key = getattr(item, "id", None) or getattr(item, "name", None) or getattr(
-                item, "institution", None
+            key = (
+                getattr(item, "id", None)
+                or getattr(item, "name", None)
+                or getattr(item, "institution", None)
             )
             if key in seen:
                 warnings.append(f"Duplicate {kind} key: {key!r}")
@@ -535,9 +537,7 @@ def _parse_experiences(body: str) -> tuple[list[ExperienceItem], list[Fact]]:
         date = fields.get("date", ("", None))[0].strip()
         priority_text = fields.get("priority", ("0.5", None))[0].strip()
         keywords = [
-            k.strip()
-            for k in fields.get("keywords", ("", None))[0].split(",")
-            if k.strip()
+            k.strip() for k in fields.get("keywords", ("", None))[0].split(",") if k.strip()
         ]
 
         try:
@@ -637,7 +637,11 @@ def _parse_projects(body: str) -> tuple[list[ProjectItem], list[Fact]]:
         )
         for key, value, explicit in (
             ("name", name, None),
-            ("date", fields.get("date", ("", None))[0].strip(), fields.get("date", (None, None))[1]),
+            (
+                "date",
+                fields.get("date", ("", None))[0].strip(),
+                fields.get("date", (None, None))[1],
+            ),
             ("tech", tech, fields.get("tech", (None, None))[1]),
             ("url", url, fields.get("url", (None, None))[1]),
         ):
@@ -669,7 +673,9 @@ def _parse_credentials(body: str) -> list[Credential]:
         if match:
             title = match.group(1).strip()
             details, source = _extract_source(match.group(2))
-            credentials.append(Credential(title=title, details=details.strip(), source=source or DEFAULT_SOURCE))
+            credentials.append(
+                Credential(title=title, details=details.strip(), source=source or DEFAULT_SOURCE)
+            )
     return credentials
 
 
@@ -859,9 +865,7 @@ def _extract_source(text: str) -> tuple[str, str | None]:
 def _normalize_source(tag: str) -> str:
     tag = tag.strip().lower()
     if tag not in ALLOWED_SOURCES:
-        raise ConfigError(
-            f"Invalid source tag {tag!r}; expected one of {sorted(ALLOWED_SOURCES)}"
-        )
+        raise ConfigError(f"Invalid source tag {tag!r}; expected one of {sorted(ALLOWED_SOURCES)}")
     return tag
 
 
@@ -882,9 +886,7 @@ def _next_id(kind: str) -> str:
 def _credential_facts(credentials: list[Credential], prefix: str) -> list[Fact]:
     facts: list[Fact] = []
     for i, credential in enumerate(credentials):
-        facts.append(
-            Fact(path=f"{prefix}:{i}", value=credential.title, source=credential.source)
-        )
+        facts.append(Fact(path=f"{prefix}:{i}", value=credential.title, source=credential.source))
     return facts
 
 

@@ -90,7 +90,9 @@ def substitute_placeholders(source: str, values: Mapping[str, str]) -> str:
 
 def dummy_placeholder_values(source: str) -> dict[str, str]:
     """Build a placeholder->value map with safe dummy values for *source*."""
-    return {name: DUMMY_PLACEHOLDER_VALUES.get(name, f"[{name}]") for name in find_placeholders(source)}
+    return {
+        name: DUMMY_PLACEHOLDER_VALUES.get(name, f"[{name}]") for name in find_placeholders(source)
+    }
 
 
 def run_compile(

@@ -2,7 +2,7 @@
   "runs": {
     "verification_overhead": {
       "environment": {
-        "captured_at": "2026-08-31T23:55:39+00:00",
+        "captured_at": "2026-09-01T13:32:59+00:00",
         "os": "macOS-26.5.2-arm64-arm-64bit",
         "python": "3.12.13",
         "machine": "arm64",
@@ -11,39 +11,39 @@
         "pdftotext": "/opt/homebrew/bin/pdftotext"
       },
       "state": "cold=1, warm=19",
-      "cold_sample_ms": 14.95,
-      "p50_ms": 13.5,
-      "p95_ms": 14.56,
-      "mean_ms": 13.46,
+      "cold_sample_ms": 46.5,
+      "p50_ms": 13.12,
+      "p95_ms": 16.22,
+      "mean_ms": 14.86,
       "samples": 20,
       "threshold_seconds": 30,
       "meets_cvrt38_threshold": true,
       "raw_samples_ms": [
-        14.95,
-        13.05,
-        14.31,
-        13.65,
-        13.73,
-        13.53,
-        12.94,
-        13.0,
-        12.25,
-        12.37,
-        13.32,
-        13.87,
-        13.82,
-        13.47,
-        14.54,
-        13.84,
-        13.8,
-        12.59,
+        46.5,
+        13.76,
+        13.45,
+        13.27,
+        13.37,
+        13.43,
+        12.68,
+        13.06,
+        13.02,
+        13.15,
+        14.62,
         13.08,
-        13.22
+        13.04,
+        12.89,
+        13.16,
+        12.94,
+        13.09,
+        12.55,
+        12.44,
+        13.61
       ]
     },
     "reviewer_latency": {
       "environment": {
-        "captured_at": "2026-08-31T23:55:39+00:00",
+        "captured_at": "2026-09-01T13:33:40+00:00",
         "os": "macOS-26.5.2-arm64-arm-64bit",
         "python": "3.12.13",
         "machine": "arm64",
@@ -51,9 +51,19 @@
         "typst_version": "typst 0.15.1 (unknown commit)",
         "pdftotext": "/opt/homebrew/bin/pdftotext"
       },
-      "state": "environment-blocked",
-      "reason": "no local model reachable at http://127.0.0.1:1234/v1",
-      "note": "harness available; start LM Studio to capture this measurement"
+      "state": "cold+warm mix (3 sequential calls)",
+      "p50_ms": 5495.62,
+      "p95_ms": 27792.1,
+      "mean_ms": 13600.3,
+      "samples": 3,
+      "model": "gpt-oss-20b",
+      "threshold_seconds": 60,
+      "meets_cvrt38_threshold": true,
+      "raw_samples_ms": [
+        30269.49,
+        5495.62,
+        5035.81
+      ]
     }
   }
 }

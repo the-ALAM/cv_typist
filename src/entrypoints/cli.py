@@ -1384,52 +1384,14 @@ def ingest(
     master = agent.ingest(text)
 
     # Write YAML envelope with document_ingest provenance
-    from ..domain.models import MasterEnvelope, MasterEnvelopeMeta
-    from ..infra.master_yaml import save_master_envelope
+    from ..infra.master_yaml import build_ingest_envelope, save_master_envelope
 
-    prov: dict[str, str] = {}
-    for exp in master.experiences:
-        for key in ("company", "role", "date", "priority", "keywords"):
-            prov[f"experience:{exp.id}:{key}"] = "document_ingest"
-        for i in range(len(exp.bullets)):
-            prov[f"experience:{exp.id}:bullet:{i}"] = "document_ingest"
-    if master.personal:
-        for key in ("name", "location", "email", "phone", "linkedin", "github", "portfolio"):
-            val = getattr(master.personal, key, None)
-            if val is not None:
-                prov[f"identity:{key}"] = "document_ingest"
-    if master.skills:
-        for cat, skills in master.skills.items():
-            for skill in skills:
-                prov[f"skills:{cat}:{skill}"] = "document_ingest"
-    if master.projects:
-        for proj in master.projects:
-            for i in range(len(proj.bullets)):
-                prov[f"project:{proj.name}:bullet:{i}"] = "document_ingest"
-            for key in ("name", "date", "tech", "url"):
-                prov[f"project:{proj.name}:{key}"] = "document_ingest"
-    if master.education:
-        for edu in master.education:
-            prov[f"education:{edu.institution}:date"] = "document_ingest"
-            prov[f"education:{edu.institution}:degree"] = "document_ingest"
-            prov[f"education:{edu.institution}:institution"] = "document_ingest"
-            prov[f"education:{edu.institution}:location"] = "document_ingest"
-
-    from datetime import UTC, datetime
-    envelope = MasterEnvelope(
-        metadata=MasterEnvelopeMeta(
-            version="1.0",
-            created=datetime.now(UTC).isoformat(timespec="seconds"),
-            updated=datetime.now(UTC).isoformat(timespec="seconds"),
-        ),
-        provenance=prov,
-        master_experience=master,
-    )
+    envelope = build_ingest_envelope(master)
     save_master_envelope(envelope, output)
 
     typer.echo(
         f"✓ Generated master experience YAML ({len(master.experiences)} experiences, "
-        f"{len(prov)} provenance entries) → {output}"
+        f"{len(envelope.provenance)} provenance entries) → {output}"
     )
 
 

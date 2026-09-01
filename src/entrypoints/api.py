@@ -38,7 +38,7 @@ from ..domain.models import (
 from ..infra.cache import ContentCache
 from ..infra.jd_parser import sanitize_jd_text
 from ..infra.llm import LiteLLMClient
-from ..infra.loader import load_config, load_master
+from ..infra.loader import default_master_path, load_config, load_master
 from ..infra.provider_models import get_available_models
 from ..infra.renderer import Renderer
 
@@ -416,24 +416,69 @@ async def list_models() -> dict:
 class IngestRequest(BaseModel):
     text: str
     source_type: str = "text"  # "text" or "pdf"
+    write_to_master: bool = Field(
+        default=False,
+        description="When true, atomically merge the ingested envelope into the "
+        "canonical master YAML (data/master.yaml). Defaults to false so a "
+        "parse-only call never overwrites the user's profile.",
+    )
+    master_path: Path | None = Field(
+        default=None,
+        description="Optional explicit master YAML path for write_to_master. "
+        "Defaults to the canonical data/master.yaml.",
+    )
 
 
 class IngestResponse(BaseModel):
     master: dict
     experience_count: int
+    provenance: dict[str, str] = Field(
+        default_factory=dict,
+        description="Provenance map of the ingested envelope (document_ingest).",
+    )
+    written_to: str | None = Field(
+        default=None,
+        description="Path the envelope was written to, when write_to_master was requested.",
+    )
 
 
 @app.post("/ingest", response_model=IngestResponse)
 async def ingest(request: IngestRequest) -> IngestResponse:
-    """Parse unstructured text into a MasterExperience YAML structure."""
+    """Parse unstructured text into a validated MasterExperience envelope.
+
+    Returns the envelope (payload + provenance). With ``write_to_master=true``
+    the envelope is atomically written to the canonical master YAML.
+    """
     from ..infra.ingestion import IngestionAgent
+    from ..infra.master_yaml import (
+        build_ingest_envelope,
+        load_master_envelope,
+        save_master_envelope,
+    )
 
     pipeline = _get_pipeline()
     agent = IngestionAgent(llm=pipeline._llm)
     master = agent.ingest(request.text)
+    envelope = build_ingest_envelope(master)
+
+    written_to: str | None = None
+    if request.write_to_master:
+        target = request.master_path or default_master_path()
+        if target.exists():
+            existing = load_master_envelope(target)
+            # Merge: ingested payload replaces the master_experience while
+            # unrelated envelope metadata fields are preserved.
+            envelope.metadata.created = existing.metadata.created
+            save_master_envelope(envelope, target)
+        else:
+            save_master_envelope(envelope, target)
+        written_to = str(target)
+
     return IngestResponse(
         master=master.model_dump(mode="json"),
         experience_count=len(master.experiences),
+        provenance=envelope.provenance,
+        written_to=written_to,
     )
 
 

@@ -81,6 +81,46 @@ def _utc_now_iso() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
 
 
+def build_ingest_envelope(master: MasterExperience) -> MasterEnvelope:
+    """Wrap an ingested ``MasterExperience`` in a ``MasterEnvelope``.
+
+    Every fact the ingestion agent extracted is tagged
+    ``document_ingest`` so grounding and provenance views can
+    distinguish machine-parsed facts from user-confirmed ones.
+    """
+    prov: dict[str, str] = {}
+    for exp in master.experiences:
+        for key in ("company", "role", "date", "priority", "keywords"):
+            prov[f"experience:{exp.id}:{key}"] = "document_ingest"
+        for i in range(len(exp.bullets)):
+            prov[f"experience:{exp.id}:bullet:{i}"] = "document_ingest"
+    if master.personal:
+        for key in ("name", "location", "email", "phone", "linkedin", "github", "portfolio"):
+            if getattr(master.personal, key, None) is not None:
+                prov[f"identity:{key}"] = "document_ingest"
+    if master.skills:
+        for cat, skills in master.skills.items():
+            for skill in skills:
+                prov[f"skills:{cat}:{skill}"] = "document_ingest"
+    if master.projects:
+        for proj in master.projects:
+            for i in range(len(proj.bullets)):
+                prov[f"project:{proj.name}:bullet:{i}"] = "document_ingest"
+            for key in ("name", "date", "tech", "url"):
+                prov[f"project:{proj.name}:{key}"] = "document_ingest"
+    if master.education:
+        for edu in master.education:
+            for key in ("date", "degree", "institution", "location"):
+                prov[f"education:{edu.institution}:{key}"] = "document_ingest"
+
+    now = _utc_now_iso()
+    return MasterEnvelope(
+        metadata=MasterEnvelopeMeta(version="1.0", created=now, updated=now),
+        provenance=prov,
+        master_experience=master,
+    )
+
+
 # ── Public API ────────────────────────────────────────────────────────────────
 
 

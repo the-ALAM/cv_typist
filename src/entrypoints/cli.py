@@ -143,7 +143,15 @@ def _persist_run_package(
             review_report=artifact.review_feedback is not None,
         ),
         cover_letter_pdf_bytes=cover_letter_pdf_bytes,
+        resolved_content=artifact.resolved_content,
+        tailoring_plan=artifact.tailoring_plan,
     )
+    if artifact.telemetry:
+        from ..domain.run import Telemetry
+
+        package = package.model_copy(
+            update={"telemetry": Telemetry.model_validate(artifact.telemetry)}
+        )
     runs_dir = Path(os.environ.get("ACTE_RUNS_DIR", "output/runs"))
     try:
         run = RunArtifactWriter(runs_dir).write(package)
@@ -988,6 +996,14 @@ def quick_apply(
         with tracker.phase("Fitting layout (heuristic loop)") if not quiet else _noop_ctx():
             with tempfile.TemporaryDirectory() as tmp:
                 artifact = loop.run(content, config_data, Path(tmp))
+                # AC #7 (CVT-20): explicit degraded warning on the artifact so
+                # the run manifest records the fallback.
+                artifact = artifact.model_copy(
+                    update={
+                        "warnings": artifact.warnings
+                        + [f"Degraded run: LLM not available ({exc}), non-AI path used"]
+                    }
+                )
         pdf_bytes = artifact.pdf_bytes
         page_count = artifact.final_page_count
         if artifact.warnings:
@@ -1209,12 +1225,6 @@ def generate(
 
         # Construct optional agents
         advisor = None
-        if agentic:
-            from ..infra.loop_advisor import LoopAdvisor
-
-            advisor = LoopAdvisor(llm=llm)
-            config_data = config_data.model_copy(update={"agentic_loop": True})
-
         jd_parser = None
         summary_writer = None
         keyword_optimizer = None
@@ -1226,15 +1236,31 @@ def generate(
         reviewer_agent = None
         review_sources: dict[str, str] = {}
 
+        # CVT-20: construct the pipeline first, then build agents from
+        # pipeline.instrumented_llm so all their calls land in telemetry.
+        pipeline = Pipeline(
+            llm=llm,
+            renderer=renderer,
+            verifier=verifier,
+            progress_tracker=tracker,
+        )
+        illm = pipeline.instrumented_llm
+
+        if agentic:
+            from ..infra.loop_advisor import LoopAdvisor
+
+            advisor = LoopAdvisor(llm=illm)
+            config_data = config_data.model_copy(update={"agentic_loop": True})
+
         # Always parse JD when available (cheap LLM call, huge downstream benefit)
         from ..infra.jd_parser import JDParserAgent
 
-        jd_parser = JDParserAgent(llm=llm)
+        jd_parser = JDParserAgent(llm=illm)
 
         if review:
             from ..infra.application_reviewer import ApplicationReviewer
 
-            reviewer_agent = ApplicationReviewer(llm=llm)
+            reviewer_agent = ApplicationReviewer(llm=illm)
             config_data = config_data.model_copy(update={"review": True})
             review_sources = _read_review_profile_sources(master)
             typer.echo(f"🔍 Application review enabled ({len(review_sources)} profile sources)")
@@ -1242,16 +1268,16 @@ def generate(
         if generate_summary:
             from ..infra.summary_writer import SummaryWriter
 
-            summary_writer = SummaryWriter(llm=llm)
+            summary_writer = SummaryWriter(llm=illm)
 
         if enhance_bullets:
             from ..infra.bullet_enhancer import BulletEnhancer
 
-            bullet_enhancer_agent = BulletEnhancer(llm=llm)
+            bullet_enhancer_agent = BulletEnhancer(llm=illm)
 
         from ..infra.keyword_optimizer import KeywordOptimizer
 
-        keyword_optimizer = KeywordOptimizer(llm=llm)
+        keyword_optimizer = KeywordOptimizer(llm=illm)
 
         if auto_template:
             from ..infra.template_selector import TemplateSelector
@@ -1261,20 +1287,18 @@ def generate(
         if cover_letter:
             from ..infra.cover_letter import CoverLetterAgent
 
-            cover_letter_agent = CoverLetterAgent(llm=llm)
+            cover_letter_agent = CoverLetterAgent(llm=illm)
 
         if gap_report:
             from ..infra.gap_analysis import GapAnalysisAgent
 
-            gap_analysis_agent = GapAnalysisAgent(llm=llm)
+            gap_analysis_agent = GapAnalysisAgent(llm=illm)
 
         from ..infra.section_orderer import SectionOrderer
 
         section_orderer = SectionOrderer()
 
-        pipeline = Pipeline(
-            llm=llm,
-            renderer=renderer,
+        pipeline.attach_agents(
             advisor=advisor,
             jd_parser=jd_parser,
             summary_writer=summary_writer,
@@ -1284,9 +1308,7 @@ def generate(
             gap_analysis=gap_analysis_agent,
             bullet_enhancer=bullet_enhancer_agent,
             section_orderer=section_orderer,
-            verifier=verifier,
             reviewer=reviewer_agent,
-            progress_tracker=tracker,
         )
 
         # Auto-select template if requested
@@ -1301,13 +1323,42 @@ def generate(
                     "src.application.loop", fromlist=["HeuristicLoop"]
                 ).HeuristicLoop(renderer, verifier=verifier)
 
-        with tempfile.TemporaryDirectory() as tmp:
-            artifact = pipeline.run(
-                master_data,
-                job_description,
-                config_data,
-                Path(tmp),
-                profile_sources=review_sources or None,
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                artifact = pipeline.run(
+                    master_data,
+                    job_description,
+                    config_data,
+                    Path(tmp),
+                    profile_sources=review_sources or None,
+                )
+        except Exception as exc:
+            # AC #7 (CVT-20): LLM failure → deterministic non-AI fallback with
+            # an explicit degraded warning (recorded in the run manifest).
+            typer.echo(f"⚠ LLM path failed ({exc}), using non-AI fallback", err=True)
+            from ..application.loop import HeuristicLoop
+
+            sorted_experiences = sorted(
+                master_data.experiences, key=lambda e: e.priority, reverse=True
+            )
+            content = ResolvedContent(
+                experiences=sorted_experiences,
+                personal=master_data.personal,
+                skills=master_data.skills,
+                projects=master_data.projects,
+                education=master_data.education,
+            )
+            loop = HeuristicLoop(
+                renderer=renderer, progress_tracker=tracker if not quiet else None
+            )
+            with tracker.phase("Fitting layout (heuristic loop)") if not quiet else _noop_ctx():
+                with tempfile.TemporaryDirectory() as tmp:
+                    artifact = loop.run(content, config_data, Path(tmp))
+            artifact = artifact.model_copy(
+                update={
+                    "warnings": artifact.warnings
+                    + [f"Degraded run: LLM path failed ({exc}), non-AI fallback used"]
+                }
             )
 
         pdf_bytes = artifact.pdf_bytes

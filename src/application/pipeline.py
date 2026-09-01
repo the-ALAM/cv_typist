@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import date as _date
@@ -52,6 +53,66 @@ if TYPE_CHECKING:
     from ..infra.progress import PhaseTracker
 
 logger = logging.getLogger(__name__)
+
+
+class _CountingLLM:
+    """LLM proxy that records call counts and prompt hashes (CVT-20 telemetry).
+
+    Wraps any LLMClientPort; never touches the response. Raw prompt text is
+    only hashed (sha256[:16]) — never stored or logged.
+    """
+
+    def __init__(self, inner: LLMClientPort) -> None:
+        self._inner = inner
+        self.call_count = 0
+        self.prompt_hashes: list[str] = []
+
+    def reset(self) -> None:
+        """Reset per-run counters (called at the start of Pipeline.run)."""
+        self.call_count = 0
+        self.prompt_hashes = []
+
+    def complete(self, system: str, user: str) -> str:
+        self.call_count += 1
+        self.prompt_hashes.append(hashlib.sha256(system.encode("utf-8")).hexdigest()[:16])
+        return self._inner.complete(system, user)
+
+    def __getattr__(self, name: str):  # noqa: ANN204
+        # Transparent proxy for model/api_base attrs etc.
+        return getattr(self._inner, name)
+
+
+def _llm_model_identity(llm: LLMClientPort | None) -> str | None:
+    """Best-effort safe model identity for telemetry; never a key."""
+    for attr in ("_model", "model"):
+        value = getattr(llm, attr, None)
+        if isinstance(value, str) and value:
+            return value
+    return None
+
+
+def _llm_provider_identity(llm: LLMClientPort | None) -> str | None:
+    """Best-effort provider string (e.g. 'openai', 'lmstudio')."""
+    value = getattr(llm, "_provider", None) or getattr(llm, "provider", None)
+    if isinstance(value, str) and value:
+        # Model strings like 'openai/gpt-4o-mini' reveal the provider prefix.
+        return value.split("/")[0] if "/" in value else value
+    model = _llm_model_identity(llm)
+    if model and "/" in model:
+        return model.split("/")[0]
+    return None
+
+
+@contextmanager
+def _timed(timings: dict[str, float], label: str) -> Iterator[None]:
+    """Record a phase duration in ms under *label* (min 1 sample)."""
+    start = time.perf_counter()
+    try:
+        yield
+    finally:
+        elapsed = (time.perf_counter() - start) * 1000.0
+        # Multiple visits to the same label keep the total.
+        timings[label] = round(timings.get(label, 0.0) + elapsed, 3)
 
 
 # Lazy import to avoid pulling infra into application at module level.
@@ -394,7 +455,11 @@ class Pipeline:
         reviewer: ReviewerPort | None = None,
         progress_tracker: PhaseTracker | None = None,
     ) -> None:
-        self._llm = llm
+        # CVT-20: wrap the LLM once here; entrypoints construct agents from
+        # pipeline.instrumented_llm so every agent call is counted and its
+        # system prompt hashed (telemetry, AC #8).
+        self._counting_llm = _CountingLLM(llm)
+        self._llm: LLMClientPort = self._counting_llm
         self._renderer = renderer
         self._cache = cache
         self._advisor = advisor
@@ -410,6 +475,39 @@ class Pipeline:
         self._reviewer = reviewer
         self._progress = progress_tracker
         self._loop = HeuristicLoop(renderer, progress_tracker=progress_tracker, verifier=verifier)
+
+    @property
+    def instrumented_llm(self) -> LLMClientPort:
+        """The counting LLM proxy — build agents from this so their calls
+        are captured in run telemetry."""
+        return self._counting_llm
+
+    _AGENT_SLOTS = frozenset(
+        {
+            "advisor",
+            "jd_parser",
+            "summary_writer",
+            "keyword_optimizer",
+            "template_selector",
+            "cover_letter",
+            "gap_analysis",
+            "bullet_enhancer",
+            "section_orderer",
+            "reviewer",
+        }
+    )
+
+    def attach_agents(self, **agents: object) -> None:
+        """Attach optional agents after construction (CVT-20 telemetry).
+
+        Entrypoints construct the Pipeline first, build agents from
+        ``pipeline.instrumented_llm``, then attach them — so every agent's
+        LLM calls are counted in run telemetry.
+        """
+        for name, agent in agents.items():
+            if name not in self._AGENT_SLOTS:
+                raise ValueError(f"Unknown agent slot: {name!r}")
+            setattr(self, f"_{name}", agent)
 
     def run(
         self,
@@ -445,6 +543,45 @@ class Pipeline:
             SelectionError: AI selection fails.
             RenderError: Typst compilation fails.
         """
+        # CVT-20: telemetry — the counting proxy installed in __init__ counts
+        # every LLM call made through the pipeline and its agents (agents are
+        # constructed by entrypoints from pipeline.instrumented_llm). Reset
+        # per-run counters and time the whole run.
+        self._counting_llm.reset()
+        run_started = time.perf_counter()
+        phase_timings: dict[str, float] = {}
+        try:
+            artifact = self._run_instrumented(
+                master, job_description, config, tmp_dir,
+                profile_sources=profile_sources, as_of=as_of,
+                phase_timings=phase_timings,
+            )
+        finally:
+            elapsed_ms = (time.perf_counter() - run_started) * 1000.0
+            phase_timings["total_ms"] = round(elapsed_ms, 3)
+            telemetry = {
+                "model": _llm_model_identity(self._counting_llm._inner),
+                "provider": _llm_provider_identity(self._counting_llm._inner),
+                "prompt_hashes": self._counting_llm.prompt_hashes,
+                "llm_call_count": self._counting_llm.call_count,
+                "phase_timings_ms": phase_timings,
+            }
+            self._telemetry = telemetry
+
+        return artifact.model_copy(update={"telemetry": telemetry})
+
+    def _run_instrumented(
+        self,
+        master: MasterExperience,
+        job_description: str | None,
+        config: TailoredConfig,
+        tmp_dir: Path,
+        profile_sources: dict[str, str] | None = None,
+        as_of: _date | None = None,
+        phase_timings: dict[str, float] | None = None,
+    ) -> GenerationArtifact:
+        """Run the pipeline with per-phase timing. Internal — call run()."""
+        timings = phase_timings if phase_timings is not None else {}
         p = self._progress
         parsed_jd: ParsedJD | None = None
 
@@ -459,7 +596,7 @@ class Pipeline:
         if job_description and job_description.strip():
             # Parse JD if parser available
             if self._jd_parser is not None:
-                with p.phase("Parsing job description") if p is not None else _noop_phase():
+                with _timed(timings, "parse_jd_ms"), p.phase("Parsing job description") if p is not None else _noop_phase():
                     try:
                         parsed_jd = self._jd_parser.parse(job_description.strip())
                         logger.info(
@@ -469,7 +606,7 @@ class Pipeline:
                         logger.warning("JD parsing failed, using raw text: %s", exc)
 
             # AI path: score and optionally rephrase
-            with p.phase("Selecting and scoring experiences") if p is not None else _noop_phase():
+            with _timed(timings, "selection_ms"), p.phase("Selecting and scoring experiences") if p is not None else _noop_phase():
                 resolved = self._resolve_with_ai(master, job_description.strip(), config)
         else:
             # Non-AI path: no JD provided (or empty/whitespace-only), sort by priority
@@ -485,13 +622,14 @@ class Pipeline:
             )
 
         # Apply optional enhancements
-        resolved, enhancement_grounding_failures = self._apply_enhancements(
-            resolved,
-            parsed_jd,
-            config,
-            master=master,
-            experience_fact_line=experience_fact.summary_line(),
-        )
+        with _timed(timings, "enhancements_ms"):
+            resolved, enhancement_grounding_failures = self._apply_enhancements(
+                resolved,
+                parsed_jd,
+                config,
+                master=master,
+                experience_fact_line=experience_fact.summary_line(),
+            )
 
         # JD skill names (with priority) for ATS keyword verification.
         # None → loops fall back to content-derived keywords.
@@ -502,7 +640,8 @@ class Pipeline:
                 *( (skill.name, 0.5) for skill in parsed_jd.preferred_skills if skill.name ),
             ]
 
-        artifact = self._run_layout_loop(resolved, config, tmp_dir, jd_keywords)
+        with _timed(timings, "layout_ms"):
+            artifact = self._run_layout_loop(resolved, config, tmp_dir, jd_keywords)
 
         # Attach grounding failures from enhancements
         if enhancement_grounding_failures:
@@ -512,7 +651,7 @@ class Pipeline:
 
         # Cover letter
         if config.generate_cover_letter and self._cover_letter is not None:
-            with p.phase("Generating cover letter") if p is not None else _noop_phase():
+            with _timed(timings, "cover_letter_ms"), p.phase("Generating cover letter") if p is not None else _noop_phase():
                 try:
                     cl = self._cover_letter.generate(resolved, parsed_jd)
                     artifact = artifact.model_copy(update={"cover_letter": cl})
@@ -542,7 +681,7 @@ class Pipeline:
             and parsed_jd is not None
             and profile_sources
         ):
-            with p.phase("Reviewing application draft") if p is not None else _noop_phase():
+            with _timed(timings, "review_ms"), p.phase("Reviewing application draft") if p is not None else _noop_phase():
                 try:
                     cl_draft = (
                         artifact.cover_letter.body
@@ -615,7 +754,7 @@ class Pipeline:
 
         # Gap report
         if config.gap_report and self._gap_analysis is not None and parsed_jd is not None:
-            with p.phase("Running gap analysis") if p is not None else _noop_phase():
+            with _timed(timings, "gap_analysis_ms"), p.phase("Running gap analysis") if p is not None else _noop_phase():
                 try:
                     report = self._gap_analysis.analyze(master, parsed_jd)
                     artifact = artifact.model_copy(update={"gap_report": report})
@@ -623,6 +762,23 @@ class Pipeline:
                 except Exception as exc:
                     logger.warning("Gap analysis failed: %s", exc)
 
+        # CVT-20: attach final content, selection evidence, and telemetry so
+        # every entrypoint persists a complete run package (CVT-24 writer
+        # fills resolved_content.json + tailoring_plan.json from these).
+        tailoring_plan = {
+            "selected_experience_ids": [e.id for e in resolved.experiences],
+            "selected_experience_count": len(resolved.experiences),
+            "section_order": resolved.section_order,
+            "has_summary": resolved.summary is not None,
+            "experience_fact_line": experience_fact.summary_line(),
+            "source": "selection+enhancements" if parsed_jd is not None else "priority-sort",
+        }
+        artifact = artifact.model_copy(
+            update={
+                "resolved_content": resolved,
+                "tailoring_plan": tailoring_plan,
+            }
+        )
         return artifact
 
     def parse_jd(self, raw_jd: str) -> ParsedJD | None:

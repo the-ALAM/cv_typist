@@ -65,7 +65,8 @@ def _get_pipeline() -> Pipeline:
         llm = LiteLLMClient()
         renderer = Renderer(templates_dir=templates_dir, template_name=template_name)
 
-        # Construct optional agents
+        # Construct optional agents (from pipeline.instrumented_llm so their
+        # calls are captured in run telemetry — CVT-20)
         from ..infra.bullet_enhancer import BulletEnhancer
         from ..infra.cover_letter import CoverLetterAgent
         from ..infra.gap_analysis import GapAnalysisAgent
@@ -79,13 +80,16 @@ def _get_pipeline() -> Pipeline:
             llm=llm,
             renderer=renderer,
             cache=ContentCache(cache_dir=Path(os.environ.get("ACTE_CACHE_DIR", "output/cache"))),
-            jd_parser=JDParserAgent(llm=llm),
-            summary_writer=SummaryWriter(llm=llm),
-            keyword_optimizer=KeywordOptimizer(llm=llm),
+        )
+        illm = _PIPELINE.instrumented_llm
+        _PIPELINE.attach_agents(
+            jd_parser=JDParserAgent(llm=illm),
+            summary_writer=SummaryWriter(llm=illm),
+            keyword_optimizer=KeywordOptimizer(llm=illm),
             template_selector=TemplateSelector(),
-            cover_letter=CoverLetterAgent(llm=llm),
-            gap_analysis=GapAnalysisAgent(llm=llm),
-            bullet_enhancer=BulletEnhancer(llm=llm),
+            cover_letter=CoverLetterAgent(llm=illm),
+            gap_analysis=GapAnalysisAgent(llm=illm),
+            bullet_enhancer=BulletEnhancer(llm=illm),
             section_orderer=SectionOrderer(),
         )
     return _PIPELINE
@@ -184,7 +188,7 @@ def _write_history(
     directories written by older versions remain readable via /history
     and /download.
     """
-    from ..domain.run import RequestedOutputs, RunPackage
+    from ..domain.run import RequestedOutputs, RunPackage, Telemetry
     from ..infra.run_artifacts import RunArtifactWriter
 
     package = RunPackage(
@@ -198,7 +202,13 @@ def _write_history(
             gap_report=artifact.gap_report is not None,
             review_report=artifact.review_feedback is not None,
         ),
+        resolved_content=artifact.resolved_content,
+        tailoring_plan=artifact.tailoring_plan,
     )
+    if artifact.telemetry:
+        package = package.model_copy(
+            update={"telemetry": Telemetry.model_validate(artifact.telemetry)}
+        )
     writer = RunArtifactWriter(_RUNS_DIR)
     run = writer.write(package)
     return Path(run.run_dir)

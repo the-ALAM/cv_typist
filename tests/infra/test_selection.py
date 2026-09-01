@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 from unittest.mock import MagicMock
 
+import pytest
+
 from src.domain.models import (
     ExperienceItem,
     MasterExperience,
@@ -64,6 +66,13 @@ class TestSelectionAgentScoring:
         assert resolved.experiences[0].match_score >= resolved.experiences[-1].match_score
 
     def test_handles_parse_failure_gracefully(self) -> None:
+        """Total scoring failure raises SelectionError (CVT-20 AC #7).
+
+        Silent all-zero scores used to bypass the designed degraded
+        fallback and surface as a valid-looking unranked CV; the caller
+        (pipeline → entrypoint) now catches this and falls back with an
+        explicit degraded warning.
+        """
         exp = ExperienceItem(
             id="exp-001", role="Engineer", company="Co",
             date="2022", bullets=["Built APIs"], priority=0.5,
@@ -72,9 +81,10 @@ class TestSelectionAgentScoring:
         llm = MagicMock()
         llm.complete.return_value = "not valid json"
         agent = SelectionAgent(llm=llm)
-        resolved = agent.select(master, "Python engineer", TailoredConfig())
-        # Should assign 0.0 and continue
-        assert resolved.experiences[0].match_score == 0.0
+        from src.domain.exceptions import SelectionError
+
+        with pytest.raises(SelectionError):
+            agent.select(master, "Python engineer", TailoredConfig())
 
     def test_clamps_scores_to_valid_range(self) -> None:
         exp = ExperienceItem(

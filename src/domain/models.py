@@ -190,6 +190,11 @@ class GenerationArtifact(BaseModel):
     verification: VerificationResult | None = None
     review_feedback: ReviewFeedback | None = None
     grounding_failures: list[GroundingFailure] = Field(default_factory=list)
+    # CVT-20: final content + selection evidence + telemetry carried on the
+    # artifact so every entrypoint can persist a complete run package.
+    resolved_content: ResolvedContent | None = None
+    tailoring_plan: dict[str, Any] | None = None
+    telemetry: dict[str, Any] | None = None
 
 
 # ── Agent skill models ────────────────────────────────────────────────────────

@@ -16,6 +16,7 @@ import logging
 from typing import TYPE_CHECKING
 
 from ..application.ports import LLMClientPort
+from ..domain.exceptions import SelectionError
 from ..domain.models import (
     ExperienceItem,
     MasterExperience,
@@ -153,7 +154,9 @@ class SelectionAgent:
         """Score each experience against the JD via LLM.
 
         Returns dict mapping experience ID to score in [0.0, 1.0].
-        On parse failure: retries once, then assigns 0.0 and warns.
+        Raises SelectionError after one retry: silent all-zero scores would
+        bypass the designed degraded fallback (AC #7 CVT-20) and surface as
+        a valid-looking but unranked CV.
         """
         exp_summaries = []
         for exp in experiences:
@@ -163,6 +166,7 @@ class SelectionAgent:
 
         user_msg = f"Job Description:\n{jd}\n\nExperiences:\n" + "\n".join(exp_summaries)
 
+        last_exc: Exception | None = None
         for attempt in range(2):
             try:
                 response = self._llm.complete(
@@ -177,13 +181,15 @@ class SelectionAgent:
                     result[exp_id] = max(0.0, min(1.0, float(score)))
                 return result
             except Exception as exc:
+                last_exc = exc
                 if attempt == 0:
                     logger.warning("Scoring parse failed, retrying: %s", exc)
                     continue
-                logger.warning("Scoring failed after retry: %s — assigning 0.0 to all", exc)
-                return {exp.id: 0.0 for exp in experiences}
+                logger.warning("Scoring failed after retry: %s", exc)
 
-        return {exp.id: 0.0 for exp in experiences}  # unreachable but satisfies type checker
+        raise SelectionError(
+            f"Scoring failed after retry: {last_exc}"
+        )
 
     def _rephrase_bullets(self, item: ExperienceItem, jd: str) -> list[str] | None:
         """Rephrase bullets for a single experience item.

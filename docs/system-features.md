@@ -141,6 +141,11 @@ Complete inventory of all features in CV Typist (ACTE), organized by category.
 
 ## Entry Points
 
+Every generation — CLI, API, or Telegram — persists an atomic timestamped run
+package under `output/runs/<UTC timestamp>_<run id>/` with the CV, requested
+companions, human-readable reports, and a reproducibility manifest
+(`generation_manifest.json`).
+
 | Interface | Command/Endpoint | Key Features |
 |-----------|------------------|--------------|
 | **CLI** | `cv-typist generate` | `--evaluate`, `--review`, `--cover-letter`, `--style-check`, `--verify-only`, `--agentic`, `--profile-edit`, `--outcome`, `--template`, `--add-template` |
@@ -171,6 +176,38 @@ Complete inventory of all features in CV Typist (ACTE), organized by category.
 | **Grounding Guard** | AI generation | Hallucination detection against profile sources |
 | **Security Guards** | CI | Tool allowlist, network calls, file writes, eval/exec, package.json lifecycle |
 | **Drafter-Reviewer** | `--review` | Part A edits + Part B suggestions + grounding audit |
+
+---
+
+## Generation Modes and Automatic Fallback
+
+**Standard mode (default).** All entrypoints call the same `Pipeline.run` use
+case: deterministic candidate facts (CVT-19) plus LLM-assisted selection,
+enhancements, cover letter, and optional review. Users request outputs
+(`--cover-letter`, `--gap-report`, `--review`); they never pick internal agents.
+
+**Optimize mode (planned, CVT-25).** An optional adversarial
+critic/defender/reviser pass that starts from the completed standard draft.
+The effective-config surface will expose `optimization_level: standard |
+optimize` plus bounded iteration/timeout fields. Optimize mode never replaces
+the standard workflow and always preserves the standard draft on failure.
+
+**Automatic fallback (degraded runs).** When the LLM path fails (scoring,
+timeout, unparseable output), generation falls back to the deterministic
+non-AI path: experiences sorted by priority, heuristic layout, no invented
+content. The run is explicitly marked degraded:
+
+- CLI prints `⚠ LLM path failed (...), using non-AI fallback`
+- The fallback warning is recorded on the artifact and persisted in the run
+  package manifest under `warnings` and `degradation`
+- The manifest still reports `status: complete` because the fallback CV is a
+  valid, verified artifact — the degradation list is the audit trail
+
+**Run telemetry.** Every run records, in `generation_manifest.json`: LLM
+call count, per-phase timings (parse/selection/enhancements/layout/cover
+letter/review/gap analysis), safe model + provider identity, and sha256
+prefixes of each system prompt used. Raw prompts and API keys are never
+persisted.
 
 ---
 

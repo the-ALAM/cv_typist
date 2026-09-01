@@ -1,0 +1,24 @@
+TODO.md
+  h_0e5a6b3101229c 14
+"backlog/docs/doc-8 - Action-Plan-—-Eval-Flywheel-UX-Pass.md"
+  h_0e5a6b3101229c 1-184
+"backlog/docs/doc-9 - Plan-of-Action-—-Eval-Flywheel-UX.md"
+  h_0e5a6b3101229c 1-185
+"backlog/tasks/cvt-22 - Golden-Dataset-Regression-Tests.md"
+  h_0e5a6b3101229c 7,72,74-91
+"backlog/tasks/cvt-22.1 - Live-LM-Studio-quality-comparison-runner.md"
+  h_0e5a6b3101229c 7,36-37
+"backlog/tasks/cvt-25 - GAN-Optimization-Agent-Optional-Skill.md"
+  h_0e5a6b3101229c 7,17,46-47
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.0",
+  "base_commit_sha": "39577cc36ca8d3c618a6de8526da8826fd403a35",
+  "prompts": {},
+  "humans": {
+    "h_0e5a6b3101229c": {
+      "author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  }
+}

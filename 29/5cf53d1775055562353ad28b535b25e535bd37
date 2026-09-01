@@ -1,0 +1,21 @@
+"backlog/tasks/cvt-21 - Grounding-Guard-Strengthen-LLM-Output-Validation.md"
+  s_14d530db78d3a8::t_344af758779002 4,8,54-60,96-101
+"backlog/tasks/cvt-26 - Phase-1-PDF-Verification-Loop-ATS-Text-Layer-Checks.md"
+  s_14d530db78d3a8::t_5e0d1df9cd494d 4,8,30,70
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.0",
+  "base_commit_sha": "295cf53d1775055562353ad28b535b25e535bd37",
+  "prompts": {},
+  "sessions": {
+    "s_14d530db78d3a8": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_fa8038c12ffeuMVUnkvtO9Uln6",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  }
+}

@@ -1,0 +1,14 @@
+.opencode/tui.json
+  h_0e5a6b3101229c 1-5
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.0",
+  "base_commit_sha": "8561a71b92b5737467334a0ae943c87e0fa1d19b",
+  "prompts": {},
+  "humans": {
+    "h_0e5a6b3101229c": {
+      "author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  }
+}

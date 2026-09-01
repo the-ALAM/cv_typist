@@ -4,7 +4,7 @@ title: Add optional adversarial critic defender reviser optimization skill
 status: To Do
 assignee: []
 created_date: '2026-07-21 09:06'
-updated_date: '2026-09-01 13:50'
+updated_date: '2026-09-01 23:24'
 labels:
   - agent
   - skill
@@ -14,6 +14,7 @@ dependencies:
   - CVT-20
   - CVT-21
   - CVT-24
+  - CVT-22.1
 references:
   - src/infra/application_reviewer.py
   - src/domain/review.py
@@ -42,6 +43,8 @@ ordinal: 6000
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
 Add a bounded optional application optimizer that critiques defends and revises a standard grounded draft for one JD without becoming myopic. It must keep the best verified draft and preserve standard output on failure or regression. This is an enhancement mode not a replacement for the default LLM-assisted workflow.
+
+**Note:** Decoupled from CVT-22.1 on 2026-09-02. The live runner's judge doesn't need the adversarial critic. CVT-25 is now sequenced as step 2 in the eval flywheel plan — after CVT-22.1 (live comparison) and before CVT-22.3 (learning proposals). Rationale: the optimizer needs the measuring stick (CVT-22.4 corpus + CVT-22.1 live comparison) to validate its quality claims.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

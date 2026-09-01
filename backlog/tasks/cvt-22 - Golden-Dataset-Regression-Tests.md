@@ -4,7 +4,7 @@ title: Build automated agentic evaluation feedback and learning flywheel
 status: To Do
 assignee: []
 created_date: '2026-07-21 00:56'
-updated_date: '2026-08-31 20:47'
+updated_date: '2026-09-01 23:25'
 labels:
   - evaluation
   - agentic-testing
@@ -69,11 +69,24 @@ Create a versioned quality system that sends representative JDs through standard
 ## Implementation Plan
 
 <!-- SECTION:PLAN:BEGIN -->
-## Initiative sequence
-1. CVT-22.4 corpus and deterministic hard gates.
-2. CVT-22.1 live LM Studio smoke and blinded pairwise comparison.
-3. CVT-22.2 immutable feedback and confirmed candidate memory in canonical `data/master.yaml`.
-4. CVT-22.3 controlled proposals promotion and rollback.
+## Execution Plan (revised 2026-09-02)
 
-Each child is independently deliverable and owns tests. CVT-22 completes only when all child acceptance criteria pass. Follow the linked specification rather than the older GAN-only plan.
+### Sequence
+1. **CVT-22.1** — Live LM Studio comparison (depends on CVT-22.4 done)
+2. **CVT-25** — Adversarial critic skill (depends on CVT-22.1, decoupled from CVT-22.1)
+3. **CVT-22.2** — Immutable feedback + memory (depends on CVT-24 done)
+4. **CVT-22.3** — Learning proposals + promotion (depends on CVT-22.1, CVT-22.2)
+5. **CVT-22** — Close parent, verify all 12 ACs
+
+### Critical Path
+CVT-22.1 → CVT-25 → CVT-22.3 → CVT-22 close
+
+### Parallel Work
+CVT-3, CVT-37, CVT-5 are independent and can run alongside the flywheel phases.
+
+### Key Decisions
+- CVT-25 decoupled from CVT-22.1: the live runner's judge doesn't need the adversarial critic
+- CVT-25 added to sequence: optimizer needs the measuring stick (CVT-22.4 + CVT-22.1) to validate quality
+- Storage for feedback: JSONL append-only (simplest, gitignored)
+- Shadow mode for proposals: separate eval pass, not inline with production
 <!-- SECTION:PLAN:END -->

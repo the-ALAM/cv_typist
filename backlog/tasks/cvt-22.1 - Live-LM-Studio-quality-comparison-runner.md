@@ -4,14 +4,13 @@ title: Live LM Studio quality comparison runner
 status: To Do
 assignee: []
 created_date: '2026-08-31 20:46'
-updated_date: '2026-08-31 20:47'
+updated_date: '2026-09-01 23:24'
 labels:
   - evaluation
   - lmstudio
   - quality
 dependencies:
   - CVT-22.4
-  - CVT-25
 references:
   - src/infra/llm.py
   - skills/README.md
@@ -34,6 +33,8 @@ ordinal: 43000
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
 Add live-model smoke and pairwise quality comparison on top of the deterministic evaluation corpus. Use configurable LM Studio models such as gpt-oss-20b while preventing one model from being the sole judge of its own output.
+
+**Note:** CVT-25 (adversarial critic) dependency removed 2026-09-02 — the live runner's judge is independent. CVT-25 is now sequenced as a separate task after the core flywheel.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

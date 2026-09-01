@@ -17,6 +17,7 @@ Usage:
 from __future__ import annotations
 
 import logging
+import os
 import sys
 import tempfile
 from collections.abc import Iterator
@@ -33,7 +34,12 @@ from ..domain.application import (
     FollowUpDraft,
 )
 from ..domain.evaluation import EligibilityStatus, JobEvaluation
-from ..domain.models import MasterExperience, ResolvedContent
+from ..domain.models import (
+    GenerationArtifact,
+    MasterExperience,
+    ResolvedContent,
+    TailoredConfig,
+)
 from ..domain.template import TemplateManifest
 from ..domain.verification import (
     CheckStatus,
@@ -105,6 +111,47 @@ def _read_review_profile_sources(master: Path) -> dict[str, str]:
         sources["master_profile"] = master.read_text(encoding="utf-8")
 
     return sources
+
+
+def _persist_run_package(
+    master_data: MasterExperience,
+    config_data: TailoredConfig,
+    job_description: str | None,
+    artifact: GenerationArtifact,
+    cover_letter_pdf_bytes: bytes | None = None,
+) -> Path | None:
+    """Persist one generation as a timestamped run package (CVT-24).
+
+    Uses the shared RunArtifactWriter (same path as API/Telegram). Failures
+    are logged and never abort the user's generation — the explicit --output
+    write above is the user-facing result.
+    """
+    import uuid
+
+    from ..domain.run import RequestedOutputs, RunPackage
+    from ..infra.run_artifacts import ArtifactWriteError, RunArtifactWriter
+
+    package = RunPackage(
+        run_id=uuid.uuid4().hex[:12],
+        master=master_data,
+        config=config_data,
+        job_description=job_description,
+        artifact=artifact,
+        requested_outputs=RequestedOutputs(
+            cover_letter=artifact.cover_letter is not None,
+            gap_report=artifact.gap_report is not None,
+            review_report=artifact.review_feedback is not None,
+        ),
+        cover_letter_pdf_bytes=cover_letter_pdf_bytes,
+    )
+    runs_dir = Path(os.environ.get("ACTE_RUNS_DIR", "output/runs"))
+    try:
+        run = RunArtifactWriter(runs_dir).write(package)
+    except ArtifactWriteError as exc:
+        typer.echo(f"⚠ Run package persistence failed: {exc}", err=True)
+        return None
+    typer.echo(f"📁 Run package saved to {run.run_dir}")
+    return Path(run.run_dir)
 
 
 def _print_review_summary(feedback) -> None:
@@ -952,6 +999,15 @@ def quick_apply(
     output_file.write_bytes(pdf_bytes)
     typer.echo(f"✓ Written {page_count}-page PDF to {output_file}")
 
+    # CVT-24: persist a timestamped run package through the shared writer.
+    _persist_run_package(
+        master_data=master_data,
+        config_data=config_data,
+        job_description=job_description,
+        artifact=artifact,
+        cover_letter_pdf_bytes=pdf_bytes if cover_letter and artifact.cover_letter is not None else None,
+    )
+
 
 @app.command()
 def generate(
@@ -1317,6 +1373,17 @@ def generate(
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_bytes(pdf_bytes)
     typer.echo(f"✓ Written {page_count}-page PDF to {output}")
+
+    # CVT-24: every CLI generation also persists a timestamped run package
+    # through the shared artifact writer (same as API/Telegram).
+    _persist_run_package(
+        master_data=master_data,
+        config_data=config_data,
+        job_description=job_description if jd is not None else None,
+        artifact=artifact,
+        cover_letter_pdf_bytes=pdf_bytes if cover_letter and artifact.cover_letter is not None else None,
+    )
+
     if artifact.review_feedback is not None:
         _print_review_summary(artifact.review_feedback)
     if artifact.verification is not None:

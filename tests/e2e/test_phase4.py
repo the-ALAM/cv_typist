@@ -192,7 +192,7 @@ class TestPhase4API:
         from src.entrypoints import api
         from src.entrypoints.api import app, set_pipeline
 
-        api._HISTORY_DIR = tmp_path / "history"
+        api._RUNS_DIR = tmp_path / "runs"
         set_pipeline(_mock_pipeline())
         transport = ASGITransport(app=app)
         async with AsyncClient(transport=transport, base_url="http://test") as client:
@@ -200,16 +200,19 @@ class TestPhase4API:
                 "master": _sample_master_dict(),
                 "config": _sample_config_dict(),
             })
-        # Check history dir has one run dir with all 6 files
-        history_dir = tmp_path / "history"
-        assert history_dir.exists()
-        run_dirs = list(history_dir.iterdir())
+        # CVT-24: runs persist through the shared writer with a typed manifest.
+        runs_dir = tmp_path / "runs"
+        assert runs_dir.exists()
+        run_dirs = list(runs_dir.iterdir())
         assert len(run_dirs) >= 1
         run_dir = run_dirs[0]
-        expected_files = {"master.json", "config.json", "job_description.txt",
-                          "resume.pdf", "action_log.json", "warnings.json"}
+        expected_files = {"cv.pdf", "job_description.txt",
+                          "generation_manifest.json", "warnings.json"}
         actual_files = {f.name for f in run_dir.iterdir()}
         assert expected_files.issubset(actual_files)
+        manifest = json.loads((run_dir / "generation_manifest.json").read_text("utf-8"))
+        assert manifest["status"] == "complete"
+        assert manifest["schema_version"] == "1.0"
 
     def test_cache_miss_on_different_jd(self, tmp_path: Path) -> None:
         llm = MagicMock()

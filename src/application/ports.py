@@ -25,6 +25,7 @@ from ..domain.models import (
     ResolvedContent,
 )
 from ..domain.review import ReviewFeedback
+from ..domain.run import GenerationRun, RunPackage
 from ..domain.verification import VerificationResult
 
 
@@ -290,5 +291,23 @@ class SectionOrdererPort(Protocol):
         """Return ordered list of section names.
 
         Example: ["skills", "experience", "projects", "education"]
+        """
+        ...
+
+
+@runtime_checkable
+class ArtifactWriterPort(Protocol):
+    """Persists one generation run as an atomic timestamped package.
+
+    Implementations write a run directory (manifest + artifacts) via a
+    same-filesystem temporary directory and atomic rename, so a run is
+    either fully visible or absent — never half-written.
+    """
+
+    def write(self, package: RunPackage) -> GenerationRun:
+        """Persist *package*; return the run manifest result.
+
+        Raises:
+            ArtifactWriteError: the primary CV artifact could not be written.
         """
         ...

@@ -16,12 +16,12 @@ Endpoints (Phase 4):
 
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 import os
 import tempfile
 import uuid
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -33,8 +33,10 @@ from ..application.pipeline import Pipeline
 from ..domain.models import (
     GenerationArtifact,
     MasterExperience,
+    ResolvedContent,
     TailoredConfig,
 )
+from ..domain.run import GenerationRun
 from ..infra.cache import ContentCache
 from ..infra.jd_parser import sanitize_jd_text
 from ..infra.llm import LiteLLMClient
@@ -50,6 +52,8 @@ app = FastAPI(title="ACTE API", version="0.2.0")
 
 _PIPELINE: Pipeline | None = None
 _HISTORY_DIR = Path(os.environ.get("ACTE_HISTORY_DIR", "output/history"))
+# Legacy dir kept readable for pre-CVT-24 runs; new runs go to _RUNS_DIR.
+_RUNS_DIR = Path(os.environ.get("ACTE_RUNS_DIR", "output/runs"))
 _PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 
 
@@ -173,49 +177,79 @@ def _write_history(
     job_description: str | None,
     artifact: GenerationArtifact,
 ) -> Path:
-    """Write all run artifacts to output/history/{timestamp}_{job_id}/."""
-    ts = datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
-    run_dir = _HISTORY_DIR / f"{ts}_{job_id}"
-    run_dir.mkdir(parents=True, exist_ok=True)
+    """Persist a generation run through the shared RunArtifactWriter.
 
-    (run_dir / "master.json").write_text(master.model_dump_json(indent=2), encoding="utf-8")
-    (run_dir / "config.json").write_text(config.model_dump_json(indent=2), encoding="utf-8")
-    (run_dir / "job_description.txt").write_text(job_description or "", encoding="utf-8")
-    (run_dir / "resume.pdf").write_bytes(artifact.pdf_bytes)
-    (run_dir / "action_log.json").write_text(
-        json.dumps(artifact.action_log, indent=2), encoding="utf-8"
+    Every API generation produces an atomic timestamped package under
+    ``output/runs/`` with a typed manifest. Legacy ``output/history``
+    directories written by older versions remain readable via /history
+    and /download.
+    """
+    from ..domain.run import RequestedOutputs, RunPackage
+    from ..infra.run_artifacts import RunArtifactWriter
+
+    package = RunPackage(
+        run_id=job_id,
+        master=master,
+        config=config,
+        job_description=job_description,
+        artifact=artifact,
+        requested_outputs=RequestedOutputs(
+            cover_letter=artifact.cover_letter is not None,
+            gap_report=artifact.gap_report is not None,
+            review_report=artifact.review_feedback is not None,
+        ),
     )
-    (run_dir / "warnings.json").write_text(
-        json.dumps(artifact.warnings, indent=2), encoding="utf-8"
-    )
-    return run_dir
+    writer = RunArtifactWriter(_RUNS_DIR)
+    run = writer.write(package)
+    return Path(run.run_dir)
 
 
 def _scan_history(limit: int = 20, offset: int = 0) -> tuple[list[HistoryItem], int]:
-    """Scan history directory for past runs, sorted by timestamp desc."""
-    if not _HISTORY_DIR.exists():
-        return [], 0
-    run_dirs = sorted(_HISTORY_DIR.iterdir(), reverse=True)
-    run_dirs = [d for d in run_dirs if d.is_dir()]
-    total = len(run_dirs)
-    page = run_dirs[offset : offset + limit]
+    """Scan persisted runs (new output/runs + legacy output/history), newest first."""
+    entries: list[tuple[str, str, Path, list[str]]] = []  # (timestamp, job_id, dir, warnings)
+
+    # New-style run packages with manifests.
+    if _RUNS_DIR.exists():
+        for run_dir in _RUNS_DIR.iterdir():
+            if not run_dir.is_dir():
+                continue
+            manifest = run_dir / "generation_manifest.json"
+            if not manifest.is_file():
+                continue
+            try:
+                run = GenerationRun.model_validate_json(manifest.read_text(encoding="utf-8"))
+            except Exception:  # noqa: BLE001 — skip unreadable manifests
+                continue
+            entries.append((run.created_at, run.run_id, run_dir, run.warnings))
+
+    # Legacy history dirs (pre-CVT-24, no manifest).
+    if _HISTORY_DIR.exists():
+        for run_dir in sorted(_HISTORY_DIR.iterdir(), reverse=True):
+            if not run_dir.is_dir():
+                continue
+            name = run_dir.name
+            parts = name.split("_", maxsplit=2)
+            ts = f"{parts[0]}_{parts[1]}" if len(parts) >= 2 else name
+            jid = parts[2] if len(parts) >= 3 else name
+            warnings: list[str] = []
+            warnings_file = run_dir / "warnings.json"
+            if warnings_file.exists():
+                with contextlib.suppress(Exception):
+                    warnings = json.loads(warnings_file.read_text(encoding="utf-8"))
+            entries.append((ts, jid, run_dir, warnings))
+
+    entries.sort(key=lambda e: e[0], reverse=True)
+    total = len(entries)
+    page = entries[offset : offset + limit]
 
     items: list[HistoryItem] = []
-    for run_dir in page:
-        name = run_dir.name
-        parts = name.split("_", maxsplit=2)
-        ts = f"{parts[0]}_{parts[1]}" if len(parts) >= 2 else name
-        jid = parts[2] if len(parts) >= 3 else name
-
-        warnings_file = run_dir / "warnings.json"
-        warnings: list[str] = []
-        if warnings_file.exists():
-            import contextlib
-
-            with contextlib.suppress(Exception):
-                warnings = json.loads(warnings_file.read_text(encoding="utf-8"))
-
-        artifact_path = str(run_dir / "resume.pdf") if (run_dir / "resume.pdf").exists() else None
+    for ts, jid, run_dir, warnings in page:
+        artifact_path = None
+        for pdf_name in ("cv.pdf", "resume.pdf"):
+            candidate = run_dir / pdf_name
+            if candidate.exists():
+                artifact_path = str(candidate)
+                break
         items.append(
             HistoryItem(
                 job_id=jid,
@@ -327,18 +361,21 @@ async def quick_generate(request: QuickGenerateRequest) -> dict:
 
 @app.get("/download/{job_id}")
 async def download(job_id: str) -> Response:
-    """Download a previously generated PDF by job_id."""
-    run_dir = _HISTORY_DIR
-    if not run_dir.exists():
-        raise HTTPException(status_code=404, detail=f"Job {job_id} not found")
-    matching = list(run_dir.glob(f"*_{job_id}"))
-    if not matching:
-        raise HTTPException(status_code=404, detail=f"Job {job_id} not found")
-    pdf_path = matching[0] / "resume.pdf"
-    if not pdf_path.exists():
-        raise HTTPException(status_code=404, detail=f"Job {job_id} not found")
-    pdf_bytes = pdf_path.read_bytes()
-    return Response(content=pdf_bytes, media_type="application/pdf")
+    """Download a previously generated PDF by job_id.
+
+    Searches new-style run packages (output/runs, cv.pdf) first, then
+    legacy history dirs (output/history, resume.pdf).
+    """
+    for root, pdf_name in ((_RUNS_DIR, "cv.pdf"), (_HISTORY_DIR, "resume.pdf")):
+        if not root.exists():
+            continue
+        matching = list(root.glob(f"*_{job_id}"))
+        if not matching:
+            continue
+        pdf_path = matching[0] / pdf_name
+        if pdf_path.exists():
+            return Response(content=pdf_path.read_bytes(), media_type="application/pdf")
+    raise HTTPException(status_code=404, detail=f"Job {job_id} not found")
 
 
 @app.post("/tailor", response_model=JobStatusResponse)
@@ -360,7 +397,7 @@ async def tailor(request: TailorRequest, background_tasks: BackgroundTasks) -> J
 
             run_dir = _write_history(jid, master, config, jd, artifact)
             _JOBS[jid]["status"] = "complete"
-            _JOBS[jid]["artifact_path"] = str(run_dir / "resume.pdf")
+            _JOBS[jid]["artifact_path"] = str(run_dir / "cv.pdf")
             _JOBS[jid]["warnings"] = artifact.warnings
         except Exception as exc:
             _JOBS[jid]["status"] = "failed"
@@ -547,7 +584,6 @@ async def generate_cover_letter(request: CoverLetterRequest) -> CoverLetterRespo
     if jd:
         parsed_jd = pipeline.parse_jd(jd)
 
-    from ..domain.models import ResolvedContent
 
     content = ResolvedContent(
         experiences=master.experiences,

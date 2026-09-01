@@ -1,0 +1,66 @@
+bench_consolidated.json
+  s_104096788f2a76::t_0e2551be141147 1-159
+tests/application/test_consolidated_pipeline.py
+  s_104096788f2a76::t_f723cffc6dc7b8 165-167,169
+  s_104096788f2a76::t_40a578e46f13e4 103-105
+  s_104096788f2a76::t_01e26fcc7080f6 170-205
+  s_104096788f2a76::t_7d563b054f1279 1-58,60-88,92-102,106-164,168
+  s_104096788f2a76::t_0e2551be141147 59
+  s_104096788f2a76::t_7129b8818ffe51 89-91
+docs/system-features.md
+  s_104096788f2a76::t_5311c57753f61a 185-199,203-207,212-213,222-225
+src/domain/models.py
+  s_104096788f2a76::t_2fa23a849caddd 9
+  s_104096788f2a76::t_0193a8377f47b3 108-130
+src/application/ports.py
+  s_104096788f2a76::t_234ab0a878cf7a 26
+  s_104096788f2a76::t_cf3b89883b21b0 300-318
+  s_104096788f2a76::t_f685d597975a92 299
+src/application/pipeline.py
+  s_104096788f2a76::t_c8b8ad102f19c8 963
+  s_104096788f2a76::t_b4917d14d9bf3d 938-939,943-945,953
+  s_104096788f2a76::t_49ea15aae7dde5 458
+  s_104096788f2a76::t_ef23afd038ea03 478
+  s_104096788f2a76::t_c379ff806f77f0 38
+  s_104096788f2a76::t_e8e75ffeb4d958 708-732
+  s_104096788f2a76::t_ac9d42ce070415 838,845
+  s_104096788f2a76::t_cf1beb6333dac6 500
+  s_104096788f2a76::t_927ee79456fda1 829-837,846-848,850-851
+  s_104096788f2a76::t_7a298b233e71b6 999-1031
+  s_104096788f2a76::t_2a0456c9c3eceb 600-607,620-648,662-664,666-688
+src/entrypoints/cli.py
+  s_104096788f2a76::t_579ca54cf583cb 1317
+  s_104096788f2a76::t_5c372a9659560f 1255-1259
+skills/consolidated_drafter.md
+  s_104096788f2a76::t_b0b472bd496ce8 1-75
+tests/benchmarks/test_consolidated_bench.py
+  s_104096788f2a76::t_d5b3e5b01b92e9 26-29,87,90,147
+  s_104096788f2a76::t_57e9da8b529f04 1-25,30-86,88-89,91-146
+src/infra/consolidated_drafter.py
+  s_104096788f2a76::t_f829938ddc2f5d 1-309
+conftest.py
+  s_104096788f2a76::t_09227b1692d942 24-28,33,35-39
+  s_104096788f2a76::t_2ae7e0bbc73bcc 23
+src/entrypoints/api.py
+  s_104096788f2a76::t_111f32e4df6523 71,95
+tests/infra/test_consolidated_drafter.py
+  s_104096788f2a76::t_19883d26a620d0 173-174,187,194
+  s_104096788f2a76::t_68f11cbaac0a27 165-168
+  s_104096788f2a76::t_fe3db74bbc9edd 1-164,169-172,175-186,188-193,195-206
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.0",
+  "base_commit_sha": "39e858c24ec5d238aca7fc7b59febe93cad0d61c",
+  "prompts": {},
+  "sessions": {
+    "s_104096788f2a76": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_fa614d39affemFG1Hlu8L78tvR",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  }
+}

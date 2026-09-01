@@ -16,6 +16,8 @@ wheels/
 # Runtime artifacts — generated PDFs, cache, history
 output/cache/
 output/history/
+output/runs/
+output/evals/
 output/test_full/
 output/test_better/
 output/test_progress/

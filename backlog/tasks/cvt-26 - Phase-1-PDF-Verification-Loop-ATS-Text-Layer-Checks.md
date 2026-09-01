@@ -1,11 +1,11 @@
 ---
 id: CVT-26
 title: 'Phase 1: PDF Verification Loop + ATS Text-Layer Checks'
-status: In Progress
+status: Done
 assignee:
   - opencode
 created_date: '2026-08-02 09:21'
-updated_date: '2026-08-31 20:21'
+updated_date: '2026-08-31 22:46'
 labels:
   - phase-1
   - verification
@@ -27,7 +27,7 @@ Add mandatory PDF verification after generation: compile Typst â†’ count pages â
 <!-- AC:BEGIN -->
 - [x] #1 Typst compiles successfully and PDF page count matches TailoredConfig.max_pages (default 2)
 - [x] #2 pdftotext extraction runs (optional dep, graceful skip if missing) and returns clean text layer
-- [ ] #3 Contact details (email, phone) appear as literal text in extraction, not only as icons/hyperlinks
+- [x] #3 Contact details (email, phone) appear as literal text in extraction, not only as icons/hyperlinks
 - [x] #4 Reading order of extracted text matches visual section order (no interleaving)
 - [x] #5 No (cid:NNN) markers or replacement characters in extraction
 - [x] #6 Job posting keywords matched against extracted text with status: covered / synonym-only / missing(have) / missing(gap)
@@ -67,12 +67,5 @@ Status correction after real CLI validation: the verifier correctly detects miss
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Implemented the mandatory PDF verification and ATS text-layer pipeline.
-
-- Added domain verification models and a PdfVerifier adapter.
-- Integrated verification into deterministic and agentic layout loops through VerifierPort.
-- Added page-count, text extraction, literal contact, reading-order, glyph-integrity, and JD keyword-coverage checks, with graceful pypdf fallback when pdftotext is unavailable.
-- Added --verify-only CLI support and regression coverage for verifier behavior and loop integration.
-
-Validation: verifier tests, loop verification tests, full suite, and ruff passed at implementation time.
+ATS literal-contact matching completed in commit 6977d6a (on top of the earlier verifier pipeline work). _check_contact() now normalizes expected values and extracted text and uses literal substring containment, so international (+49 30 1234 5678) and parenthesized phone formats match without word-boundary false negatives. JD keyword AND synonym matching retain word-boundary semantics; synonym containment was switched to _keyword_in_text to prevent substring false positives (e.g. JS matching inside JSON). Real Typst -> PDF -> pdftotext integration test asserts both email and phone extraction; graceful pypdf fallback retained when pdftotext is unavailable. AC #3 verified by test_verifier.py integration cases (37 focused + 2 integration passing).
 <!-- SECTION:FINAL_SUMMARY:END -->

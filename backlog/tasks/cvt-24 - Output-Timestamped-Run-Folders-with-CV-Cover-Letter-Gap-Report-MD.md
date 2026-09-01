@@ -4,7 +4,7 @@ title: Persist each generation as a timestamped application package
 status: To Do
 assignee: []
 created_date: '2026-07-21 09:06'
-updated_date: '2026-08-31 20:47'
+updated_date: '2026-09-01 13:47'
 labels:
   - core
   - artifacts
@@ -81,3 +81,9 @@ Define `GenerationManifest`, `OutputRecord`, and telemetry references in `src/do
 
 Enforce secret safety with an allowlisted typed manifest model at the write boundary. Add a migration/compatibility test for legacy `output/history` entries and a manifest schema-version test.
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Rationale review 2026-09-01 (post CVT-19/21/26/29/35/38 completion): STILL NEEDED — promote to next unit of work. Verified reality: API still has private _write_history (output/history/<ts>_<job_id> with resume.pdf) while CLI writes ad hoc — per-entrypoint persistence duplication is real tech debt today. The typed manifest is also the foundation the two downstream tasks consume: CVT-22.4 hard gates need artifact manifests to check, and CVT-25 iteration persistence is specified "under the timestamped run folder". Nothing in the completed waves built a shared writer, so this is the only unmet dependency on the critical path. Value per risk is the highest of the four reviewed: concrete plumbing, no LLM behavior change, independently testable (its own AC #10 covers complete/partial/failed/collision/path-safety). Recommended order change: do CVT-24 BEFORE CVT-20, not after — see CVT-20 note for why.
+<!-- SECTION:NOTES:END -->

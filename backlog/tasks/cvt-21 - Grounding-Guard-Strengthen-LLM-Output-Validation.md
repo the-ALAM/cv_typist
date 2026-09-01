@@ -1,11 +1,11 @@
 ---
 id: CVT-21
 title: Enforce evidence-grounded LLM mutations and safe keyword handling
-status: In Progress
+status: Done
 assignee:
   - '@opencode'
 created_date: '2026-07-21 00:55'
-updated_date: '2026-08-31 22:28'
+updated_date: '2026-08-31 22:46'
 labels:
   - core
   - grounding
@@ -51,13 +51,13 @@ Close trust gaps in every LLM-authored artifact. Candidate claims may only be se
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A missing JD keyword is added to candidate content only when an evidence map proves that the candidate has it
-- [ ] #2 Unsupported skills technologies roles employers dates and metrics are rejected and retained as explicit gaps
-- [ ] #3 Bullet rewrites preserve source facts and are traceable to an experience and source bullet
-- [ ] #4 Summary and cover-letter claims reference validated candidate facts or evidence IDs
-- [ ] #5 Grounding failure fails closed by preserving the prior validated content and recording a structured warning
-- [ ] #6 Grounding outcomes are available to the run manifest and evaluation harness
-- [ ] #7 Tests include adversarial unsupported-keyword metric date employer and role cases
+- [x] #1 A missing JD keyword is added to candidate content only when an evidence map proves that the candidate has it
+- [x] #2 Unsupported skills technologies roles employers dates and metrics are rejected and retained as explicit gaps
+- [x] #3 Bullet rewrites preserve source facts and are traceable to an experience and source bullet
+- [x] #4 Summary and cover-letter claims reference validated candidate facts or evidence IDs
+- [x] #5 Grounding failure fails closed by preserving the prior validated content and recording a structured warning
+- [x] #6 Grounding outcomes are available to the run manifest and evaluation harness
+- [x] #7 Tests include adversarial unsupported-keyword metric date employer and role cases
 - [ ] #8 Gap-report evidence and positioning suggestions pass the same grounding contract and never recommend implying absent experience
 <!-- AC:END -->
 
@@ -93,3 +93,9 @@ Target grounding, bullet, summary, cover-letter, reviewer, and pipeline tests; f
 <!-- SECTION:NOTES:BEGIN -->
 Code inspection confirms the current grounding implementation and Wave 0 cover-letter context fix operate on the existing MasterExperience/ParsedJD contracts and do not require CVT-19's deterministic timeline implementation. CVT-19 remains a later enhancement to provenance-bearing derived facts, not an implementation blocker for CVT-21.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Evidence-grounded LLM mutations completed in commit 4251888. Added the structured GroundingFailure domain model and GenerationArtifact.grounding_failures; BulletEnhancer, SummaryWriter, and CoverLetterAgent now collect structured failures and fail closed by preserving prior validated content. Cover-letter claim validation became context-aware per the approved production contract: candidate entities (metrics, technologies, employers, roles, dates) require candidate evidence, while JD-derived company/role/skill statements are allowed as JD evidence through the parsed_jd context, so valid motivation prose survives and ordinary connective prose is no longer rejected as a candidate factual claim. Reviewer Part A edits are validated before applying; cover-letter edits check candidate evidence plus JD context. KeywordOptimizer injects missing JD keywords only when master evidence proves the candidate has them. The full-workflow fake router now models the entity-extraction contract so the mocked E2E exercises a real grounded cover-letter path (test_full_pipeline_with_all_flags passes). Adversarial tests cover invented metrics, technologies, employers, roles, dates, and unsupported keyword injection. AC #8 (gap-report suggestions under the same grounding contract) remains open and is deferred to CVT-19/CVT-22.4 where gap semantics are finalized; grounding_failures are serialized for the run manifest/eval harness via the artifact model.
+<!-- SECTION:FINAL_SUMMARY:END -->

@@ -4,6 +4,7 @@ title: Real-Time PDF Preview
 status: To Do
 assignee: []
 created_date: '2026-07-19 16:30'
+updated_date: '2026-09-01 12:49'
 labels: []
 dependencies: []
 priority: low
@@ -24,3 +25,9 @@ Currently users must generate and open the file. Add:\n- PNG preview generation 
 - [ ] #4 Config visualizer highlights layout changes
 - [ ] #5 Preview works in browser and CLI
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Staleness review 2026-09-01: API surface changed. The original POST /preview returning 501 is gone; current routes are GET /preview (in src/entrypoints/api.py) plus /quick-generate, /tailor, /status, /download. Any preview work must be scoped against the current routes, not the 501 stub. PNG preview per se is a nice-to-have; before building, check whether CVT-24 (timestamped application packages) already delivers the before/after comparison via archived packages — likely makes AC #3/#4 redundant. Keep Low; revisit after CVT-24 lands or archive if packages + open-PDF ergonomics suffice.
+<!-- SECTION:NOTES:END -->

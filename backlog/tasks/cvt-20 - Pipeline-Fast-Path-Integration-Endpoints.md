@@ -4,7 +4,7 @@ title: Unify standard LLM-assisted application package generation
 status: To Do
 assignee: []
 created_date: '2026-07-21 00:55'
-updated_date: '2026-08-31 20:47'
+updated_date: '2026-09-01 13:47'
 labels:
   - core
   - pipeline
@@ -96,3 +96,9 @@ Run application pipeline CLI/API layout verifier and parity tests plus live LM S
 ## Risks
 Large structured completions may be unreliable on weaker models; retain repair and specialist fallback. Never accept unknown IDs or facts.
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Rationale review 2026-09-01 (post CVT-19/21/26/29/35/38): KEEP but RESCOPE and REORDER — this task's premise is now half-stale. Verified reality: Pipeline.run already IS the unified use case — all entrypoints (CLI generate/quick-apply, API generate/quick-generate/tailor, Telegram) call it, with deterministic facts (CVT-19), selection, bounded enhancements, cover letter, reviewer pass, verification, and degraded-warning fallbacks for review/cover-letter failures. So AC #1/#2/#4/#6 are largely satisfied by what exists; building a separate GenerateApplicationPackage flow would duplicate Pipeline.run rather than unify anything. What genuinely remains: (a) AC #8 telemetry — per-phase durations/call counts/model/prompt hashes do not exist anywhere; (b) AC #9 entrypoint parity — never formalized in tests; (c) AC #5 call-count reduction — real but risky: the pipeline currently makes up to 7 separate LLM calls (jd_parser, selection, summary, bullet enhancement, keyword optimization, cover letter, reviewer) and the live gpt-oss-20b benchmark (5f3ee6f) measured ~13.6s mean per round, so a full specialist run can take 60-90s+ on a local model — consolidation is a genuine latency win, but it rewrites the core flow and cannot be judged without the CVT-22.4 corpus. RECOMMENDED: split this task. Phase A (cheap, do after CVT-24): telemetry, parity tests, fallback hardening, docs — no behavior change. Phase B (defer until CVT-22.4 exists): the one-call consolidated drafting, gated on measured quality parity from the corpus. Also move AC #12 (ArtifactWriterPort) into CVT-24 where it belongs; it is already that task's core deliverable.
+<!-- SECTION:NOTES:END -->

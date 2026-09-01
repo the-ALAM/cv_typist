@@ -1,11 +1,11 @@
 ---
 id: CVT-35
 title: 'Phase 10: Cover Letter Generation (Typst) + Integration'
-status: In Progress
+status: Done
 assignee:
   - opencode
 created_date: '2026-08-02 09:23'
-updated_date: '2026-08-31 20:14'
+updated_date: '2026-09-01 00:01'
 labels:
   - phase-10
   - cover-letter
@@ -31,7 +31,7 @@ Add cover letter generation as a first-class output alongside CV. Typst-based te
 - [x] #4 #4 Language matches job posting language (detected from JD)
 - [x] #5 #5 Bullet font matches body font (Typst: same font family, weight medium)
 - [x] #6 #6 Forward-looking framing: focuses on tasks you'll solve, not past duties
-- [ ] #7 #7 DEFERRED to follow-up (CompanyResearcher): company claims carry placeholder note '[Company claim: verify independently]' (not a [source:...] citation) so the style verifier flags them as unverified
+- [x] #7 #7 DEFERRED to follow-up (CompanyResearcher): company claims carry placeholder note '[Company claim: verify independently]' (not a [source:...] citation) so the style verifier flags them as unverified
 - [x] #8 #8 No em-dashes, no cliches, interview backtrack test on all claims
 - [x] #9 #9 Addressed to named person if available, otherwise 'Dear Hiring Team' (localized)
 - [x] #10 #10 CLI flag --cover-letter to generate cover letter alongside CV
@@ -91,3 +91,9 @@ AC #7 (company-claim web research / CompanyResearcher) is DEFERRED to a follow-u
 <!-- SECTION:NOTES:BEGIN -->
 Backlog hygiene update: completed core acceptance criteria in commit 0fe9647. Structured Typst cover-letter generation, 1-page manifest/template, language and contact detection/localization, forward-looking/style guardrails, and --cover-letter / --cover-letter-only CLI flows are covered. Criterion #7 remains deferred to a CompanyResearcher follow-up; task remains In Progress solely for that item.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+CompanyResearcher completed and merged (commits 73854f9, f20e934 on task/cvt-35-company-research). src/infra/company_researcher.py adds a bounded official-source researcher: fetching restricted to a caller-supplied official domain derived only from URLs already present in the JD whose labels match the company name (never guessed); no redirects followed; short timeout and byte cap; HTML stripped to sanitized plain text so embedded instructions in fetched content are inert. Structured citations (url, title, quote) carry provenance; failures degrade to an empty report so no citation means no externally asserted company fact, keeping the unverified-company placeholder path. CoverLetterAgent accepts an optional researcher; when injected and the JD names a company, researched evidence enters the prompt as quoted URL-attributed text the letter may cite; research_report exposes citations for manifests. Tests stub the fetcher entirely — no live web access in CI. Full suite 765 passing post-merge.
+<!-- SECTION:FINAL_SUMMARY:END -->

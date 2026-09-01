@@ -4,7 +4,7 @@ title: 'Phase 11: Salary Benchmarking (Optional, BYO Data)'
 status: To Do
 assignee: []
 created_date: '2026-08-02 09:23'
-updated_date: '2026-08-31 20:13'
+updated_date: '2026-09-01 12:49'
 labels:
   - phase-11
   - salary
@@ -35,5 +35,5 @@ Finish the optional salary-benchmark feature already partially implemented in CV
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-Scope correction: CVT-28 already added SalaryLookup and optional evaluation integration. Retain this task for productionizing and documenting the BYO data contract, not reimplementing the integration.
+Staleness review 2026-09-01: not stale — this task already received a scope correction (see Description: CVT-28 already implemented SalaryLookup + evaluation integration; remaining work is BYO data contract documentation, standalone CLI, fixtures, one real-data validation). No change needed; it stays a valid optional Low task.
 <!-- SECTION:NOTES:END -->

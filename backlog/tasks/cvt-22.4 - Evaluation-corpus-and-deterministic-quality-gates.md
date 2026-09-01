@@ -4,7 +4,7 @@ title: Evaluation corpus and deterministic quality gates
 status: To Do
 assignee: []
 created_date: '2026-08-31 20:46'
-updated_date: '2026-08-31 22:23'
+updated_date: '2026-09-01 13:49'
 labels:
   - evaluation
   - tests
@@ -74,5 +74,5 @@ Test malformed schema each independent hard-gate failure and a fully passing cor
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-Execution sequencing confirmed: this task remains blocked and must not start until CVT-19, CVT-21, and CVT-24 provide the timeline, grounding, and package/manifest contracts.
+Rationale review 2026-09-01: KEEP as designed, dependency now correct. All three deps (CVT-19, CVT-21, CVT-24) — with 19/21 done, only CVT-24 blocks it. The task explicitly says it does NOT implement live judging, feedback memory, or prompt promotion — it is purely the deterministic hard-gate corpus and runner. It reuses existing checks (timeline, grounding, style, PDF/ATS, gap, artifact-manifest) that all exist post Wave 0/1, so no new risky machinery. Its genuine value: it is the measuring stick the deferred CVT-20 Phase B and CVT-25 need — neither quality judgment can be trusted without it. Order note: it now unblocks as soon as CVT-24 lands, and doing it before CVT-20 Phase B is the whole point (measure baseline → change core flow → compare). One scope trim: AC #2's "at least twenty synthetic scenarios" is heavy for a first slice; 10-12 well-chosen ones covering all gate categories plus edge cases would deliver the same signal for half the effort — consider starting there.
 <!-- SECTION:NOTES:END -->

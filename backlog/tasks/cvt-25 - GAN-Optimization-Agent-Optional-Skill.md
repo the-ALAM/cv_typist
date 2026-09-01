@@ -4,7 +4,7 @@ title: Add optional adversarial critic defender reviser optimization skill
 status: To Do
 assignee: []
 created_date: '2026-07-21 09:06'
-updated_date: '2026-08-31 20:47'
+updated_date: '2026-09-01 13:50'
 labels:
   - agent
   - skill
@@ -88,3 +88,9 @@ A single scalar score is gameable; preserve dimensions and hard gates. The same 
 
 Decision gate: measure one-call multi-role contract parse success on the live evaluation corpus. Use one call only if it meets a predeclared reliability threshold recorded in task notes; otherwise use separate bounded role calls. Test both branches.
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Rationale review 2026-09-01: KEEP but PARK — optional enhancement, correctly gated last. Deps (CVT-20, CVT-21, CVT-24) exist precisely to prevent the optimizer from becoming a parallel generation path; the completed waves did not build this, so nothing changed. Reality check: the pipeline already HAS a reviewer loop (drafter → reviewer → apply Part A edits → re-render → verify, in Pipeline.run) — so a naive read of CVT-25 suggests a third optimization layer on top of draft → review. Is that worth it? Arguments for: the reviewer applies safe small fixes (Part A) but doesn't iterate on quality dimensions like coverage/breadth/myopia; a critic/defender/reviser loop is a different, bounded, optional mode. Arguments against: each optimizer iteration costs 1-3 LLM calls and the live benchmark shows ~13.6s/call — 2 iterations ≈ 30-60s+ on top of an already 60-90s specialist run; without the CVT-22.4 corpus there is no trustworthy "best draft" selection signal; and the same-model-judge problem (critic = generator model) is a real quality risk, explicitly flagged in the task's own risks. Verdict: park it until both CVT-22.4 (measuring stick) and CVT-20's consolidation exist. Do NOT let it jump the queue ahead of CVT-24 or CVT-22.4.
+<!-- SECTION:NOTES:END -->

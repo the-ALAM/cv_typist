@@ -6,7 +6,7 @@ Dependency rule: stdlib + pydantic only. No imports from acte.*.
 from __future__ import annotations
 
 from datetime import date as _date
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, model_validator
 
@@ -105,6 +105,29 @@ class TailoredConfig(BaseModel):
         description="Override the LLM provider (e.g. 'lmstudio', 'openai', 'anthropic')",
     )
     review: bool = False
+    optimization_level: Literal["standard", "optimize"] = Field(
+        default="standard",
+        description=(
+            "Generation mode. 'standard' uses the default LLM-assisted flow; "
+            "'optimize' adds the adversarial optimizer pass (CVT-25) after the "
+            "standard draft. The standard draft is always preserved."
+        ),
+    )
+    optimize_max_iterations: int = Field(
+        default=2, ge=1, le=5, description="Optimizer revision-iteration cap (CVT-25)."
+    )
+    optimize_timeout_s: float = Field(
+        default=120.0, ge=10.0, le=600.0, description="Optimizer total time budget (CVT-25)."
+    )
+    consolidated_drafting: bool = Field(
+        default=True,
+        description=(
+            "Try the one-call consolidated drafter first in the JD path. On any "
+            "validation failure the Pipeline falls back to the specialist "
+            "agents (SelectionAgent + SummaryWriter + BulletEnhancer + "
+            "CoverLetterAgent). Set false to always use the specialist path."
+        ),
+    )
 
 
 class ResolvedContent(BaseModel):

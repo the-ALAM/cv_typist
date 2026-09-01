@@ -182,20 +182,35 @@ companions, human-readable reports, and a reproducibility manifest
 ## Generation Modes and Automatic Fallback
 
 **Standard mode (default).** All entrypoints call the same `Pipeline.run` use
-case: deterministic candidate facts (CVT-19) plus LLM-assisted selection,
-enhancements, cover letter, and optional review. Users request outputs
-(`--cover-letter`, `--gap-report`, `--review`); they never pick internal agents.
+case: deterministic candidate facts (CVT-19) plus LLM-assisted drafting.
+Users request outputs (`--cover-letter`, `--gap-report`, `--review`); they
+never pick internal agents.
+
+**Consolidated drafting (default on).** In the JD path, the Pipeline first
+tries one structured LLM call (`ConsolidatedDrafter`) that returns the whole
+draft — ordered experience IDs, optional rephrased bullets, optional summary,
+optional cover letter — in a single completion. Deterministic code validates
+every ID and fact: unknown IDs are dropped, ungrounded rephrases keep the
+original bullet, invalid companions fall back to their specialist agent.
+Measured on live LM Studio (gpt-oss-20b, 3 JDs): 2 LLM calls and 13–25s per
+run versus 5 calls and 51–94s for the specialist path, with zero grounding
+failures and equal verification outcomes. Kill-switch: set
+`consolidated_drafting: false` in the config to always use specialists; any
+draft failure falls back to the specialist path automatically.
 
 **Optimize mode (planned, CVT-25).** An optional adversarial
 critic/defender/reviser pass that starts from the completed standard draft.
-The effective-config surface will expose `optimization_level: standard |
-optimize` plus bounded iteration/timeout fields. Optimize mode never replaces
-the standard workflow and always preserves the standard draft on failure.
+The effective-config surface exposes `optimization_level: standard |
+optimize` plus bounded `optimize_max_iterations` (1–5, default 2) and
+`optimize_timeout_s` (10–600, default 120) fields. Optimize mode never
+replaces the standard workflow and always preserves the standard draft on
+failure.
 
 **Automatic fallback (degraded runs).** When the LLM path fails (scoring,
 timeout, unparseable output), generation falls back to the deterministic
 non-AI path: experiences sorted by priority, heuristic layout, no invented
-content. The run is explicitly marked degraded:
+content. The fallback ladder is: consolidated draft → specialist agents →
+non-AI priority-sort render. Every fallback is explicitly marked:
 
 - CLI prints `⚠ LLM path failed (...), using non-AI fallback`
 - The fallback warning is recorded on the artifact and persisted in the run
@@ -204,10 +219,10 @@ content. The run is explicitly marked degraded:
   valid, verified artifact — the degradation list is the audit trail
 
 **Run telemetry.** Every run records, in `generation_manifest.json`: LLM
-call count, per-phase timings (parse/selection/enhancements/layout/cover
-letter/review/gap analysis), safe model + provider identity, and sha256
-prefixes of each system prompt used. Raw prompts and API keys are never
-persisted.
+call count, per-phase timings (parse/consolidated-draft/selection/
+enhancements/layout/cover letter/review/gap analysis), safe model + provider
+identity, and sha256 prefixes of each system prompt used. Raw prompts and
+API keys are never persisted.
 
 ---
 

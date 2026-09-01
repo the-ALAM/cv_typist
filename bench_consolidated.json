@@ -1,0 +1,159 @@
+{
+  "runs": {
+    "verification_overhead": {
+      "environment": {
+        "captured_at": "2026-09-01T21:38:44+00:00",
+        "os": "macOS-26.5.2-arm64-arm-64bit",
+        "python": "3.12.13",
+        "machine": "arm64",
+        "typst": "/opt/homebrew/bin/typst",
+        "typst_version": "typst 0.15.1 (unknown commit)",
+        "pdftotext": "/opt/homebrew/bin/pdftotext"
+      },
+      "state": "cold=1, warm=19",
+      "cold_sample_ms": 13.53,
+      "p50_ms": 15.36,
+      "p95_ms": 19.72,
+      "mean_ms": 15.91,
+      "samples": 20,
+      "threshold_seconds": 30,
+      "meets_cvrt38_threshold": true,
+      "raw_samples_ms": [
+        13.53,
+        13.45,
+        17.44,
+        19.68,
+        16.83,
+        18.75,
+        15.25,
+        12.9,
+        14.24,
+        16.17,
+        15.15,
+        14.18,
+        15.92,
+        14.99,
+        15.46,
+        14.35,
+        12.88,
+        17.12,
+        20.58,
+        19.37
+      ]
+    },
+    "reviewer_latency": {
+      "environment": {
+        "captured_at": "2026-09-01T21:39:01+00:00",
+        "os": "macOS-26.5.2-arm64-arm-64bit",
+        "python": "3.12.13",
+        "machine": "arm64",
+        "typst": "/opt/homebrew/bin/typst",
+        "typst_version": "typst 0.15.1 (unknown commit)",
+        "pdftotext": "/opt/homebrew/bin/pdftotext"
+      },
+      "state": "cold+warm mix (3 sequential calls)",
+      "p50_ms": 5442.71,
+      "p95_ms": 6590.66,
+      "mean_ms": 5381.26,
+      "samples": 3,
+      "model": "gpt-oss-20b",
+      "threshold_seconds": 60,
+      "meets_cvrt38_threshold": true,
+      "raw_samples_ms": [
+        6718.21,
+        3982.86,
+        5442.71
+      ]
+    }
+  },
+  "consolidated_vs_specialist": {
+    "jd1/specialist": {
+      "llm_calls": 5,
+      "wall_s": 94.33,
+      "grounding_failures": 6,
+      "warnings": 0,
+      "verify_failed_checks": [],
+      "pages": 1,
+      "source": "specialists",
+      "selected": [
+        "exp-1",
+        "exp-2"
+      ],
+      "summary": false
+    },
+    "jd1/consolidated": {
+      "llm_calls": 2,
+      "wall_s": 24.68,
+      "grounding_failures": 0,
+      "warnings": 0,
+      "verify_failed_checks": [],
+      "pages": 1,
+      "source": "consolidated",
+      "selected": [
+        "exp-1",
+        "exp-2"
+      ],
+      "summary": true
+    },
+    "jd2/specialist": {
+      "llm_calls": 5,
+      "wall_s": 56.01,
+      "grounding_failures": 3,
+      "warnings": 0,
+      "verify_failed_checks": [],
+      "pages": 1,
+      "source": "specialists",
+      "selected": [
+        "exp-2",
+        "exp-1"
+      ],
+      "summary": false
+    },
+    "jd2/consolidated": {
+      "llm_calls": 2,
+      "wall_s": 13.46,
+      "grounding_failures": 0,
+      "warnings": 0,
+      "verify_failed_checks": [],
+      "pages": 1,
+      "source": "consolidated",
+      "selected": [
+        "exp-2",
+        "exp-1"
+      ],
+      "summary": true
+    },
+    "jd3/specialist": {
+      "llm_calls": 5,
+      "wall_s": 50.96,
+      "grounding_failures": 4,
+      "warnings": 0,
+      "verify_failed_checks": [],
+      "pages": 1,
+      "source": "specialists",
+      "selected": [
+        "exp-1",
+        "exp-2"
+      ],
+      "summary": false
+    },
+    "jd3/consolidated": {
+      "llm_calls": 2,
+      "wall_s": 22.15,
+      "grounding_failures": 0,
+      "warnings": 0,
+      "verify_failed_checks": [],
+      "pages": 1,
+      "source": "consolidated",
+      "selected": [
+        "exp-1",
+        "exp-2"
+      ],
+      "summary": true
+    },
+    "decision_gate": {
+      "consolidated_success_rate": 1.0,
+      "threshold": 0.8
+    }
+  }
+}

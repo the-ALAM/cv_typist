@@ -21,10 +21,20 @@ def pytest_sessionfinish(session, exitstatus) -> None:
     if not results_path:
         return
     try:
+        from tests.benchmarks.test_consolidated_bench import (
+            _RESULTS as _CONSOLIDATED_RESULTS,
+        )
+    except ImportError:
+        _CONSOLIDATED_RESULTS = {}
+    try:
         from tests.benchmarks.test_perf_benchmarks import _RESULTS
     except ImportError:
         return
-    if _RESULTS.get("runs"):
+    if _RESULTS.get("runs") or _CONSOLIDATED_RESULTS.get("consolidated_vs_specialist"):
         Path(results_path).write_text(
-            json.dumps(_RESULTS, indent=2), encoding="utf-8"
+            json.dumps(
+                {"runs": _RESULTS.get("runs", {}), **_CONSOLIDATED_RESULTS},
+                indent=2,
+            ),
+            encoding="utf-8",
         )

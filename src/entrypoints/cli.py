@@ -1252,6 +1252,11 @@ def generate(
             advisor = LoopAdvisor(llm=illm)
             config_data = config_data.model_copy(update={"agentic_loop": True})
 
+        # CVT-20 Phase B: one-call consolidated drafter (specialist fallback).
+        from ..infra.consolidated_drafter import ConsolidatedDrafter
+
+        consolidated_drafter = ConsolidatedDrafter(llm=illm)
+
         # Always parse JD when available (cheap LLM call, huge downstream benefit)
         from ..infra.jd_parser import JDParserAgent
 
@@ -1309,6 +1314,7 @@ def generate(
             bullet_enhancer=bullet_enhancer_agent,
             section_orderer=section_orderer,
             reviewer=reviewer_agent,
+            consolidated_drafter=consolidated_drafter,
         )
 
         # Auto-select template if requested

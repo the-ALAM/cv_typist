@@ -23,6 +23,7 @@ from ..domain.models import (
     ParsedJD,
     PersonalInfo,
     ResolvedContent,
+    TailoredConfig,
 )
 from ..domain.review import ReviewFeedback
 from ..domain.run import GenerationRun, RunPackage
@@ -292,6 +293,26 @@ class SectionOrdererPort(Protocol):
 
         Example: ["skills", "experience", "projects", "education"]
         """
+        ...
+
+
+@runtime_checkable
+class ConsolidatedDrafterPort(Protocol):
+    """Produces the whole application draft in one validated LLM call (CVT-20).
+
+    Raises SelectionError when the draft is unusable; the Pipeline then
+    falls back to the specialist agents.
+    """
+
+    def draft(
+        self,
+        master: MasterExperience,
+        parsed_jd: ParsedJD | None,
+        job_description: str,
+        config: TailoredConfig,
+        experience_fact: object | None = None,
+    ) -> object:  # ConsolidatedDraft — typed loosely to avoid infra import here
+        """Return a validated ConsolidatedDraft (resolved + warnings [+ cl])."""
         ...
 
 

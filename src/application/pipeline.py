@@ -35,6 +35,7 @@ from .loop import HeuristicLoop
 from .ports import (
     BulletEnhancerPort,
     CachePort,
+    ConsolidatedDrafterPort,
     CoverLetterPort,
     GapAnalysisPort,
     JDParserPort,
@@ -454,6 +455,7 @@ class Pipeline:
         verifier: VerifierPort | None = None,
         reviewer: ReviewerPort | None = None,
         progress_tracker: PhaseTracker | None = None,
+        consolidated_drafter: ConsolidatedDrafterPort | None = None,
     ) -> None:
         # CVT-20: wrap the LLM once here; entrypoints construct agents from
         # pipeline.instrumented_llm so every agent call is counted and its
@@ -473,6 +475,7 @@ class Pipeline:
         self._section_orderer = section_orderer
         self._verifier = verifier
         self._reviewer = reviewer
+        self._consolidated_drafter = consolidated_drafter
         self._progress = progress_tracker
         self._loop = HeuristicLoop(renderer, progress_tracker=progress_tracker, verifier=verifier)
 
@@ -494,6 +497,7 @@ class Pipeline:
             "bullet_enhancer",
             "section_orderer",
             "reviewer",
+            "consolidated_drafter",
         }
     )
 
@@ -593,6 +597,14 @@ class Pipeline:
         run_as_of = as_of or _date.today()
         experience_fact = derive_experience_fact(master, run_as_of)
 
+        # CVT-20 Phase B: consolidated one-call drafting with specialist
+        # fallback. draft_source records which path produced the content.
+        consolidated_warnings: list[str] = []
+        draft_source = "specialists"
+        resolved: ResolvedContent | None = None
+        consolidated_cl: CoverLetterContent | None = None
+        consolidated_summary_done = False
+
         if job_description and job_description.strip():
             # Parse JD if parser available
             if self._jd_parser is not None:
@@ -605,9 +617,35 @@ class Pipeline:
                     except Exception as exc:
                         logger.warning("JD parsing failed, using raw text: %s", exc)
 
-            # AI path: score and optionally rephrase
-            with _timed(timings, "selection_ms"), p.phase("Selecting and scoring experiences") if p is not None else _noop_phase():
-                resolved = self._resolve_with_ai(master, job_description.strip(), config)
+            # Consolidated path first (one structured call for selection +
+            # rephrase + summary + cover letter). Kill-switch: config flag.
+            if config.consolidated_drafting and self._consolidated_drafter is not None:
+                with _timed(timings, "consolidated_draft_ms"):
+                    try:
+                        draft = self._consolidated_drafter.draft(
+                            master,
+                            parsed_jd,
+                            job_description.strip(),
+                            config,
+                            experience_fact=experience_fact,
+                        )
+                        resolved = draft.resolved
+                        consolidated_cl = draft.cover_letter
+                        consolidated_summary_done = resolved.summary is not None
+                        consolidated_warnings = list(draft.warnings)
+                        draft_source = "consolidated"
+                        for w in draft.warnings:
+                            logger.info("Consolidated draft: %s", w)
+                    except Exception as exc:
+                        logger.warning(
+                            "Consolidated draft failed, falling back to specialists: %s", exc
+                        )
+                        timings["consolidated_fallback"] = 1.0
+
+            if resolved is None:
+                # Specialist path: score and optionally rephrase
+                with _timed(timings, "selection_ms"), p.phase("Selecting and scoring experiences") if p is not None else _noop_phase():
+                    resolved = self._resolve_with_ai(master, job_description.strip(), config)
         else:
             # Non-AI path: no JD provided (or empty/whitespace-only), sort by priority
             if job_description is not None:
@@ -621,15 +659,33 @@ class Pipeline:
                 education=master.education,
             )
 
-        # Apply optional enhancements
+        # Apply optional enhancements — only what the consolidated draft did
+        # not already deliver (summary), plus keyword optimization (never
+        # covered by the consolidated call).
         with _timed(timings, "enhancements_ms"):
-            resolved, enhancement_grounding_failures = self._apply_enhancements(
-                resolved,
-                parsed_jd,
-                config,
-                master=master,
-                experience_fact_line=experience_fact.summary_line(),
-            )
+            if not (draft_source == "consolidated" and config.allow_rephrasing):
+                # Rephrasing was not done (or not requested) — enhancements
+                # still may rephrase when enabled and not already done.
+                resolved, enhancement_grounding_failures = self._apply_enhancements(
+                    resolved,
+                    parsed_jd,
+                    config,
+                    master=master,
+                    skip_summary=consolidated_summary_done,
+                    experience_fact_line=experience_fact.summary_line(),
+                )
+            else:
+                # Consolidated path already rephrased; only fill the summary
+                # if it is still missing.
+                resolved, enhancement_grounding_failures = self._apply_enhancements(
+                    resolved,
+                    parsed_jd,
+                    config,
+                    master=master,
+                    skip_rephrase=True,
+                    skip_summary=consolidated_summary_done,
+                    experience_fact_line=experience_fact.summary_line(),
+                )
 
         # JD skill names (with priority) for ATS keyword verification.
         # None → loops fall back to content-derived keywords.
@@ -649,26 +705,31 @@ class Pipeline:
                 update={"grounding_failures": enhancement_grounding_failures}
             )
 
-        # Cover letter
-        if config.generate_cover_letter and self._cover_letter is not None:
-            with _timed(timings, "cover_letter_ms"), p.phase("Generating cover letter") if p is not None else _noop_phase():
-                try:
-                    cl = self._cover_letter.generate(resolved, parsed_jd)
-                    artifact = artifact.model_copy(update={"cover_letter": cl})
-                    # Collect grounding failures from cover letter agent
-                    if hasattr(self._cover_letter, "grounding_failures"):
-                        cl_failures = self._cover_letter.grounding_failures
-                        if cl_failures:
-                            artifact = artifact.model_copy(
-                                update={
-                                    "grounding_failures": (
-                                        artifact.grounding_failures + cl_failures
-                                    )
-                                }
-                            )
-                    logger.info("Cover letter generated")
-                except Exception as exc:
-                    logger.warning("Cover letter generation failed: %s", exc)
+        # Cover letter — use the consolidated draft's letter when the one
+        # call already delivered a valid one; otherwise the specialist agent.
+        if config.generate_cover_letter:
+            if consolidated_cl is not None:
+                artifact = artifact.model_copy(update={"cover_letter": consolidated_cl})
+                logger.info("Cover letter from consolidated draft")
+            elif self._cover_letter is not None:
+                with _timed(timings, "cover_letter_ms"), p.phase("Generating cover letter") if p is not None else _noop_phase():
+                    try:
+                        cl = self._cover_letter.generate(resolved, parsed_jd)
+                        artifact = artifact.model_copy(update={"cover_letter": cl})
+                        # Collect grounding failures from cover letter agent
+                        if hasattr(self._cover_letter, "grounding_failures"):
+                            cl_failures = self._cover_letter.grounding_failures
+                            if cl_failures:
+                                artifact = artifact.model_copy(
+                                    update={
+                                        "grounding_failures": (
+                                            artifact.grounding_failures + cl_failures
+                                        )
+                                    }
+                                )
+                        logger.info("Cover letter generated")
+                    except Exception as exc:
+                        logger.warning("Cover letter generation failed: %s", exc)
 
         # Application review: drafter → reviewer → apply Part A → re-render → verify.
         # The review runs after the cover letter exists so both drafts are audited;
@@ -765,14 +826,29 @@ class Pipeline:
         # CVT-20: attach final content, selection evidence, and telemetry so
         # every entrypoint persists a complete run package (CVT-24 writer
         # fills resolved_content.json + tailoring_plan.json from these).
+        # CVT-20 AC #3: validated tailoring plan — every selected ID must
+        # exist in the master profile (deterministic check, never trusted
+        # from the LLM), plus a code-built requirement→evidence mapping.
+        master_ids = {e.id for e in master.experiences}
+        unknown_ids = [
+            eid for eid in (e.id for e in resolved.experiences) if eid not in master_ids
+        ]
+        evidence_map = self._requirement_evidence_map(parsed_jd, resolved)
+
+        used_jd_path = bool(job_description and job_description.strip())
         tailoring_plan = {
             "selected_experience_ids": [e.id for e in resolved.experiences],
             "selected_experience_count": len(resolved.experiences),
             "section_order": resolved.section_order,
             "has_summary": resolved.summary is not None,
             "experience_fact_line": experience_fact.summary_line(),
-            "source": "selection+enhancements" if parsed_jd is not None else "priority-sort",
+            "source": draft_source if used_jd_path else "priority-sort",
+            "unknown_selected_ids": unknown_ids,
+            "requirement_evidence": evidence_map,
+            "draft_warnings": consolidated_warnings,
         }
+        if unknown_ids:
+            logger.warning("Tailoring plan contains unknown experience IDs: %s", unknown_ids)
         artifact = artifact.model_copy(
             update={
                 "resolved_content": resolved,
@@ -859,8 +935,13 @@ class Pipeline:
         config: TailoredConfig,
         master: MasterExperience | None = None,
         experience_fact_line: str | None = None,
+        skip_rephrase: bool = False,
+        skip_summary: bool = False,
     ) -> tuple[ResolvedContent, list[GroundingFailure]]:
         """Apply optional agent enhancements to ResolvedContent.
+
+        ``skip_rephrase``/``skip_summary`` let the consolidated-draft path
+        skip work its one call already delivered (CVT-20 B).
 
         Returns ``(resolved, grounding_failures)`` so the pipeline can attach
         structured failure data to the GenerationArtifact.
@@ -869,7 +950,7 @@ class Pipeline:
         grounding_failures: list[GroundingFailure] = []
 
         # Bullet enhancement
-        if config.enhance_bullets and self._bullet_enhancer is not None:
+        if not skip_rephrase and config.enhance_bullets and self._bullet_enhancer is not None:
             with p.phase("Enhancing bullet points") if p is not None else _noop_phase():
                 try:
                     resolved = self._bullet_enhancer.enhance(resolved, parsed_jd)
@@ -879,7 +960,7 @@ class Pipeline:
                     logger.warning("Bullet enhancement failed: %s", exc)
 
         # Summary generation
-        if config.generate_summary and self._summary_writer is not None:
+        if not skip_summary and config.generate_summary and self._summary_writer is not None:
             with p.phase("Generating professional summary") if p is not None else _noop_phase():
                 try:
                     summary = self._summary_writer.write(
@@ -914,6 +995,39 @@ class Pipeline:
                     logger.warning("Section ordering failed: %s", exc)
 
         return resolved, grounding_failures
+
+    def _requirement_evidence_map(
+        self,
+        parsed_jd: ParsedJD | None,
+        resolved: ResolvedContent,
+    ) -> list[dict[str, object]]:
+        """Deterministically map each JD requirement to covering evidence.
+
+        Each parsed-JD skill maps to the experience IDs whose role, company,
+        keywords, or bullets mention the skill (case-insensitive substring).
+        Built entirely in code — never by the LLM (CVT-20 AC #3).
+        """
+        if parsed_jd is None:
+            return []
+        mapping: list[dict[str, object]] = []
+        requirements = [
+            (skill.name, "required") for skill in parsed_jd.required_skills if skill.name
+        ] + [
+            (skill.name, "preferred") for skill in parsed_jd.preferred_skills if skill.name
+        ]
+        for name, level in requirements:
+            needle = name.lower()
+            evidence: list[str] = []
+            for exp in resolved.experiences:
+                haystack = " ".join(
+                    [exp.role, exp.company, *(exp.keywords or []), *exp.bullets]
+                ).lower()
+                if needle in haystack:
+                    evidence.append(exp.id)
+            mapping.append(
+                {"requirement": name, "level": level, "evidence_experience_ids": evidence}
+            )
+        return mapping
 
     def _resolve_with_ai(
         self,

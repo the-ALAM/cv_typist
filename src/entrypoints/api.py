@@ -68,6 +68,7 @@ def _get_pipeline() -> Pipeline:
         # Construct optional agents (from pipeline.instrumented_llm so their
         # calls are captured in run telemetry — CVT-20)
         from ..infra.bullet_enhancer import BulletEnhancer
+        from ..infra.consolidated_drafter import ConsolidatedDrafter
         from ..infra.cover_letter import CoverLetterAgent
         from ..infra.gap_analysis import GapAnalysisAgent
         from ..infra.jd_parser import JDParserAgent
@@ -91,6 +92,7 @@ def _get_pipeline() -> Pipeline:
             gap_analysis=GapAnalysisAgent(llm=illm),
             bullet_enhancer=BulletEnhancer(llm=illm),
             section_orderer=SectionOrderer(),
+            consolidated_drafter=ConsolidatedDrafter(llm=illm),
         )
     return _PIPELINE
 

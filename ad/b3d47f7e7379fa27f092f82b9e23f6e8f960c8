@@ -1,0 +1,26 @@
+src/infra/master_yaml.py
+  s_104096788f2a76::t_096cb11c152afe 84-123
+src/entrypoints/cli.py
+  s_104096788f2a76::t_9571f4a7152c86 1387-1389,1394
+tests/e2e/test_api_ingest.py
+  s_104096788f2a76::t_d4f10e568ab208 1-127
+src/entrypoints/api.py
+  s_104096788f2a76::t_d8b27b109641a3 41
+  s_104096788f2a76::t_02f30588ff5076 419-429,435-442,447-451,453-457,462-476,480-481
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.0",
+  "base_commit_sha": "adb3d47f7e7379fa27f092f82b9e23f6e8f960c8",
+  "prompts": {},
+  "sessions": {
+    "s_104096788f2a76": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_fa614d39affemFG1Hlu8L78tvR",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": null
+    }
+  }
+}

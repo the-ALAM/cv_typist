@@ -1,0 +1,25 @@
+tests/e2e/test_telegram_bot.py
+  s_eca402a515f1e0::t_24fae8b250bdbd 658-659
+  s_eca402a515f1e0::t_ef8843f2d6c86d 204,580-583,750
+tests/infra/test_profile_loader.py
+  s_eca402a515f1e0::t_8690f0df4a18b7 225-226,240-241,254-256
+  s_eca402a515f1e0::t_4319b276f6f53c 189-191
+"backlog/tasks/cvt-39 - Eliminate-pytest-warning-noise.md"
+  s_eca402a515f1e0::t_0eb316fb498944 1-51
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.0",
+  "base_commit_sha": "7764f32b783423cc6e50475d886d0868378f46c9",
+  "prompts": {},
+  "sessions": {
+    "s_eca402a515f1e0": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a05f3b-a9b4-7916-af6b-a8eea5e50852",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  }
+}

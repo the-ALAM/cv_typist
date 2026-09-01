@@ -1,0 +1,19 @@
+"backlog/tasks/cvt-20 - Pipeline-Fast-Path-Integration-Endpoints.md"
+  s_e1c8b854a39564::t_752e7a6de9fd09 4,7,59,61,66,69,95-120,135-146
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.0",
+  "base_commit_sha": "93a90914fa07c989340716487671ba40bac6ef4b",
+  "prompts": {},
+  "sessions": {
+    "s_e1c8b854a39564": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_fa1804ea9ffe21567xPqBTESdH",
+        "model": "z-ai/glm-5.3-free"
+      },
+      "human_author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  }
+}

@@ -161,9 +161,11 @@ companions, human-readable reports, and a reproducibility manifest
 | **API** | `POST /cover-letter` | Cover letter generation |
 | **API** | `POST /parse-jd` | JD parsing |
 | **API** | `POST /gap-analysis` | Gap analysis |
-| **Telegram** | `/generate` | Upload master/config/JD → PDF |
+| **Telegram** | `/generate` | Text JD → AI-tailored CV via async job phases |
+| **Telegram** | `/jd_start` … `/jd_done` | Multi-message long-JD collection with char-count feedback |
+| **Telegram** | document upload | .txt / .md JD files (PDF gets a supported-format message) |
 | **Telegram** | `/settings` | Interactive panel (model, provider, ports, paths) |
-| **Telegram** | `/stop` | Cancel in-flight generation |
+| **Telegram** | `/stop` | Cancel generation + server-side job cancellation |
 
 ---
 

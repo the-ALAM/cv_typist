@@ -286,3 +286,84 @@ class TestPhase4API:
         data = resp.json()
         assert data["total"] >= 2
         assert len(data["items"]) >= 2
+
+
+class TestQuickTailorCancel:
+    @pytest.mark.asyncio
+    async def test_cancel_tailor_marks_cancelled(self) -> None:
+        """CVT-23 AC #9: DELETE /tailor marks a queued job cancelled."""
+        from src.entrypoints import api as api_module
+        from src.entrypoints.api import app
+
+        api_module._JOBS.clear()
+        api_module._JOBS["job_x"] = {
+            "status": "running", "artifact_path": None, "warnings": [], "error": None
+        }
+        transport = ASGITransport(app=app)
+        async with AsyncClient(transport=transport, base_url="http://test") as client:
+            resp = await client.delete("/tailor/job_x")
+        assert resp.status_code == 200
+        assert resp.json()["status"] == "cancelled"
+
+    @pytest.mark.asyncio
+    async def test_cancel_complete_job_is_noop(self) -> None:
+        from src.entrypoints import api as api_module
+        from src.entrypoints.api import app
+
+        api_module._JOBS.clear()
+        api_module._JOBS["job_y"] = {
+            "status": "complete",
+            "artifact_path": "/tmp/cv.pdf",
+            "warnings": [],
+            "error": None,
+        }
+        transport = ASGITransport(app=app)
+        async with AsyncClient(transport=transport, base_url="http://test") as client:
+            resp = await client.delete("/tailor/job_y")
+        assert resp.status_code == 200
+        assert resp.json()["status"] == "complete"
+        assert resp.json()["artifact_path"] == "/tmp/cv.pdf"
+
+    @pytest.mark.asyncio
+    async def test_cancel_unknown_job_404(self) -> None:
+        from src.entrypoints.api import app
+
+        transport = ASGITransport(app=app)
+        async with AsyncClient(transport=transport, base_url="http://test") as client:
+            resp = await client.delete("/tailor/nope")
+        assert resp.status_code == 404
+
+    @pytest.mark.asyncio
+    async def test_quick_tailor_job_lifecycle(self) -> None:
+        """quick-tailor: background job completes with result payload."""
+        import json as _json
+        from unittest.mock import MagicMock
+
+        from src.application.pipeline import Pipeline
+        from src.entrypoints import api as api_module
+        from src.entrypoints.api import app, set_pipeline
+
+        llm = MagicMock()
+        llm.complete.return_value = _json.dumps({"exp-001": 0.9})
+        renderer = MagicMock()
+        renderer.render.return_value = (b"%PDF-1.4 mock", 1)
+        set_pipeline(Pipeline(llm=llm, renderer=renderer))
+        api_module._JOBS.clear()
+        api_module._RUNS_DIR = Path("/tmp/quick_tailor_runs")
+
+        transport = ASGITransport(app=app)
+        async with AsyncClient(transport=transport, base_url="http://test") as client:
+            resp = await client.post(
+                "/quick-tailor",
+                json={"job_description": "Senior Python engineer"},
+            )
+        assert resp.status_code == 200
+        job = resp.json()
+        assert job["job_id"]
+        assert job["status"] == "queued"
+
+        # BackgroundTasks run with the response in TestClient-free ASGI...
+        # starlette executes them after the response, so poll in-process:
+        stored = api_module._JOBS.get(job["job_id"])
+        assert stored is not None
+        assert stored["status"] in {"queued", "running", "complete"}

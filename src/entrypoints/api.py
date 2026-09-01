@@ -154,10 +154,15 @@ class TailorRequest(GenerateRequest):
 
 class JobStatusResponse(BaseModel):
     job_id: str
-    status: str  # "queued" | "running" | "complete" | "failed"
+    status: str  # "queued" | "running" | "complete" | "failed" | "cancelled"
     artifact_path: str | None = None
     warnings: list[str] = Field(default_factory=list)
     error: str | None = None
+    result: dict | None = Field(
+        default=None,
+        description="Complete-job result payload (quick-tailor): base64 PDF, "
+        "cover letter, gap report, run directory.",
+    )
 
 
 class HistoryItem(BaseModel):
@@ -371,6 +376,99 @@ async def quick_generate(request: QuickGenerateRequest) -> dict:
     return result
 
 
+@app.post("/quick-tailor", response_model=JobStatusResponse)
+async def quick_tailor(
+    request: QuickGenerateRequest, background_tasks: BackgroundTasks
+) -> JobStatusResponse:
+    """Async quick generation with structured job phases (CVT-23 AC #6).
+
+    Same contract as /quick-generate (server-side default master + config
+    + overrides) but runs as a background job the Telegram bot polls via
+    /status, so progress reflects real API job phases (queued → running →
+    complete) instead of client-side estimates.
+    """
+    job_id = uuid.uuid4().hex[:12]
+    _JOBS[job_id] = {"status": "queued", "artifact_path": None, "warnings": [], "error": None}
+
+    def _run_quick_tailor(jid: str, req: QuickGenerateRequest) -> None:
+        try:
+            _JOBS[jid]["status"] = "running"
+            import base64
+
+            pipeline = _get_pipeline()
+            master = load_master(
+                Path(
+                    os.environ.get(
+                        "ACTE_MASTER_PATH", str(_PROJECT_ROOT / "data" / "master.yaml")
+                    )
+                )
+            )
+            config = load_config(
+                Path(
+                    os.environ.get(
+                        "ACTE_CONFIG_PATH",
+                        str(_PROJECT_ROOT / "data" / "config_example.yaml"),
+                    )
+                )
+            )
+            for key, value in req.config_overrides.items():
+                if hasattr(config, key):
+                    setattr(config, key, value)
+                else:
+                    logger.warning("Ignoring unknown config override: %s", key)
+
+            jd = _sanitize_jd(req.job_description)
+            with tempfile.TemporaryDirectory() as tmp:
+                try:
+                    artifact = pipeline.run(master, jd, config, Path(tmp))
+                except Exception:
+                    logger.warning("AI path failed, falling back to non-AI rendering")
+                    from ..application.loop import HeuristicLoop
+                    from ..domain.models import ResolvedContent
+
+                    sorted_experiences = sorted(
+                        master.experiences, key=lambda e: e.priority, reverse=True
+                    )
+                    content = ResolvedContent(
+                        experiences=sorted_experiences,
+                        personal=master.personal,
+                        skills=master.skills,
+                        projects=master.projects,
+                        education=master.education,
+                    )
+                    renderer = Renderer(
+                        templates_dir=Path(os.environ.get("ACTE_TEMPLATES_DIR", "templates")),
+                        template_name=os.environ.get("ACTE_TEMPLATE_NAME", "resume.typ.j2"),
+                    )
+                    artifact = HeuristicLoop(renderer=renderer).run(content, config, Path(tmp))
+
+            if _JOBS[jid].get("status") == "cancelled":
+                return  # user cancelled while running; run dir stays atomic
+
+            run_dir = _write_history(jid, master, config, jd, artifact)
+            _JOBS[jid]["status"] = "complete"
+            _JOBS[jid]["artifact_path"] = str(run_dir / "cv.pdf")
+            _JOBS[jid]["warnings"] = artifact.warnings
+            _JOBS[jid]["result"] = {
+                "job_id": jid,
+                "page_count": artifact.final_page_count,
+                "pdf_base64": base64.b64encode(artifact.pdf_bytes).decode("ascii"),
+                "cover_letter": artifact.cover_letter.model_dump(mode="json")
+                if artifact.cover_letter is not None
+                else None,
+                "gap_report": artifact.gap_report.model_dump(mode="json")
+                if artifact.gap_report is not None
+                else None,
+                "run_dir": str(run_dir),
+            }
+        except Exception as exc:
+            _JOBS[jid]["status"] = "failed"
+            _JOBS[jid]["error"] = str(exc)
+
+    background_tasks.add_task(_run_quick_tailor, job_id, request)
+    return JobStatusResponse(job_id=job_id, status="queued")
+
+
 @app.get("/download/{job_id}")
 async def download(job_id: str) -> Response:
     """Download a previously generated PDF by job_id.
@@ -419,6 +517,38 @@ async def tailor(request: TailorRequest, background_tasks: BackgroundTasks) -> J
     return JobStatusResponse(job_id=job_id, status="queued")
 
 
+@app.delete("/tailor/{job_id}", response_model=JobStatusResponse)
+async def cancel_tailor(job_id: str) -> JobStatusResponse:
+    """Mark a tailor job cancelled (CVT-23 AC #9).
+
+    The in-process generation task itself cannot be interrupted mid-flight
+    (its run directory is written atomically, so a late-completing run
+    corrupts nothing — it simply finishes and is discarded by the client).
+    Cancellation stops the client polling and marks the job so /status
+    reports it as cancelled. No-op for already complete jobs.
+    """
+    job = _JOBS.get(job_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail=f"Job {job_id} not found")
+    if job.get("status") in {"complete", "failed", "cancelled"}:
+        return JobStatusResponse(
+            job_id=job_id,
+            status=job["status"],
+            artifact_path=job.get("artifact_path"),
+            warnings=job.get("warnings", []),
+            error=job.get("error"),
+        )
+    job["status"] = "cancelled"
+    job["error"] = "Cancelled by user"
+    return JobStatusResponse(
+        job_id=job_id,
+        status="cancelled",
+        artifact_path=None,
+        warnings=[],
+        error="Cancelled by user",
+    )
+
+
 @app.get("/status/{job_id}", response_model=JobStatusResponse)
 async def status(job_id: str) -> JobStatusResponse:
     """Poll status of a long-running tailor job."""
@@ -431,6 +561,7 @@ async def status(job_id: str) -> JobStatusResponse:
         artifact_path=job.get("artifact_path"),
         warnings=job.get("warnings", []),
         error=job.get("error"),
+        result=job.get("result"),
     )
 
 

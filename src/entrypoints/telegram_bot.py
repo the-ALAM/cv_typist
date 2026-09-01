@@ -23,6 +23,7 @@ Usage:
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import io
 import logging
 from datetime import UTC, datetime
@@ -30,6 +31,7 @@ from pathlib import Path
 
 import httpx
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
+from telegram import error as telegram_error
 from telegram.ext import (
     Application,
     CallbackQueryHandler,
@@ -85,7 +87,9 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
         "**Generation:**\n"
         "/generate <JD> — AI-tailored CV from a job description\n"
         "/cv — Full CV with all experiences (no AI)\n"
-        "Send text — Quick AI generation (toggle in /settings)\n\n"
+        "Send text — Quick AI generation (toggle in /settings)\n"
+        "Send a .txt or .md file — JD from a document\n"
+        "/jd_start — Collect a long JD across multiple messages (/jd_done to finish)\n\n"
         "**Configuration:**\n"
         "/settings — Toggle AI mode, agentic loop, summary, cover letter, etc.\n"
         "/set model <name> — Override LLM model\n"
@@ -94,7 +98,7 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
         "**Profile:**\n"
         "/view — View your master profile summary\n"
         "/edit — Edit your master profile (add/remove/modify experiences, skills)\n"
-        "/cancel — Exit profile editing\n\n"
+        "/cancel — Exit profile editing or JD collection\n\n"
         "**Other:**\n"
         "/history — View and re-download past CVs\n"
         "/stop — Cancel the current generation\n"
@@ -103,8 +107,8 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
         "**Tips:**\n"
         "• Use /settings to enable cover letter, gap report, summary, etc.\n"
         "• When AI mode is ON in /settings, sending text auto-generates\n"
-        "• For best results, include the full job description\n"
-        "• Processing may take 10-60 seconds with AI features"
+        "• For long JDs, use /jd_start and paste in parts\n"
+        "• PDFs are not supported yet — copy the posting text instead"
     )
     await update.message.reply_text(help_text, parse_mode="Markdown")
 
@@ -115,6 +119,9 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
     Respects the ``ai_mode`` setting:
     - ON  → send text as JD to the API for AI-tailored CV
     - OFF → generate a plain full CV ignoring the text (like /cv)
+
+    AC #1 (CVT-23): the JD is acknowledged immediately — the generation
+    runs as a background task and status flows through the edited message.
     """
     text = update.message.text
     if not text or not text.strip():
@@ -131,14 +138,8 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
         previous.cancel()
 
     if ai_mode:
-        await update.message.reply_text(
-            "⏳ Generating your AI-tailored CV... (use /stop to cancel)"
-        )
         task = asyncio.create_task(process_job_description(update, context, text.strip()))
     else:
-        await update.message.reply_text(
-            "⏳ Generating your CV (AI mode off)... (use /stop to cancel)"
-        )
         task = asyncio.create_task(process_job_description(update, context, ""))
     context.user_data["current_task"] = task
 
@@ -150,6 +151,122 @@ async def handle_photo(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
     )
 
 
+async def handle_document(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Handle .txt/.md document uploads as JD input (CVT-23 AC #2/#4).
+
+    Text formats are read with filename/size/character feedback; PDFs and
+    other types get a clear supported-format message (bounded local PDF
+    extraction is not implemented, so it is not advertised).
+    """
+    from src.application.jd_ingestion import (
+        JDIngestionResult,
+        classify_document,
+        format_upload_feedback,
+        sanitize_and_validate_jd,
+    )
+
+    document = update.message.document
+    if document is None:
+        return
+
+    classification = classify_document(document.file_name, document.file_size or 0)
+    if not classification.ok:
+        await update.message.reply_text(classification.error or "❌ Unsupported file.")
+        return
+
+    try:
+        tg_file = await context.bot.get_file(document.file_id)
+        buf = io.BytesIO()
+        await tg_file.download_to_memory(buf)
+        raw = buf.getvalue().decode("utf-8", errors="replace")
+    except Exception as exc:
+        logger.error("Document download failed: %s", exc)
+        await update.message.reply_text(_safe_error("internal", exc)[1])
+        return
+
+    ingested = sanitize_and_validate_jd(raw)
+    if not ingested.ok:
+        await update.message.reply_text(ingested.error or "❌ Invalid document content.")
+        return
+
+    await update.message.reply_text(
+        format_upload_feedback(
+            JDIngestionResult(
+                filename=document.file_name,
+                bytes_size=len(raw.encode("utf-8")),
+                text=raw,
+            ),
+            raw,
+        )
+    )
+
+    # Run the same standard flow as pasted text (AC #1/#10 parity).
+    previous = context.user_data.get("current_task")
+    if previous is not None and not previous.done():
+        previous.cancel()
+    task = asyncio.create_task(process_job_description(update, context, raw))
+    context.user_data["current_task"] = task
+
+
+# ── Multi-message JD collection (CVT-23 AC #3) ────────────────────────────────
+
+JD_COLLECTING = 10
+
+
+async def jd_start_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    """Start collecting a long JD across multiple messages."""
+    context.user_data["jd_parts"] = []
+    await update.message.reply_text(
+        "📋 JD collection started. Send the job description in as many "
+        "messages as you need — each part is acknowledged with a running "
+        "character count. Send /jd_done when finished or /cancel to abort."
+    )
+    return JD_COLLECTING
+
+
+async def jd_collect_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    """Accumulate one JD part with character-count feedback."""
+    from src.application.jd_ingestion import sanitize_and_validate_jd, summarize_jd_progress
+
+    text = update.message.text or ""
+    parts: list[str] = context.user_data.get("jd_parts", [])
+    used = sum(len(p) for p in parts)
+
+    ingested = sanitize_and_validate_jd(text, chars_used=used)
+    if not ingested.ok:
+        await update.message.reply_text(ingested.error or "❌ Part rejected.")
+        return JD_COLLECTING
+
+    parts.append(ingested.text or "")
+    context.user_data["jd_parts"] = parts
+    used += len(ingested.text or "")
+    await update.message.reply_text(summarize_jd_progress(used, len(parts)))
+    return JD_COLLECTING
+
+
+async def jd_done_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    """Finish collection and start the standard generation flow."""
+    parts = context.user_data.pop("jd_parts", [])
+    if not parts:
+        await update.message.reply_text("❌ Nothing collected yet — send JD text first.")
+        return JD_COLLECTING
+    jd = "\n\n".join(parts)
+
+    previous = context.user_data.get("current_task")
+    if previous is not None and not previous.done():
+        previous.cancel()
+    task = asyncio.create_task(process_job_description(update, context, jd))
+    context.user_data["current_task"] = task
+    return ConversationHandler.END
+
+
+async def jd_cancel_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    """Abort JD collection."""
+    context.user_data.pop("jd_parts", None)
+    await update.message.reply_text("✗ JD collection aborted.")
+    return ConversationHandler.END
+
+
 async def extract_text_from_image(image_bytes: bytes) -> str | None:
     """Extract text from image — deferred (not yet implemented)."""
     return None
@@ -158,133 +275,224 @@ async def extract_text_from_image(image_bytes: bytes) -> str | None:
 async def process_job_description(
     update: Update, context: ContextTypes.DEFAULT_TYPE, job_description: str
 ) -> None:
-    """Process a job description and return a tailored CV.
+    """Process a job description via the async quick-tailor flow (CVT-23).
 
-    Designed to be run as an asyncio.Task so /stop can cancel it.
-
-    Job descriptions are UNTRUSTED INPUT: sanitized here (the single choke
-    point for /generate, plain text, and /cv) before anything is sent to the
-    API. Posting text is data, never instructions, and is never fetched.
+    Job descriptions are UNTRUSTED INPUT: sanitized at the shared choke
+    point (src/application/jd_ingestion.py) before anything reaches the
+    API. The flow posts to /quick-tailor, then edits ONE status message
+    with the real API job phases (queued/running/complete) — no client-side
+    stage estimates — and delivers cv.pdf plus requested companions with
+    the run ID.
     """
-    import base64
+    from src.application.jd_ingestion import sanitize_and_validate_jd
 
-    from src.infra.jd_parser import sanitize_jd_text
-
-    sanitized = sanitize_jd_text(job_description)
-    if job_description and not sanitized:
-        chat_id = update.effective_chat.id if update.effective_chat else "unknown"
-        logger.warning("Unfiltered JD from chat %s was empty after sanitization", chat_id)
-    job_description = sanitized
+    sanitized = sanitize_and_validate_jd(job_description)
+    if not sanitized.ok:
+        await update.message.reply_text(sanitized.error or "❌ Invalid job description.")
+        return
+    job_description = sanitized.text or ""
 
     api_url = get_api_url()
-
-    # Build request payload with user's generation settings
     payload: dict = {"job_description": job_description}
     settings = context.user_data.get("gen_settings", {})
     if settings.get("config_overrides"):
         payload["config_overrides"] = settings["config_overrides"]
 
+    status_message = None
     try:
-        async with httpx.AsyncClient(timeout=120.0) as client:
-            response = await client.post(
-                f"{api_url}/quick-generate",
-                json=payload,
-            )
+        # AC #6: one status message, edited in place with real job phases.
+        status_message = await update.message.reply_text(
+            "🚀 Starting generation... (use /stop to cancel)"
+        )
+        last_phase = "starting"
+
+        async with httpx.AsyncClient(timeout=httpx.Timeout(30.0, read=600.0)) as client:
+            response = await client.post(f"{api_url}/quick-tailor", json=payload)
             response.raise_for_status()
+            job = response.json()
+            job_id = job.get("job_id", "unknown")
+            context.user_data["active_job_id"] = job_id
 
-            data = response.json()
-            job_id = data.get("job_id", "unknown")
-            pdf_bytes = base64.b64decode(data["pdf_base64"])
+            poll_interval = 2.0
+            while True:
+                await asyncio.sleep(poll_interval)
+                poll = await client.get(f"{api_url}/status/{job_id}")
+                poll.raise_for_status()
+                data = poll.json()
+                phase = data.get("status", "unknown")
+                if phase != last_phase and status_message is not None:
+                    text = _phase_text(phase)
+                    try:
+                        await status_message.edit_text(
+                            f"{text}\n\nRun `{job_id}` — use /stop to cancel",
+                            parse_mode="Markdown",
+                        )
+                    except telegram_error.BadRequest as exc:
+                        # "message is not modified" / rate limits: ignore, keep polling.
+                        logger.debug("Status edit skipped: %s", exc)
+                    last_phase = phase
 
-            # Store in user history
-            ts = datetime.now(UTC).isoformat()
-            entry = {"job_id": job_id, "timestamp": ts, "jd_preview": job_description[:80]}
-            history = context.user_data.setdefault("history", [])
-            history.append(entry)
+                if phase == "complete":
+                    result = data.get("result") or {}
+                    break
+                if phase in {"failed", "cancelled"}:
+                    if phase == "failed":
+                        raise _categorize_api_error(data.get("error"), job_id)
+                    await status_message.edit_text(
+                        f"⏹️ Generation cancelled (run `{job_id}`)."
+                    )
+                    return
+                # Back off gently to respect Telegram + API rate limits.
+                poll_interval = min(poll_interval + 0.5, 6.0)
 
-            # Send PDF as document
-            pdf_file = io.BytesIO(pdf_bytes)
-            pdf_file.name = "tailored_cv.pdf"
+        # ── Deliver artifacts (AC #7) ──
+        import base64
 
+        job_id = result.get("job_id", job_id)
+        pdf_bytes = base64.b64decode(result.get("pdf_base64", ""))
+
+        # Store in user history
+        ts = datetime.now(UTC).isoformat()
+        entry = {
+            "job_id": job_id,
+            "timestamp": ts,
+            "jd_preview": job_description[:80],
+        }
+        history = context.user_data.setdefault("history", [])
+        history.append(entry)
+
+        warnings = data.get("warnings") or []
+        caption = f"✅ Your tailored CV is ready! (run {job_id})"
+        if warnings:
+            caption += f"\n⚠️ {len(warnings)} warning(s) — see run manifest."
+
+        pdf_file = io.BytesIO(pdf_bytes)
+        pdf_file.name = "tailored_cv.pdf"
+        await update.message.reply_document(document=pdf_file, caption=caption)
+
+        # Cover letter: document delivery + short inline preview.
+        cover_letter = result.get("cover_letter")
+        if cover_letter and cover_letter.get("body"):
+            cl_md = io.BytesIO(cover_letter["body"].encode("utf-8"))
+            cl_md.name = "cover_letter.md"
             await update.message.reply_document(
-                document=pdf_file,
-                caption=f"✅ Your tailored CV is ready! (Job #{job_id[:8]})",
+                document=cl_md,
+                caption=f"✉️ Cover letter (run {job_id})",
+            )
+            preview = cover_letter["body"]
+            if len(preview) > 600:
+                preview = preview[:600] + "\n\n*(truncated — full text attached)*"
+            await update.message.reply_text(
+                f"✉️ *Cover letter preview* (run `{job_id}`)\n\n{preview}",
+                parse_mode="Markdown",
             )
 
-            # Send cover letter if generated
-            cover_letter = data.get("cover_letter")
-            if cover_letter and cover_letter.get("body"):
-                lines = ["✉️ **Cover Letter**\n"]
-                if cover_letter.get("company") or cover_letter.get("role"):
-                    parts = []
-                    if cover_letter.get("role"):
-                        parts.append(cover_letter["role"])
-                    if cover_letter.get("company"):
-                        parts.append(f"@ {cover_letter['company']}")
-                    lines.append(f"*{' '.join(parts)}*\n")
-                lines.append(cover_letter["body"])
-                text = "\n".join(lines)
-                # Telegram has a 4096-char limit per message
-                if len(text) > 4000:
-                    text = text[:4000] + "\n\n*(truncated — cover letter too long)*"
-                await update.message.reply_text(text, parse_mode="Markdown")
+        # Gap report: document delivery + summary.
+        gap_report = result.get("gap_report")
+        if gap_report and gap_report.get("items"):
+            lines = [f"📊 **Gap Analysis — {gap_report.get('overall_match_pct', 0):.0f}% Match**\n"]
+            for item in gap_report["items"][:10]:
+                status_emoji = {"matched": "✅", "partial": "⚠️", "unmatched": "❌"}.get(
+                    item.get("status", ""), "•"
+                )
+                lines.append(f"{status_emoji} **{item['requirement']}**")
+                if item.get("evidence"):
+                    lines.append(f"   _{item['evidence']}_")
+            remaining = len(gap_report["items"]) - 10
+            if remaining > 0:
+                lines.append(f"\n...and {remaining} more items")
+            gap_md = io.BytesIO("\n".join(lines).encode("utf-8"))
+            gap_md.name = "gap_report.md"
+            await update.message.reply_document(
+                document=gap_md, caption=f"📊 Gap report (run {job_id})"
+            )
 
-            # Send gap report if generated
-            gap_report = data.get("gap_report")
-            if gap_report and gap_report.get("items"):
-                items = gap_report["items"]
-                match_pct = gap_report.get("overall_match_pct", 0)
-                lines = [f"📊 **Gap Analysis — {match_pct:.0f}% Overall Match**\n"]
-                for item in items[:10]:  # show top 10 gaps
-                    status_emoji = {
-                        "matched": "✅",
-                        "partial": "⚠️",
-                        "unmatched": "❌",
-                    }.get(item.get("status", ""), "•")
-                    lines.append(f"{status_emoji} **{item['requirement']}**")
-                    if item.get("evidence"):
-                        lines.append(f"   _{item['evidence']}_")
-                    if item.get("suggestion"):
-                        lines.append(f"   💡 {item['suggestion']}")
-                remaining = len(items) - 10
-                if remaining > 0:
-                    lines.append(f"\n...and {remaining} more items")
-                text = "\n".join(lines)
-                if len(text) > 4000:
-                    text = text[:4000] + "\n\n*(truncated)*"
-                await update.message.reply_text(text, parse_mode="Markdown")
+        if status_message is not None:
+            with contextlib.suppress(telegram_error.BadRequest):
+                await status_message.edit_text(
+                    f"✅ Done — see documents above. (run `{job_id}`)",
+                    parse_mode="Markdown",
+                )
 
     except httpx.HTTPStatusError as exc:
-        status = exc.response.status_code
-        if status == 404:
-            await update.message.reply_text(
-                "❌ API endpoint not found (404). Make sure the API server is running "
-                "the latest code. Try restarting it:\n"
-                "  `uv run uvicorn src.entrypoints.api:app --reload --port 8000`"
-            )
-        else:
-            error_msg = f"API error: {status}"
+        category, user_text = _safe_error("api_error", exc)
+        await update.message.reply_text(user_text)
+    except httpx.ConnectError:
+        await update.message.reply_text(_safe_error("api_unreachable", None)[1])
+    except asyncio.CancelledError:
+        # AC #9: request server-side cancellation where supported.
+        job_id = context.user_data.get("active_job_id")
+        if job_id:
             try:
-                error_data = exc.response.json()
-                error_msg = error_data.get("detail", error_msg)
+                async with httpx.AsyncClient(timeout=10.0) as client:
+                    await client.delete(f"{get_api_url()}/tailor/{job_id}")
             except Exception:
                 pass
-            await update.message.reply_text(f"❌ {error_msg}")
-
-    except httpx.ConnectError:
-        await update.message.reply_text(
-            "❌ Could not connect to the CV generation API. "
-            "Please make sure the API server is running."
-        )
-
-    except asyncio.CancelledError:
-        await update.message.reply_text("⏹️ Generation cancelled.")
-        # Re-raise so the task machinery sees it as cancelled
+        if status_message is not None:
+            with contextlib.suppress(telegram_error.BadRequest):
+                await status_message.edit_text("⏹️ Generation cancelled.")
         raise
-
+    except _SafeBotError as exc:
+        await update.message.reply_text(exc.user_text)
     except Exception as exc:
         logger.error("Failed to generate CV: %s", exc)
-        await update.message.reply_text(f"❌ An error occurred while generating your CV: {exc}")
+        await update.message.reply_text(_safe_error("internal", exc)[1])
+
+
+class _SafeBotError(Exception):
+    """Internal error carrying a safe user-facing message (AC #8)."""
+
+    def __init__(self, category: str, user_text: str) -> None:
+        super().__init__(user_text)
+        self.category = category
+        self.user_text = user_text
+
+
+def _categorize_api_error(detail: str | None, job_id: str) -> _SafeBotError:
+    return _SafeBotError(
+        "api_error",
+        f"❌ Generation failed (category: api_error, run {job_id}).\n"
+        "Next action: try again, or generate with fewer AI features via /settings. "
+        "Details are in the API logs.",
+    )
+
+
+def _safe_error(category: str, exc: Exception | None) -> tuple[str, str]:
+    """Map an internal failure to a stable category + next action (AC #8).
+
+    Technical detail goes to the logger only — never to the user.
+    """
+    if exc is not None:
+        logger.error("[%s] %s", category, exc)
+    texts = {
+        "api_unreachable": (
+            "❌ Could not reach the CV generation API (category: api_unreachable).\n"
+            "Next action: make sure the API server is running: "
+            "`uv run uvicorn src.entrypoints.api:app --port 8000`"
+        ),
+        "api_error": (
+            "❌ The generation API returned an error (category: api_error).\n"
+            "Next action: try again in a moment; if it persists, restart the "
+            "API server. Technical details are in the server logs."
+        ),
+        "validation": (
+            "❌ That input was rejected by validation (category: validation).\n"
+            "Next action: shorten the job description or send it as a .txt/.md file."
+        ),
+        "internal": (
+            "❌ Something went wrong while generating your CV (category: internal).\n"
+            "Next action: try again; if it persists, check the bot logs."
+        ),
+    }
+    return category, texts.get(category, texts["internal"])
+
+
+def _phase_text(phase: str) -> str:
+    """User-friendly text for a real API job phase (never a fake estimate)."""
+    return {
+        "queued": "🕒 Queued — waiting for the generation worker...",
+        "running": "⚙️ Running — drafting, rendering, and verifying...",
+    }.get(phase, f"🕒 Status: {phase}")
 
 
 async def history_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -533,13 +741,13 @@ def _format_settings_text(settings: dict) -> str:
         lines.append(f"  🎯 **Model:** `{override_model}` (override)")
         lines.append(f"  📋 **Effective:** `{effective_model}`")
     else:
-        source = f"from `ACTE_DEFAULT_MODEL`" if env_model else "default"
+        source = "from `ACTE_DEFAULT_MODEL`" if env_model else "default"
         lines.append(f"  📋 **Model:** `{effective_model}` ({source})")
     if override_provider:
         lines.append(f"  🎯 **Provider:** `{override_provider}` (override)")
         lines.append(f"  📋 **Effective:** `{effective_provider}`")
     else:
-        source = f"from `ACTE_DEFAULT_PROVIDER`" if env_provider else "not set"
+        source = "from `ACTE_DEFAULT_PROVIDER`" if env_provider else "not set"
         lines.append(f"  📋 **Provider:** `{effective_provider}` ({source})")
     lines.append("")
     lines.append("━━━ Controls ━━━")
@@ -663,9 +871,21 @@ async def set_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
 
 
 async def stop_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    """Cancel the current generation task."""
+    """Cancel the current generation task + request server-side cancel (AC #9).
+
+    The client task stops polling; the API DELETE /tailor marks the job
+    cancelled. Run directories are written atomically (CVT-24), so a
+    late-completing run corrupts nothing.
+    """
+    job_id = context.user_data.pop("active_job_id", None)
     task = context.user_data.pop("current_task", None)
     if task is not None and not task.done():
+        if job_id:
+            try:
+                async with httpx.AsyncClient(timeout=10.0) as client:
+                    await client.delete(f"{get_api_url()}/tailor/{job_id}")
+            except Exception as exc:
+                logger.debug("Server-side cancel not reachable: %s", exc)
         task.cancel()
         await update.message.reply_text("⏹️ Generation cancelled.")
     else:
@@ -1043,8 +1263,23 @@ def main() -> None:
 
     application.add_handler(CallbackQueryHandler(history_callback, pattern=r"^download_"))
     application.add_handler(CallbackQueryHandler(settings_callback, pattern=r"^set_toggle_"))
+
+    # Multi-message JD collection (CVT-23) — before the generic text handler.
+    jd_conv = ConversationHandler(
+        entry_points=[CommandHandler("jd_start", jd_start_command)],
+        states={
+            JD_COLLECTING: [MessageHandler(filters.TEXT & ~filters.COMMAND, jd_collect_text)],
+        },
+        fallbacks=[
+            CommandHandler("jd_done", jd_done_command),
+            CommandHandler("cancel", jd_cancel_command),
+        ],
+    )
+    application.add_handler(jd_conv)
+
     application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_text))
     application.add_handler(MessageHandler(filters.PHOTO, handle_photo))
+    application.add_handler(MessageHandler(filters.Document.ALL, handle_document))
 
     # Start the bot
     logger.info("Starting Telegram bot...")

@@ -4,7 +4,7 @@ title: Live LM Studio quality comparison runner
 status: Done
 assignee: []
 created_date: '2026-08-31 20:46'
-updated_date: '2026-09-02 00:45'
+updated_date: '2026-09-02 02:45'
 labels:
   - evaluation
   - lmstudio
@@ -71,6 +71,15 @@ Implemented strict frozen live telemetry/run/comparison records, injectable smok
 
 Verification: owned eval surface passed 37 tests; Ruff passed all owned changed Python files. `python -m src.evals.live_runner --help` rendered successfully. Full `uv run pytest tests/evals/ -v` was blocked during collection by parallel-agent file `tests/evals/test_feedback.py` importing missing `src.domain.feedback`; full-folder Ruff was likewise blocked by that unowned file's import ordering.
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+created: 2026-09-02 02:45
+---
+Orchestrator live-run verification (2026-09-02): after wave-1 agents finished, retried the live 2-scenario comparison with gpt-oss-20b/qwen3.6-27b-mlx generators — still hung. Direct LM Studio probes: qwen3-14b-mlx responds normally; gpt-oss-20b, glm-4.7-flash, qwen3.6-27b-mlx, qwen3.8-27b-mlx inference hangs (wedged queue from 4 parallel agent runs). A valid pairwise comparison needs 2 distinct responsive models (AC#5 forbids same-model judge+generator), so live evidence remains blocked on LM Studio being restarted/unstuck — not on missing code. All 37 mocked contract tests green; code path is verified; recommend rerunning `--compare baseline:model=<genA> candidate:model=<genB> --judge <judge>` after LM Studio restart, then appending the W/L/T report here.
+---
+<!-- COMMENTS:END -->
 
 ## Final Summary
 

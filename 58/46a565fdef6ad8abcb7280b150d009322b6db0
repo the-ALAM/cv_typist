@@ -1,0 +1,40 @@
+.memory/domain.md
+  s_98218fc408eab5::t_f18b70e3cdcc7c 78
+  s_98218fc408eab5::t_b022fc7397cd6a 6-7
+.memory/project.md
+  s_98218fc408eab5::t_6f0a5d2a71c5af 6-7
+  s_98218fc408eab5::t_8f906d718d10e8 35-38
+  s_98218fc408eab5::t_12784240dff4ed 71-80
+  s_98218fc408eab5::t_c72ec954150fdc 92-95,97-98
+.memory/philosophy.md
+  s_98218fc408eab5::t_15888f8cd8d451 6-7
+  s_98218fc408eab5::t_3525fd1c5732a6 32-35
+.memory/roadmap.md
+  s_98218fc408eab5::t_7febea8ae9cca6 39-41,52-53,56-57
+  s_98218fc408eab5::t_36ba68c518610c 6-7
+  s_98218fc408eab5::t_511584783df268 16
+.memory/architecture.md
+  s_98218fc408eab5::t_4f2d28380bafb6 6-7
+  s_98218fc408eab5::t_869c3d6fa99f9d 142-151
+  s_98218fc408eab5::t_fac02de1a396fe 155-156,158,164,168
+  s_98218fc408eab5::t_8830444e211123 177-178,183,189-193,199,208-209,211
+.memory/index.md
+  s_98218fc408eab5::t_5679331f848a4b 6-7
+  s_98218fc408eab5::t_4e68b72a857194 24,27
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.0",
+  "base_commit_sha": "5846a565fdef6ad8abcb7280b150d009322b6db0",
+  "prompts": {},
+  "sessions": {
+    "s_98218fc408eab5": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_fa0ae7072ffeIKPBWaPePCnUBZ",
+        "model": "z-ai/glm-5.3-free"
+      },
+      "human_author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  }
+}

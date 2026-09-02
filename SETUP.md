@@ -212,6 +212,52 @@ Writes `documents/applications/<company>_<role>/` with `cv.pdf`,
   read by the user before execution; `tools/security_guards.py` flags undeclared
   network calls, file writes, and eval/exec to make violations loud.
 
+## 8. Upstream Updates
+
+CV Typist can be maintained as a personal fork without mixing framework releases
+with private customization. The intended workflow is:
+
+1. Fork the framework repository and clone your fork.
+2. Personalize your profile, writing rules, configuration, and templates.
+3. Preview an upstream tagged release with `check_upstream_updates.py`.
+4. Apply safe framework changes, review personalized conflicts, then commit the
+   resulting working-tree changes yourself.
+
+The script fetches tags from `origin` by default. If no tag is supplied, it lists
+the available tags and asks you to choose one. It never accepts a branch name.
+
+```bash
+# Fetch and list tagged releases, then choose one for a preview
+uv run python tools/check_upstream_updates.py --dry-run
+
+# Preview a specific tagged release from another configured remote
+uv run python tools/check_upstream_updates.py --upstream upstream --tag v2.0.0 --dry-run
+
+# Apply framework files and review each personalized conflict interactively
+uv run python tools/check_upstream_updates.py --upstream upstream --tag v2.0.0 --apply
+
+# Non-interactive apply: update framework files and keep local conflict versions
+uv run python tools/check_upstream_updates.py --upstream upstream --tag v2.0.0 --apply --yes
+```
+
+Personalized paths are `CLAUDE.md`, `skills/01-candidate-profile.md`,
+`skills/02-behavioral-profile.md`, `skills/03-writing-style.md`,
+`data/master.yaml`, `data/config.yaml`, `documents/`, `templates/`, `output/`,
+and `.env`. All of `templates/` is protected for safety. Other paths, including
+`src/`, `tests/`, `tools/`, core `skills/*.md`, `docs/`, `pyproject.toml`, and
+`run.py`, are framework files and can be updated automatically.
+
+Safety guarantees:
+
+- Preview is the default and writes nothing.
+- Apply requires a clean working tree.
+- Only annotated or lightweight tags are accepted, never branches.
+- Personalized files are never overwritten automatically. Taking the upstream
+  version requires an explicit interactive choice; `--yes` keeps local versions.
+- Manual merge writes a sibling `.rej` diff and leaves the local file unchanged.
+- The script never commits, pushes, rebases, checks out a branch, or rewrites
+  history. Inspect the result and create the commit yourself.
+
 ## Troubleshooting
 
 ### `pdftotext` not installed

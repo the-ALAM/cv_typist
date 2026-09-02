@@ -1,0 +1,14 @@
+"backlog/tasks/cvt-22.1 - Live-LM-Studio-quality-comparison-runner.md"
+  h_0e5a6b3101229c 7,82-87
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.0",
+  "base_commit_sha": "7aa4f4567926e3d0cc9e5b2d63c765fdfca2b357",
+  "prompts": {},
+  "humans": {
+    "h_0e5a6b3101229c": {
+      "author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  }
+}

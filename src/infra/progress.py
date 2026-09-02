@@ -25,11 +25,23 @@ from __future__ import annotations
 import logging
 import sys
 import time
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
-from typing import Any
+from typing import Any, TypedDict
 
 logger = logging.getLogger(__name__)
+
+
+class ProgressEvent(TypedDict):
+    """Transport-neutral progress notification emitted by ``PhaseTracker``."""
+
+    event: str
+    stage: str
+    elapsed_s: float
+    success: bool | None
+
+
+ProgressCallback = Callable[[ProgressEvent], None]
 
 # Characters that render well in most terminals
 _PHASE_DONE = "✓"
@@ -50,6 +62,7 @@ class PhaseTracker:
         verbose: bool = False,
         quiet: bool = False,
         model_name: str = "unknown",
+        callback: ProgressCallback | None = None,
     ) -> None:
         self._verbose = verbose
         self._quiet = quiet
@@ -59,6 +72,7 @@ class PhaseTracker:
         self._current_phase: str | None = None
         self._current_llm_start: float | None = None
         self._llm_call_count = 0
+        self._callback = callback
 
     # ── Phase tracking ──────────────────────────────────────────────────────
 
@@ -76,6 +90,7 @@ class PhaseTracker:
             sys.stderr.flush()
         self._current_phase = name
         phase_start = time.monotonic()
+        self._emit("stage_started", name, 0.0, None)
         ok = True
         try:
             yield
@@ -85,6 +100,7 @@ class PhaseTracker:
         finally:
             elapsed = time.monotonic() - phase_start
             self._phase_timings.append((name, elapsed, ok))
+            self._emit("stage_completed" if ok else "stage_failed", name, elapsed, ok)
             if not self._quiet:
                 if ok:
                     self._write(f"\r  {_PHASE_DONE} {name} — {elapsed:.1f}s\n")
@@ -98,6 +114,7 @@ class PhaseTracker:
         """Call before an LLM request to show a heartbeat."""
         self._llm_call_count += 1
         self._current_llm_start = time.monotonic()
+        self._emit("llm_started", self._current_phase or "LLM request", 0.0, None)
         if self._verbose and not self._quiet:
             label = "" if attempt == 1 else f" (attempt {attempt}/{max_retries + 1})"
             self._write(
@@ -109,6 +126,12 @@ class PhaseTracker:
         """Call after an LLM response to log timing."""
         elapsed = time.monotonic() - self._current_llm_start if self._current_llm_start else 0.0
         self._current_llm_start = None
+        self._emit(
+            "llm_completed" if success else "llm_failed",
+            self._current_phase or "LLM request",
+            elapsed,
+            success,
+        )
         if self._verbose and not self._quiet:
             if success:
                 self._write(f"    ✅ LLM responded in {elapsed:.1f}s\n")
@@ -219,3 +242,36 @@ class PhaseTracker:
         if self._quiet:
             return
         getattr(logger, level, logger.info)(msg)
+
+    def _emit(
+        self,
+        event: str,
+        stage: str,
+        elapsed_s: float,
+        success: bool | None,
+    ) -> None:
+        if self._callback is not None:
+            self._callback(
+                ProgressEvent(
+                    event=event,
+                    stage=stage,
+                    elapsed_s=round(elapsed_s, 3),
+                    success=success,
+                )
+            )
+
+
+def llm_error_hint(exc: BaseException, timeout_s: float | None = None) -> str | None:
+    """Return deterministic user guidance for wrapped provider failures."""
+    chain: list[BaseException] = []
+    current: BaseException | None = exc
+    while current is not None and current not in chain:
+        chain.append(current)
+        current = current.__cause__ or current.__context__
+    combined = " ".join(f"{type(item).__name__}: {item}" for item in chain).lower()
+    if "ratelimit" in combined or "rate limit" in combined or "429" in combined:
+        return "Provider limit hit; retry shortly with exponential backoff."
+    if "timeout" in combined or "timed out" in combined:
+        duration = f"; the operation took more than {timeout_s:g}s" if timeout_s else ""
+        return f"Check your API key, network, and provider status{duration}."
+    return None

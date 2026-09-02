@@ -13,6 +13,7 @@ Usage:
     uv run python -m src.entrypoints.cli ingest --input resume.pdf \
         --output data/master.yaml
 """
+# ruff: noqa: B008
 
 from __future__ import annotations
 
@@ -60,7 +61,7 @@ from ..infra.outcome import (
     record_outcome,
 )
 from ..infra.profile_editor import ProfileEditor
-from ..infra.progress import PhaseTracker
+from ..infra.progress import PhaseTracker, llm_error_hint
 from ..infra.renderer import Renderer
 from ..infra.style_verifier import verify_style
 from ..infra.template_registry import (
@@ -160,6 +161,18 @@ def _persist_run_package(
         return None
     typer.echo(f"📁 Run package saved to {run.run_dir}")
     return Path(run.run_dir)
+
+
+def _build_optimizer(llm, renderer: Renderer, verifier: PdfVerifier):
+    from ..infra.application_optimizer import ApplicationOptimizer
+    from ..infra.grounding import GroundingGuard
+
+    return ApplicationOptimizer(
+        llm=llm,
+        renderer=renderer,
+        verifier=verifier,
+        grounding_gate=GroundingGuard(llm=llm),
+    )
 
 
 def _print_review_summary(feedback) -> None:
@@ -806,6 +819,7 @@ def quick_apply(
     enhance_bullets: bool = typer.Option(False, help="Enhance bullet points for impact"),
     cover_letter: bool = typer.Option(False, help="Also generate a cover letter"),
     gap_report: bool = typer.Option(False, help="Generate gap analysis report"),
+    optimize: bool = typer.Option(False, "--optimize", help="Run adversarial optimization"),
     verbose: bool = typer.Option(
         False, "--verbose", "-v", help="Show detailed progress and LLM call logs"
     ),
@@ -856,6 +870,8 @@ def quick_apply(
         config_data = config_data.model_copy(update={"enhance_bullets": True})
     if cover_letter:
         config_data = config_data.model_copy(update={"generate_cover_letter": True})
+    if optimize:
+        config_data = config_data.model_copy(update={"optimization_level": "optimize"})
 
     # Generate output filename from timestamp
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -939,6 +955,10 @@ def quick_apply(
             bullet_enhancer=bullet_enhancer_agent,
             section_orderer=section_orderer,
             progress_tracker=tracker,
+            optimizer=None,
+        )
+        pipeline.attach_agents(
+            optimizer=_build_optimizer(pipeline.instrumented_llm, renderer, PdfVerifier())
         )
 
         with tempfile.TemporaryDirectory() as tmp:
@@ -981,7 +1001,9 @@ def quick_apply(
 
     except Exception as exc:
         # Fall back to non-AI path
-        typer.echo(f"⚠ LLM not available ({exc}), using non-AI path", err=True)
+        hint = llm_error_hint(exc, timeout)
+        detail = f" {hint}" if hint else ""
+        typer.echo(f"⚠ LLM not available ({exc}).{detail} Using non-AI path", err=True)
         from ..application.loop import HeuristicLoop
 
         sorted_experiences = sorted(master_data.experiences, key=lambda e: e.priority, reverse=True)
@@ -993,17 +1015,19 @@ def quick_apply(
             education=master_data.education,
         )
         loop = HeuristicLoop(renderer=renderer, progress_tracker=tracker if not quiet else None)
-        with tracker.phase("Fitting layout (heuristic loop)") if not quiet else _noop_ctx():
-            with tempfile.TemporaryDirectory() as tmp:
-                artifact = loop.run(content, config_data, Path(tmp))
-                # AC #7 (CVT-20): explicit degraded warning on the artifact so
-                # the run manifest records the fallback.
-                artifact = artifact.model_copy(
-                    update={
-                        "warnings": artifact.warnings
-                        + [f"Degraded run: LLM not available ({exc}), non-AI path used"]
-                    }
-                )
+        with (
+            tracker.phase("Fitting layout (heuristic loop)") if not quiet else _noop_ctx(),
+            tempfile.TemporaryDirectory() as tmp,
+        ):
+            artifact = loop.run(content, config_data, Path(tmp))
+            # AC #7 (CVT-20): explicit degraded warning on the artifact so
+            # the run manifest records the fallback.
+            artifact = artifact.model_copy(
+                update={
+                    "warnings": artifact.warnings
+                    + [f"Degraded run: LLM not available ({exc}), non-AI path used"]
+                }
+            )
         pdf_bytes = artifact.pdf_bytes
         page_count = artifact.final_page_count
         if artifact.warnings:
@@ -1062,6 +1086,7 @@ def generate(
         help="Custom API base URL (e.g., http://localhost:1234/v1 for LM Studio)",
     ),
     agentic: bool = typer.Option(False, help="Use AI-guided agentic loop"),
+    optimize: bool = typer.Option(False, "--optimize", help="Run adversarial optimization"),
     auto_template: bool = typer.Option(False, help="Auto-select template based on JD"),
     generate_summary: bool = typer.Option(False, help="Generate professional summary"),
     enhance_bullets: bool = typer.Option(False, help="Enhance bullet points for impact"),
@@ -1144,6 +1169,8 @@ def generate(
         config_data = config_data.model_copy(update={"enhance_bullets": True})
     if cover_letter:
         config_data = config_data.model_copy(update={"generate_cover_letter": True})
+    if optimize:
+        config_data = config_data.model_copy(update={"optimization_level": "optimize"})
 
     if verify_only:
         _run_verify_only(
@@ -1320,6 +1347,7 @@ def generate(
             section_orderer=section_orderer,
             reviewer=reviewer_agent,
             consolidated_drafter=consolidated_drafter,
+            optimizer=_build_optimizer(illm, renderer, verifier),
         )
 
         # Auto-select template if requested
@@ -1346,7 +1374,9 @@ def generate(
         except Exception as exc:
             # AC #7 (CVT-20): LLM failure → deterministic non-AI fallback with
             # an explicit degraded warning (recorded in the run manifest).
-            typer.echo(f"⚠ LLM path failed ({exc}), using non-AI fallback", err=True)
+            hint = llm_error_hint(exc, timeout)
+            detail = f" {hint}" if hint else ""
+            typer.echo(f"⚠ LLM path failed ({exc}).{detail} Using non-AI fallback", err=True)
             from ..application.loop import HeuristicLoop
 
             sorted_experiences = sorted(
@@ -1360,9 +1390,11 @@ def generate(
                 education=master_data.education,
             )
             loop = HeuristicLoop(renderer=renderer, progress_tracker=tracker if not quiet else None)
-            with tracker.phase("Fitting layout (heuristic loop)") if not quiet else _noop_ctx():
-                with tempfile.TemporaryDirectory() as tmp:
-                    artifact = loop.run(content, config_data, Path(tmp))
+            with (
+                tracker.phase("Fitting layout (heuristic loop)") if not quiet else _noop_ctx(),
+                tempfile.TemporaryDirectory() as tmp,
+            ):
+                artifact = loop.run(content, config_data, Path(tmp))
             artifact = artifact.model_copy(
                 update={
                     "warnings": artifact.warnings
@@ -1420,9 +1452,11 @@ def generate(
             progress_tracker=tracker if not quiet else None,
             verifier=verifier,
         )
-        with tracker.phase("Fitting layout (heuristic loop)") if not quiet else _noop_ctx():
-            with tempfile.TemporaryDirectory() as tmp:
-                artifact = loop.run(content, config_data, Path(tmp))
+        with (
+            tracker.phase("Fitting layout (heuristic loop)") if not quiet else _noop_ctx(),
+            tempfile.TemporaryDirectory() as tmp,
+        ):
+            artifact = loop.run(content, config_data, Path(tmp))
         pdf_bytes = artifact.pdf_bytes
         page_count = artifact.final_page_count
         if artifact.warnings:
@@ -1477,6 +1511,7 @@ def ingest(
     timeout: float = typer.Option(
         30.0, "--timeout", help="LLM call timeout in seconds (increase for slow local models)"
     ),
+    quiet: bool = typer.Option(False, "--quiet", "-q", help="Suppress progress output"),
 ) -> None:
     """Ingest a PDF or text file and generate a master experience YAML.
 
@@ -1485,16 +1520,16 @@ def ingest(
     from ..infra.ingestion import IngestionAgent, extract_text_from_pdf
     from ..infra.llm import LiteLLMClient
 
-    # Extract text
-    suffix = input_file.suffix.lower()
-    if suffix == ".pdf":
-        typer.echo(f"📄 Extracting text from PDF: {input_file}")
-        text = extract_text_from_pdf(str(input_file))
-    elif suffix in (".txt", ".md", ".text"):
-        text = input_file.read_text(encoding="utf-8")
-    else:
-        typer.echo(f"⚠ Unknown format {suffix}, treating as plain text", err=True)
-        text = input_file.read_text(encoding="utf-8")
+    tracker = PhaseTracker(quiet=quiet, model_name=model)
+    with tracker.phase("Extracting resume text"):
+        suffix = input_file.suffix.lower()
+        if suffix == ".pdf":
+            text = extract_text_from_pdf(str(input_file))
+        elif suffix in (".txt", ".md", ".text"):
+            text = input_file.read_text(encoding="utf-8")
+        else:
+            typer.echo(f"⚠ Unknown format {suffix}, treating as plain text", err=True)
+            text = input_file.read_text(encoding="utf-8")
 
     if not text.strip():
         typer.echo("❌ No text extracted from input file", err=True)
@@ -1508,15 +1543,24 @@ def ingest(
         env_var_name=env_var_name,
         api_base=api_base,
         timeout=timeout,
+        progress_tracker=tracker,
     )
     agent = IngestionAgent(llm=llm)
-    master = agent.ingest(text)
+    try:
+        with tracker.phase("Parsing candidate profile"):
+            master = agent.ingest(text)
+    except Exception as exc:
+        hint = llm_error_hint(exc, timeout)
+        typer.echo(f"❌ Ingestion failed: {hint or exc}", err=True)
+        raise typer.Exit(1) from exc
 
     # Write YAML envelope with document_ingest provenance
     from ..infra.master_yaml import build_ingest_envelope, save_master_envelope
 
-    envelope = build_ingest_envelope(master)
-    save_master_envelope(envelope, output)
+    with tracker.phase("Writing master profile"):
+        envelope = build_ingest_envelope(master)
+        save_master_envelope(envelope, output)
+    tracker.summary()
 
     typer.echo(
         f"✓ Generated master experience YAML ({len(master.experiences)} experiences, "
@@ -1560,7 +1604,7 @@ def edit_master(
             typer.echo(f"✓ Applied {len(ops)} operation(s) to {master}")
         except Exception as e:
             typer.echo(f"❌ Error: {e}", err=True)
-            raise typer.Exit(1)
+            raise typer.Exit(1) from e
     else:
         # Interactive mode
         typer.echo("🔧 Master Profile Editor")
@@ -1601,7 +1645,7 @@ def edit_master(
                 typer.echo(f"❌ Error: {e}", err=True)
             except Exception as e:
                 typer.echo(f"❌ Unexpected error: {e}", err=True)
-                raise typer.Exit(1)
+                raise typer.Exit(1) from e
 
 
 def _run_profile_command(editor: ProfileEditor, raw: str) -> list[str]:
@@ -2095,6 +2139,96 @@ setup_app = typer.Typer(
     no_args_is_help=True,
 )
 
+feedback_app = typer.Typer(
+    name="feedback",
+    help="Record candidate feedback against a generation run.",
+    invoke_without_command=True,
+)
+
+
+def _feedback_service(feedback_dir: Path, runs_dir: Path, master: Path):
+    from ..domain.services.master_profile_service import MasterProfileService
+    from ..evals.feedback import FeedbackService
+    from ..evals.storage import JsonlFeedbackStore
+
+    return FeedbackService(
+        store=JsonlFeedbackStore(feedback_dir=feedback_dir, runs_dir=runs_dir),
+        master_path=master,
+        profile_service=MasterProfileService(),
+    )
+
+
+@feedback_app.callback()
+def feedback_record(
+    ctx: typer.Context,
+    run_id: Annotated[str | None, typer.Option("--run-id")] = None,
+    outcome: Annotated[str | None, typer.Option("--outcome")] = None,
+    rating: Annotated[int | None, typer.Option("--rating", min=1, max=5)] = None,
+    note: Annotated[str, typer.Option("--note")] = "",
+    feedback_dir: Annotated[Path, typer.Option("--feedback-dir")] = Path("output/feedback"),
+    runs_dir: Annotated[Path, typer.Option("--runs-dir")] = Path("output/runs"),
+    master: Annotated[Path, typer.Option("--master")] = Path("data/master.yaml"),
+) -> None:
+    if ctx.invoked_subcommand is not None:
+        return
+    if run_id is None or outcome is None:
+        typer.echo("❌ --run-id and --outcome are required", err=True)
+        raise typer.Exit(2)
+
+    from ..domain.feedback import FeedbackEvent, FeedbackOutcome, FeedbackSource
+
+    normalized = "reported_error" if outcome == "error" else outcome
+    selected = FeedbackOutcome(normalized)
+    event = FeedbackEvent(
+        run_id=run_id,
+        outcome=selected,
+        rating=rating,
+        note=note,
+        source=FeedbackSource.CLI,
+        actor="candidate",
+    )
+    _feedback_service(feedback_dir, runs_dir, master).record_event(event)
+    typer.echo(f"✓ Recorded {selected.value} feedback for run {run_id}")
+
+
+@feedback_app.command("correct")
+def feedback_correct(
+    run_id: Annotated[str, typer.Option("--run-id")],
+    fact_path: Annotated[str, typer.Option("--fact-path")],
+    current_value: Annotated[str, typer.Option("--current")],
+    proposed_value: Annotated[str, typer.Option("--proposed")],
+    evidence: Annotated[str, typer.Option("--evidence")],
+    yes: Annotated[bool, typer.Option("--yes", help="Confirm the displayed correction")] = False,
+    feedback_dir: Annotated[Path, typer.Option("--feedback-dir")] = Path("output/feedback"),
+    runs_dir: Annotated[Path, typer.Option("--runs-dir")] = Path("output/runs"),
+    master: Annotated[Path, typer.Option("--master")] = Path("data/master.yaml"),
+) -> None:
+    from ..domain.feedback import CandidateCorrection, FeedbackSource
+    from ..evals.feedback import CorrectionDecision
+
+    service = _feedback_service(feedback_dir, runs_dir, master)
+    preview = service.preview_correction(
+        CandidateCorrection(
+            fact_path=fact_path,
+            current_value=current_value,
+            proposed_value=proposed_value,
+            evidence=evidence,
+        )
+    )
+    typer.echo("Correction preview:")
+    typer.echo(f"  Before: {preview.rendered_before}")
+    typer.echo(f"  After:  {preview.rendered_after}")
+    confirmed = yes or typer.confirm("Apply this correction to the master profile?")
+    decision = CorrectionDecision.CONFIRM if confirmed else CorrectionDecision.REJECT
+    service.record_correction(
+        run_id=run_id,
+        preview=preview,
+        decision=decision,
+        source=FeedbackSource.CLI,
+        actor="candidate",
+    )
+    typer.echo("✓ Correction applied" if confirmed else "✓ Correction rejected; master unchanged")
+
 
 @setup_app.command("calibration")
 def setup_calibration(
@@ -2156,6 +2290,7 @@ def _today() -> date:
 
 app.add_typer(outcome_app)
 app.add_typer(setup_app)
+app.add_typer(feedback_app)
 
 
 if __name__ == "__main__":

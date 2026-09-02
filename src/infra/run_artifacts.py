@@ -161,6 +161,24 @@ def render_cover_letter_md(artifact: GenerationArtifact) -> str:
     return "\n".join(lines)
 
 
+def _active_skill_versions() -> dict[str, str]:
+    """Active skill/prompt/config/code versions from the eval registry.
+
+    Lazy import: ``src.evals`` modules import this module, so the dependency
+    is resolved at call time. Failures (missing registry file, unreadable
+    data) degrade to an empty map — generation must never break on eval
+    bookkeeping.
+    """
+    try:
+        from ..evals.promotion import PromotionManager
+        from ..evals.versions import VersionRegistry
+
+        registry = VersionRegistry()
+        return PromotionManager(registry).current_active_versions()
+    except Exception:  # noqa: BLE001 — bookkeeping only; never block generation
+        return {}
+
+
 class RunArtifactWriter:
     """Shared artifact writer used by every generation entrypoint.
 
@@ -326,6 +344,7 @@ class RunArtifactWriter:
                 verification_summary=package.artifact.verification.model_dump(mode="json")
                 if package.artifact.verification is not None
                 else None,
+                skill_versions=_active_skill_versions(),
                 warnings=warnings,
                 errors=errors,
                 degradation=[

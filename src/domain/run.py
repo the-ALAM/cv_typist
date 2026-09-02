@@ -118,6 +118,7 @@ class GenerationRun(BaseModel):
     selected_source_ids: list[str] = Field(default_factory=list)
     experience_fact: dict[str, Any] | None = None
     verification_summary: dict[str, Any] | None = None
+    skill_versions: dict[str, str] = Field(default_factory=dict)
     warnings: list[str] = Field(default_factory=list)
     errors: list[str] = Field(default_factory=list)
     degradation: list[str] = Field(default_factory=list)

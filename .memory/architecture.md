@@ -3,8 +3,8 @@ name: architecture
 description: Hexagonal layered architecture, data flow, loop strategies, entry points
 metadata:
   type: project
-  updated: 2026-08-03
-  commit: c61c0ab
+  updated: 2026-09-02
+  commit: 0584a21
 ---
 
 # Architecture
@@ -139,20 +139,33 @@ evaluate  →  draft  →  reviewer  →  verify  →  outcome
 - **TemplateRegistry** (`infra/template_registry.py`): discovers `templates/*/manifest.toml`, mandatory test compile, active template overrides compile command in renderer.
 - **CoverLetterRenderer** (`infra/cover_letter.py`): Typst template at `templates/cover_letter/main.typ`, 1-page limit, language detection from JD, bullet font = body font.
 
+## Evaluation Flywheel (`src/evals/`) — CVT-22 family
+
+A quality subsystem beside the four layers: `evals/` imports domain + application + infra (same direction as entrypoints). `infra/run_artifacts.py` imports back into `evals.promotion` **lazily** (call time) to avoid an import cycle.
+
+- **Corpus + hard gates** (`corpus.py`, `models.py`, `runner.py`) — 20 synthetic profile-safe scenarios (example.com emails enforced at schema level); offline deterministic runner renders real Typst PDFs via HeuristicLoop and evaluates gates: timeline, grounding, style, pdf_verification, artifact manifest. Never reads `data/master.yaml` (path guard). `evalgate` pytest marker runs in CI; `lmstudio_live` is opt-in.
+- **Live comparison** (`live_runner.py`, `live_models.py`, `judge.py`, `report.py`) — smoke + two-variant compare via `LiteLLMClient`; telemetry per call (provider, model, prompt sha256, latency, retries); blinded pairwise judging (randomized sides, model identity hidden from judge prompt, every rubric verdict must cite artifact evidence); `assert_distinct_judge` forbids same-model generator+judge for promotion decisions.
+- **Feedback** (`feedback.py`, `storage.py`, `domain/feedback.py`) — immutable append-only JSONL at `output/feedback/` (gitignored, fcntl-locked); candidate corrections flow preview → explicit confirm → `MasterProfileService` → `data/master.yaml` with `user_confirmed` provenance + audit linkage; system-quality events are a separate frozen type that structurally cannot carry corrections.
+- **Learning / promotion / rollback** (`learning.py`, `promotion.py`, `versions.py`) — 10-category failure classification → clusters (≥2 occurrences, cited run IDs) → immutable proposals → shadow evaluation (isolated output, never touches production prompts/skills/config) → human-gated promotion (hard gates + aggregate W/L/T gain + protected-scenario tolerance + explicit approval token) → durable intent + interrupted-promotion detection → idempotent rollback. Active versions are recorded in every generation manifest (`GenerationRun.skill_versions`).
+- **Optimizer (CVT-25)** — `Pipeline.run` accepts `optimization_level` (`standard` default | `optimize`); optimize runs AFTER the standard draft+review completes: critic → defender (cannot emit edits, model-level `extra="forbid"`) → reviser (unique-match patches only) → grounding/style/PDF gates per candidate → best **verified** draft retained (not last iteration). Failure/timeout/invalid output always preserves the standard draft and records degradation. Budgets: 2 iterations / 120s default, configurable.
+
 ## Entry Points
 
 ### CLI (`entrypoints/cli.py`)
-- `cv-typist` command with `--master`, `--config`, `--jd`, `--model`, `--agentic` flags
-- `ingest` subcommand for resume parsing
+- `cv-typist` command with `--master`, `--config`, `--jd`, `--model`, `--agentic`, `--optimize` flags
+- `ingest` subcommand for resume parsing (with progress output)
 - `generate` subcommand combining all Phase 5 features
+- `feedback` + `feedback correct` — record outcomes/ratings/corrections against run IDs; corrections show preview + explicit confirmation
 
 ### API (`entrypoints/api.py`)
 - `POST /generate` — synchronous PDF generation
 - `POST /tailor` — async background generation
 - `GET /status/{job_id}` — check async job status
+- `GET /events/{job_id}` — **SSE** progress streaming (replayable event history + live queue, heartbeats, terminal closure; CVT-3)
 - `GET /history` — paginated generation history
 - `GET /preview` — returns 501 (deferred)
 - `POST /ingest`, `/parse-jd`, `/cover-letter`, `/gap-analysis`
+- Requests accept `optimization_level: standard|optimize` (shared contract)
 
 ## Repo structure
 
@@ -161,20 +174,29 @@ cv_typist/
 ├── .memory/                  ← Knowledge bundle (this directory)
 ├── src/
 │   ├── domain/               ← Pure models, no dependencies
+│   │   ├── optimization.py   # Frozen optimizer contracts (CVT-25)
+│   │   └── feedback.py       # Immutable feedback events (CVT-22.2)
 │   ├── application/          ← Ports, loops, pipeline
 │   ├── infra/                ← Renderer, LLM, cache, 13 agents
 │   │   ├── job_evaluator.py  # Eligibility gate + fit scoring
 │   │   ├── application_reviewer.py  # Drafter→reviewer pass
+│   │   ├── application_optimizer.py # Critic/defender/reviser (CVT-25)
 │   │   ├── verifier.py   # ATS text-layer + style verification
 │   │   ├── style_verifier.py     # Deterministic writing-style checks
 │   │   ├── template_registry.py  # Template manifest registry
 │   │   ├── application_tracker.py # Application archive + CSV ledger
 │   │   └── cover_letter.py       # CoverLetterAgent + CoverLetterRenderer
+│   ├── evals/                ← Evaluation flywheel (CVT-22 family)
+│   │   ├── corpus.py, models.py, runner.py   # 20-scenario corpus + hard gates
+│   │   ├── live_runner.py, judge.py, report.py  # Live compare + blinded judging
+│   │   ├── feedback.py, storage.py           # Feedback service + JSONL store
+│   │   └── learning.py, promotion.py, versions.py  # Proposals, gates, rollback
 │   └── entrypoints/          ← Thin wrappers (CLI, API, Telegram bot)
 ├── skills/                   ← Externalized prompts + generated profile view
 │   ├── 01-candidate-profile.md  # Generated read-only view from data/master.yaml
 │   ├── 02-behavioral-profile.md
 │   ├── 03-writing-style.md
+│   ├── application_optimizer.md  # Optimizer skill contract (CVT-25)
 │   ├── job_evaluation.md
 │   ├── application_reviewer.md
 │   └── cover_letter.md
@@ -183,9 +205,10 @@ cv_typist/
 │   ├── cover_letter/         # Typst cover-letter template
 │   └── <name>/               # Registered templates (add-template)
 ├── documents/                ← Application archives + job_search_tracker.csv (outcome)
-├── tests/                    ← 640+ tests across domain/app/infra/e2e
+├── tests/                    ← 957 tests across domain/app/infra/evals/integration/e2e
+├── tools/                    ← security_guards.py, check_upstream_updates.py (CVT-37)
 ├── data/                     ← Example master YAML + config
-├── output/                   ← Generated PDFs, cache, history
+├── output/                   ← Generated PDFs, cache, history, evals, feedback (gitignored)
 └── docs/                     ← Status, architecture, phase docs
 ```
 

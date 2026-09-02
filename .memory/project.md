@@ -3,8 +3,8 @@ name: project
 description: Current state, open issues, key files — update every session with meaningful changes
 metadata:
   type: project
-  updated: 2026-08-03
-  commit: c61c0ab
+  updated: 2026-09-02
+  commit: 0584a21
 ---
 
 # Project
@@ -32,7 +32,10 @@ metadata:
 | **Phase 7 (Integration) — Application Tracker + /outcome** | ✅ Complete (CVT-32) |
 | **Phase 8 (Integration) — Security Model** | ✅ Complete (CVT-33) |
 | **Phase 10 (Integration) — Cover Letter (Typst)** | ✅ Complete (CVT-35) |
-| Tests passing | ✅ 640 tests |
+| **Eval Flywheel — CVT-22 parent (corpus, live compare, feedback, learning/promotion)** | ✅ Complete (CVT-22.1–22.4 + CVT-25) |
+| **CVT-3 — Progress feedback (CLI bars, SSE, error hints)** | ✅ Complete |
+| **CVT-37 — Upstream update preview** | ✅ Complete |
+| Tests passing | ✅ 957 tests |
 | .memory/ knowledge bundle | ✅ Updated |
 
 ## Key files
@@ -65,7 +68,16 @@ metadata:
 | `src/infra/grounding.py` | GroundingGuard — hallucination detection |
 | `src/infra/cache.py` | ContentCache — file-based JSON cache |
 | `src/infra/loader.py` | MasterExperience loader (YAML + MD profile) |
-| `src/entrypoints/cli.py` | CLI with typer (evaluate, review, cover-letter, outcome, template, profile-edit) |
+| `src/evals/` | Evaluation flywheel subsystem (see below) |
+| `src/evals/corpus.py` + `models.py` | 20 synthetic profile-safe scenarios + typed schema (CVT-22.4/22.1) |
+| `src/evals/runner.py` | Deterministic hard-gate runner (offline, no LLM) |
+| `src/evals/live_runner.py` + `judge.py` | Live LM Studio smoke/compare + blinded pairwise judge |
+| `src/evals/feedback.py` + `storage.py` | FeedbackService + append-only JSONL store (gitignored) |
+| `src/evals/learning.py` + `promotion.py` + `versions.py` | Failure clustering, proposals, human-gated promotion, rollback registry |
+| `src/infra/application_optimizer.py` | Critic/defender/reviser optimizer (CVT-25, `--optimize`) |
+| `src/domain/optimization.py` + `feedback.py` | Frozen optimizer + feedback domain models |
+| `tools/check_upstream_updates.py` | Tag-only upstream update preview + safe merge (CVT-37) |
+| `src/entrypoints/cli.py` | CLI with typer (evaluate, review, cover-letter, outcome, template, profile-edit, feedback, --optimize) |
 | `src/entrypoints/api.py` | FastAPI with 13+ endpoints |
 | `skills/*.md` | Externalized agent prompts + candidate profile (10+ files) |
 | `templates/resume.typ.j2` | Typst template with `\| te` escaping |
@@ -77,18 +89,13 @@ metadata:
 
 ## Open issues
 
-- `.memory/` integration is new — needs hooks (session-canary, memory-reminder)
-- Multi-provider LLM support beyond OpenAI (OpenRouter, Anthropic)
-- Web UI / real-time preview (GET /preview returns 501)
-- Enhanced error handling and progress feedback for long operations
+- `.memory/` integration is new — needs hooks (session-canary, memory-reminder); session-canary.sh does not exist yet
+- Web UI / real-time preview (CVT-2 parked; GET /preview returns 501)
+- **Deferred: live LM Studio pairwise comparison** — host wedged (24GB; gpt-oss-20b/qwen3.8/qwen3.6 frozen, only qwen3-14b responds). Retry procedure + one-model-at-a-time constraint recorded in CVT-22.1 notes. Not a blocker — code verified via 37 mocked tests
+- **Parked backlog:** CVT-2 (Web UI), CVT-4 (LLM caching), CVT-34 (Phase 9 Behavioral Profile), CVT-36 (Phase 11 Salary), CVT-5 (PDF preview)
 - Template marketplace / plugin architecture (speculative)
-- Performance and caching improvements
-- **Phase 9 (Integration) — Behavioral Profile Skill** (CVT-34) — PI/DISC, energizing/draining tasks, feeds evaluation tone check
-- **Phase 11 (Integration) — Salary Benchmarking** (CVT-36) — optional, BYO data
-- **Phase 12 (Integration) — Upstream Update Preview** (CVT-37) — check_upstream_updates.py
-- **CVT-21 Grounding Guard: Strengthen LLM Output Validation**
-- **CVT-22 Golden Dataset & Regression Tests**
-- **CVT-18/20/23/24 Telegram/CLI parity, fast-path endpoints, output folders**
+- Performance and caching improvements (CVT-4)
+- 54 pre-existing ruff errors in `src/domain/actions.py`, `models.py`, entrypoints (B008 etc.) — untouched, predate this work
 
 ## Environment Variables
 

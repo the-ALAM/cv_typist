@@ -3,8 +3,8 @@ name: domain
 description: Domain-specific rules, failure patterns, and invariants for CV tailoring
 metadata:
   type: project
-  updated: 2026-07-19
-  commit: initial
+  updated: 2026-09-02
+  commit: 0584a21
 ---
 
 # Domain
@@ -75,6 +75,7 @@ The `te` filter escapes `\`, `"`, `#` for Typst. Skipping it causes:
 - `application/loop.py` MUST NOT import from `infra/` (enforced by `tests/application/` import tests)
 - `domain/` MUST NOT import from `src.*` at all (pure layer)
 - `application/ports.py` defines protocol abstractions — the only `application/` types that `infra/` may depend on
+- `src/evals/` sits beside the four layers: it imports domain/application/infra like `entrypoints/` does. The one back-edge — `infra/run_artifacts.py` → `evals.promotion` (for `skill_versions` in manifests) — is a LAZY call-time import to avoid the module cycle (`evals.runner` → `infra.run_artifacts`). It degrades to `{}` on any failure; generation must never break on eval bookkeeping.
 
 ## Exception Hierarchy
 

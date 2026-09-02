@@ -1,0 +1,37 @@
+src/evals/report.py
+  s_7a86e0144384ff::t_ef69c3344a1b7c 9,13-16,147-212
+tests/evals/test_learning.py
+  s_7a86e0144384ff::t_42be5fd5227c4c 1-84,97-108
+  s_7a86e0144384ff::t_138f6f58ecaa0c 85-96
+src/evals/promotion.py
+  s_7a86e0144384ff::t_ead574a0325b6f 1-191
+tests/evals/test_promotion.py
+  s_7a86e0144384ff::t_9cceed27c8e40f 96-98,102-109
+  s_7a86e0144384ff::t_ef69c3344a1b7c 18,168-183
+  s_7a86e0144384ff::t_c5be0c7fc924e9 1-17,19-95,99-101,110-167
+src/evals/learning.py
+  s_7a86e0144384ff::t_2b669357fc006b 1-89,91-92,94-202
+  s_7a86e0144384ff::t_138f6f58ecaa0c 90,93
+src/evals/versions.py
+  s_7a86e0144384ff::t_ead574a0325b6f 1,3-104,110-112,116-121,125-172,180-192,196-212,220-273,282-300,302-320
+  s_7a86e0144384ff::t_c0a1d5af0c515f 2
+  s_7a86e0144384ff::t_494cb4f5224ce7 105-109,113-115,122-124,173-179,193-195,213-219
+  s_7a86e0144384ff::t_9cceed27c8e40f 274-281
+  s_7a86e0144384ff::t_c4917df773a5ea 301
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.0",
+  "base_commit_sha": "bfbd72e4470d4d0e49f94b14ae9bea15525f98f5",
+  "prompts": {},
+  "sessions": {
+    "s_7a86e0144384ff": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_f9ffc73c0ffe9wIxBxdm0GcoWx",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  }
+}

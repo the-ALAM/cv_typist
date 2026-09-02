@@ -1,0 +1,35 @@
+SETUP.md
+  s_13e67a2cd9df83::t_42ba21ac185d5f 215-260,284
+tools/check_upstream_updates.py
+  s_13e67a2cd9df83::t_16af04e67a1dcc 1-18,22-24,26-29,31-59,61-118,123-185,187-269,271-305
+  s_13e67a2cd9df83::t_0b9f2b09603652 30
+  s_13e67a2cd9df83::t_9db239fb354fe1 19-21,25,60,119-122,186,270
+"backlog/tasks/cvt-37 - Phase-12-Upstream-Update-Preview-Safe-Merge-Workflow.md"
+  s_98218fc408eab5::t_c6fc5bb24b9ecf 4-6,8,28-34,36-57
+tests/unit/test_check_upstream_updates.py
+  s_13e67a2cd9df83::t_f96e1e47e0e6f7 1-168
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.0",
+  "base_commit_sha": "84deec1831f25b93c8f37d434b10de8b6281bddb",
+  "prompts": {},
+  "sessions": {
+    "s_13e67a2cd9df83": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_fa09855e4ffegedCarjU3fVtG0",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "the_alam <dev.alameldeen@gmail.com>"
+    },
+    "s_98218fc408eab5": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_fa0ae7072ffeIKPBWaPePCnUBZ",
+        "model": "z-ai/glm-5.3-free"
+      },
+      "human_author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  }
+}

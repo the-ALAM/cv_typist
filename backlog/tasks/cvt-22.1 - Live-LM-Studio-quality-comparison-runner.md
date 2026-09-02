@@ -4,7 +4,7 @@ title: Live LM Studio quality comparison runner
 status: Done
 assignee: []
 created_date: '2026-08-31 20:46'
-updated_date: '2026-09-02 02:45'
+updated_date: '2026-09-02 02:50'
 labels:
   - evaluation
   - lmstudio
@@ -78,6 +78,12 @@ Verification: owned eval surface passed 37 tests; Ruff passed all owned changed 
 created: 2026-09-02 02:45
 ---
 Orchestrator live-run verification (2026-09-02): after wave-1 agents finished, retried the live 2-scenario comparison with gpt-oss-20b/qwen3.6-27b-mlx generators — still hung. Direct LM Studio probes: qwen3-14b-mlx responds normally; gpt-oss-20b, glm-4.7-flash, qwen3.6-27b-mlx, qwen3.8-27b-mlx inference hangs (wedged queue from 4 parallel agent runs). A valid pairwise comparison needs 2 distinct responsive models (AC#5 forbids same-model judge+generator), so live evidence remains blocked on LM Studio being restarted/unstuck — not on missing code. All 37 mocked contract tests green; code path is verified; recommend rerunning `--compare baseline:model=<genA> candidate:model=<genB> --judge <judge>` after LM Studio restart, then appending the W/L/T report here.
+---
+
+author: orchestrator
+created: 2026-09-02 02:50
+---
+OPERATIONAL CONSTRAINT (user, 2026-09-02): LM Studio host has 24GB — load ONE model at a time, never request multiple models concurrently. Test models: gpt-oss or qwen3 / qwen3.8 / qwen3.6 family only. A frozen/unresponsive model must NOT block the pipeline — defer and retry later. Deferred-retry procedure: (1) restart LM Studio (or unload all models) to clear the wedged queue, (2) verify one model responds via a trivial completion, (3) run live evals strictly single-model-at-a-time — prefer sequential smoke runs (smoke baseline → persist artifacts → smoke candidate → judge pass) over one multi-model compare process, since concurrent variant requests force model swapping. Note: the compare CLI works but fires interleaved requests to 2 generator models + judge; on this host use it only with small scenarios after confirming the server swaps cleanly, or extend live_runner with an artifacts-based judge-only mode.
 ---
 <!-- COMMENTS:END -->
 

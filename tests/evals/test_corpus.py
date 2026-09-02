@@ -31,14 +31,30 @@ def _valid_dict() -> dict:
 
 
 class TestCorpusSchema:
-    def test_corpus_has_twelve_profile_safe_scenarios(self) -> None:
+    def test_corpus_has_twenty_profile_safe_scenarios(self) -> None:
         scenarios = corpus()
-        assert len(scenarios) == 12
+        assert len(scenarios) == 20
         for s in scenarios:
             assert s.schema_version == SCHEMA_VERSION
             # Profile-safety: every personal email is synthetic.
             if s.master.personal and s.master.personal.email:
                 assert "example.com" in s.master.personal.email
+
+    def test_expansion_covers_quality_plan_cases(self) -> None:
+        scenarios = {scenario.id: scenario for scenario in corpus()}
+        expected = {
+            "two-page-configuration",
+            "cover-letter-output",
+            "summary-generation",
+            "mid-level-role",
+            "career-pivot",
+            "sparse-employment-gap",
+            "template-variation",
+            "keyword-required-preferred-edge",
+        }
+        assert expected <= scenarios.keys()
+        assert scenarios["two-page-configuration"].max_pages == 2
+        assert all(scenario.expectations for scenario in scenarios.values())
 
     def test_every_gate_category_is_exercised(self) -> None:
         scenarios = corpus()

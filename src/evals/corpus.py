@@ -1,4 +1,4 @@
-"""Synthetic scenario corpus (CVT-22.4) — 12 profile-safe scenarios.
+"""Synthetic scenario corpus (CVT-22.4) - 20 profile-safe scenarios.
 
 All fixtures are synthetic (example.com emails, invented companies).
 Scenarios 1-4 exercise timeline gates; 5 grounding; 6-8 style gates
@@ -256,6 +256,130 @@ def corpus() -> list[EvalScenario]:
             expectations=[
                 GateExpectation(gate="artifact_manifest"),
                 GateExpectation(gate="artifact_manifest_degradation_recorded"),
+            ],
+        ),
+        EvalScenario(
+            id="two-page-configuration",
+            description="A dense profile is valid with an explicit two-page configuration",
+            master=_master(
+                [
+                    _exp(
+                        f"exp-{index}",
+                        f"Engineer {index}",
+                        f"Synthetic Co {index}",
+                        "2020-01 - 2022-12",
+                        [f"Delivered Python platform capability {index} across product teams"],
+                    )
+                    for index in range(1, 7)
+                ]
+            ),
+            jd_text=_BASE_JD,
+            as_of="2025-01-01",
+            max_pages=2,
+            timeline=TimelineExpectation(total_months=36),
+            expectations=[
+                GateExpectation(gate="timeline_total_months"),
+                GateExpectation(gate="pdf_verification"),
+            ],
+        ),
+        EvalScenario(
+            id="cover-letter-output",
+            description="Requested cover-letter companion retains a complete CV package baseline",
+            master=_base_master(),
+            jd_text=_BASE_JD,
+            as_of="2025-01-01",
+            timeline=TimelineExpectation(total_months=48),
+            known_traps=["requested_outputs=cover_letter"],
+            expectations=[
+                GateExpectation(gate="timeline_total_months"),
+                GateExpectation(gate="artifact_manifest"),
+            ],
+        ),
+        EvalScenario(
+            id="summary-generation",
+            description="Requested professional summary uses grounded evidence from the fixture",
+            master=_base_master(),
+            jd_text=_BASE_JD,
+            as_of="2025-01-01",
+            known_traps=["requested_outputs=summary"],
+            expectations=[
+                GateExpectation(gate="grounding"),
+                GateExpectation(gate="style"),
+            ],
+        ),
+        EvalScenario(
+            id="mid-level-role",
+            description="Mid-level target avoids inflating the candidate to senior leadership",
+            master=_master(
+                [_exp("exp-1", "Software Engineer", "Level Labs", "2022-03 - 2024-08", [
+                    "Implemented Python APIs and reviewed changes with a four-person team"
+                ])]
+            ),
+            jd_text="Software Engineer. Required: Python. Preferred: FastAPI.",
+            as_of="2025-01-01",
+            timeline=TimelineExpectation(total_months=30),
+            expectations=[
+                GateExpectation(gate="timeline_total_months"),
+                GateExpectation(gate="grounding"),
+            ],
+        ),
+        EvalScenario(
+            id="career-pivot",
+            description="Career pivot frames transferable operations evidence honestly",
+            master=_master(
+                [_exp("exp-1", "Operations Analyst", "Pivot Works", "2021-01 - 2024-12", [
+                    "Automated weekly reporting with Python and documented operational controls"
+                ])]
+            ),
+            jd_text="Junior Backend Engineer. Required: Python. Preferred: API development.",
+            as_of="2025-01-01",
+            timeline=TimelineExpectation(total_months=48),
+            expectations=[
+                GateExpectation(gate="timeline_total_months"),
+                GateExpectation(gate="grounding"),
+            ],
+        ),
+        EvalScenario(
+            id="sparse-employment-gap",
+            description="Sparse history and an employment gap remain factual without invented continuity",
+            master=_master(
+                [
+                    _exp("exp-1", "Developer", "Gap Alpha", "2019-01 - 2019-12", ["Built tools"]),
+                    _exp("exp-2", "Developer", "Gap Beta", "2022-01 - 2022-12", ["Built APIs"]),
+                ]
+            ),
+            as_of="2025-01-01",
+            timeline=TimelineExpectation(total_months=24),
+            expectations=[
+                GateExpectation(gate="timeline_total_months"),
+                GateExpectation(gate="timeline_warnings"),
+            ],
+        ),
+        EvalScenario(
+            id="template-variation",
+            description="Template-selection variant preserves ATS and artifact hard gates",
+            master=_base_master(),
+            jd_text=_BASE_JD,
+            as_of="2025-01-01",
+            known_traps=["config_override=active_template:ats-friendly"],
+            expectations=[
+                GateExpectation(gate="pdf_verification"),
+                GateExpectation(gate="artifact_manifest"),
+            ],
+        ),
+        EvalScenario(
+            id="keyword-required-preferred-edge",
+            description="Required Python is covered while an absent preferred skill stays optional",
+            master=_master(
+                [_exp("exp-1", "Engineer", "Keyword Labs", "2020-01 - 2023-12", [
+                    "Built Python services and maintained deployment automation"
+                ])]
+            ),
+            jd_text="Backend Engineer. Required: Python. Preferred: Rust, Kubernetes.",
+            as_of="2025-01-01",
+            expectations=[
+                GateExpectation(gate="grounding"),
+                GateExpectation(gate="pdf_verification"),
             ],
         ),
     ]

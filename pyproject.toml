@@ -37,6 +37,7 @@ markers = [
     "e2e: end-to-end phase gate tests",
     "benchmark: performance benchmarks (CVT-38 AC #5); run explicitly with -m benchmark; deselected in normal CI",
     "evalgate: deterministic evaluation-corpus hard gates (CVT-22.4); runs in normal CI, offline",
+    "lmstudio_live: opt-in tests requiring a running local LM Studio server",
 ]
 
 [tool.ruff]

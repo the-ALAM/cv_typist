@@ -1,0 +1,55 @@
+src/domain/optimization.py
+  s_df319d584c0201::t_74976ce6989309 154
+  s_df319d584c0201::t_cd0770f4457685 155
+  s_df319d584c0201::t_9b4967342c221c 1-153,156-182
+tests/infra/test_application_optimizer.py
+  s_df319d584c0201::t_775f6b24b56c11 275
+  s_df319d584c0201::t_1b5d7307b146ab 1-274
+src/application/ports.py
+  s_df319d584c0201::t_9b4967342c221c 28-35,295-307
+  s_98218fc408eab5::t_8a893018cecaae 308-310
+skills/application_optimizer.md
+  s_df319d584c0201::t_9b4967342c221c 1-65
+src/domain/application.py
+  s_df319d584c0201::t_9b4967342c221c 65-69
+src/application/pipeline.py
+  s_df319d584c0201::t_775f6b24b56c11 841-849,858-864,887
+  s_df319d584c0201::t_96db5ed6dde62e 33-41,45,467,488,511,840,850-857,865-886,888-925,960
+tests/application/test_optimization_flow.py
+  s_df319d584c0201::t_1b5d7307b146ab 1-119
+src/infra/application_optimizer.py
+  s_df319d584c0201::t_e4d1226361aeab 128-131
+  s_df319d584c0201::t_4a160df219b638 263
+  s_df319d584c0201::t_0b45d68046b361 1-7,9,11-15,17-26,28-34,37-46,48-80,82-110,112-115,119-127,132-152,160-182,184-201,203-262,264-374,376-390,392-394,396-405,407-438,440-441,443-453,455-460,462-473
+  s_df319d584c0201::t_cd0770f4457685 16,47,81,116-118,153-159,202,375,391,395,406,454,461
+  s_df319d584c0201::t_775f6b24b56c11 183,439,442
+  s_df319d584c0201::t_b28517ed81cd8f 36,111
+  s_98218fc408eab5::t_06ad07ecd3106e 8,10,27
+  s_df319d584c0201::t_9f1d3322ee7087 35
+"backlog/tasks/cvt-25 - GAN-Optimization-Agent-Optional-Skill.md"
+  s_98218fc408eab5::t_c4870c8d6d2402 4-6,8,34,36,54-63,65,95-96,102,104-119
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.0",
+  "base_commit_sha": "937eada291c82eb489fa41b9d46118e227c9267e",
+  "prompts": {},
+  "sessions": {
+    "s_98218fc408eab5": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_fa0ae7072ffeIKPBWaPePCnUBZ",
+        "model": "z-ai/glm-5.3-free"
+      },
+      "human_author": "the_alam <dev.alameldeen@gmail.com>"
+    },
+    "s_df319d584c0201": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_fa09a045fffeGxBZ6IFk3cBkEj",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  }
+}

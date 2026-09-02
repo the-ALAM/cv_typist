@@ -1,0 +1,22 @@
+src/domain/run.py
+  s_98218fc408eab5::t_4a3a7b24ceda56 121
+src/infra/run_artifacts.py
+  s_98218fc408eab5::t_9233a6f05330b2 164-181
+  s_98218fc408eab5::t_39dfc4a3873215 347
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.0",
+  "base_commit_sha": "772fe5c9fcc6ad1d8694d9b0673b2a75b9d2f405",
+  "prompts": {},
+  "sessions": {
+    "s_98218fc408eab5": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_fa0ae7072ffeIKPBWaPePCnUBZ",
+        "model": "z-ai/glm-5.3-free"
+      },
+      "human_author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  }
+}

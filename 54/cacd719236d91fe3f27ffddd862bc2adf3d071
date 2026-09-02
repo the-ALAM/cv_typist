@@ -1,0 +1,60 @@
+tests/evals/test_corpus.py
+  s_725d2e483b6067::t_144d4b8125bcb6 34,36,43-57
+  s_98218fc408eab5::t_5f495285ea5696 58
+src/evals/corpus.py
+  s_725d2e483b6067::t_9172868aded183 1,261-384
+src/evals/live_models.py
+  s_725d2e483b6067::t_956ab19ab7a573 1-97
+src/evals/judge.py
+  s_725d2e483b6067::t_956ab19ab7a573 1-112
+tests/evals/test_live_runner.py
+  s_725d2e483b6067::t_6474643b36b243 39-43,67-71
+  s_df319d584c0201::t_bfc0e99dd5a4e0 6,22-29,52-63
+  s_725d2e483b6067::t_144d4b8125bcb6 1-5,7-21,30-38,44-51,64-66,72-80
+src/evals/live_runner.py
+  s_df319d584c0201::t_bfc0e99dd5a4e0 16,142-150,159,183
+  s_725d2e483b6067::t_6474643b36b243 18,30,56,77-82,85-88,162-163,173-175
+  s_725d2e483b6067::t_2ad7d0f042409f 1-15,17,19-29,31-55,57-76,83-84,89-141,151-158,160-161,164-172,176-182,184-223
+tests/evals/test_runner.py
+  s_725d2e483b6067::t_6474643b36b243 37,127
+src/evals/report.py
+  s_725d2e483b6067::t_2ad7d0f042409f 1-142
+pyproject.toml
+  s_725d2e483b6067::t_2ad7d0f042409f 40
+tests/evals/test_judge.py
+  s_725d2e483b6067::t_144d4b8125bcb6 1-77
+"backlog/tasks/cvt-22.1 - Live-LM-Studio-quality-comparison-runner.md"
+  s_98218fc408eab5::t_c6fc5bb24b9ecf 4,7,22-23,27-28,31,47-53,59-65,67,69-81
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.0",
+  "base_commit_sha": "54cacd719236d91fe3f27ffddd862bc2adf3d071",
+  "prompts": {},
+  "sessions": {
+    "s_725d2e483b6067": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_fa09aab76ffe4MqKF6E27XUN4o",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "the_alam <dev.alameldeen@gmail.com>"
+    },
+    "s_98218fc408eab5": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_fa0ae7072ffeIKPBWaPePCnUBZ",
+        "model": "z-ai/glm-5.3-free"
+      },
+      "human_author": "the_alam <dev.alameldeen@gmail.com>"
+    },
+    "s_df319d584c0201": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_fa09a045fffeGxBZ6IFk3cBkEj",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  }
+}

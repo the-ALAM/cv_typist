@@ -1,0 +1,51 @@
+tests/evals/test_feedback.py
+  s_443fb9c5c46255::t_b7ce36414f8603 92-93,95-108
+  s_443fb9c5c46255::t_419a6e9458b89d 74,94,174
+  s_443fb9c5c46255::t_37e738e0986198 1-73,75-91,109-173,175-194
+src/domain/services/master_profile_service.py
+  s_443fb9c5c46255::t_cc88fbf4db03c0 6,9,14-15,86-124,126-141,143-159,161-164
+  s_443fb9c5c46255::t_66c0492d3f2278 125,142,160
+  s_98218fc408eab5::t_dbb33ead8a3595 165
+tests/integration/test_candidate_feedback.py
+  s_443fb9c5c46255::t_66c0492d3f2278 59,81-82
+  s_443fb9c5c46255::t_37e738e0986198 1-58,60-80,83-123
+src/evals/feedback.py
+  s_443fb9c5c46255::t_fedfa726bf7ab7 52-53
+  s_443fb9c5c46255::t_cc88fbf4db03c0 1-51,54-103
+src/evals/storage.py
+  s_443fb9c5c46255::t_db2651f7f80da6 61-69
+  s_443fb9c5c46255::t_cc88fbf4db03c0 1-60,70-132
+.gitignore
+  s_443fb9c5c46255::t_68c208df64d9a6 47
+src/domain/feedback.py
+  s_443fb9c5c46255::t_cc88fbf4db03c0 1-7,9-10,12,14-87,100-159
+  s_443fb9c5c46255::t_d7629cf8b0af9e 88-99
+  s_443fb9c5c46255::t_cd5ccc0f637d23 11
+  s_443fb9c5c46255::t_dcf34f55903e40 8,13
+"backlog/tasks/cvt-22.2 - Immutable-user-feedback-and-candidate-memory.md"
+  s_98218fc408eab5::t_4a1aaadf88040d 4-6,8,43-44,46-49,68-89
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.0",
+  "base_commit_sha": "9643c7b8dce1017d9e161d625fb4bbf3ede9cf39",
+  "prompts": {},
+  "sessions": {
+    "s_443fb9c5c46255": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_fa0987158ffe1fvA310a8CxZ6o",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "the_alam <dev.alameldeen@gmail.com>"
+    },
+    "s_98218fc408eab5": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_fa0ae7072ffeIKPBWaPePCnUBZ",
+        "model": "z-ai/glm-5.3-free"
+      },
+      "human_author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  }
+}

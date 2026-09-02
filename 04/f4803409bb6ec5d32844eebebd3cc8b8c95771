@@ -1,0 +1,66 @@
+tests/integration/test_api_sse.py
+  s_e3e82f0dda38f0::t_ec85f76b6b6f95 1-27
+src/entrypoints/api.py
+  s_e3e82f0dda38f0::t_d3e46f801b2382 27
+  s_e3e82f0dda38f0::t_76374d139c98a4 120
+  s_e3e82f0dda38f0::t_cad0e5f7216f31 353-355,453,458,461,526,529-530,559,564-565,567-569,579,582-583,612,638-678
+  s_e3e82f0dda38f0::t_fc987fdcf07d3e 394,480
+  s_e3e82f0dda38f0::t_fc62ae2940a615 19,32,47,74,79,85,87,91,105-110,131-135,138-139,141-147,150-153,193,209
+  s_e3e82f0dda38f0::t_12f385d1f2e9ec 21,126-128,136-137,140,148-149,154-168
+  s_e3e82f0dda38f0::t_ecc3e2fe516478 129-130
+  s_e3e82f0dda38f0::t_4da72af623d8e0 679-680
+src/entrypoints/telegram_bot.py
+  s_e3e82f0dda38f0::t_172b05ac5e9e3c 452-455,459,945-950
+  s_e3e82f0dda38f0::t_c428d111646458 1414-1416
+  s_e3e82f0dda38f0::t_6631eb49c32e47 104,301,696,701-705,731-732,815-817,830,874-880,888-900,907-908,943-944,951-954,956-966,1399
+  s_e3e82f0dda38f0::t_673771b62887df 901-906
+  s_e3e82f0dda38f0::t_fa839a403f63de 909-942,955,967-1011
+  s_e3e82f0dda38f0::t_82a0383482f628 1012-1013
+src/infra/progress.py
+  s_e3e82f0dda38f0::t_d3e46f801b2382 28,30
+  s_98218fc408eab5::t_73fcc14949b6ce 34-45,65,75,93,103,117,129-134,245-277
+tests/integration/test_cli_progress.py
+  s_e3e82f0dda38f0::t_ec85f76b6b6f95 1-2,4-28
+  s_e3e82f0dda38f0::t_30466476cd64be 3,29-45
+tests/integration/test_telegram_feedback.py
+  s_e3e82f0dda38f0::t_ec85f76b6b6f95 1-44
+  s_e3e82f0dda38f0::t_b6dc0b6ff24bb7 45-97
+tests/integration/test_entrypoint_wiring.py
+  s_e3e82f0dda38f0::t_c6a433674ee4c5 5,33-34,38-44,46-60
+  s_e3e82f0dda38f0::t_14a5630e281e9d 11
+  s_e3e82f0dda38f0::t_8941f6904a95b7 7,35-37,45
+  s_e3e82f0dda38f0::t_ec85f76b6b6f95 1-4,6,8-10,12-32,61-88
+  s_e3e82f0dda38f0::t_30386d81e1c625 89-102,104-137
+  s_e3e82f0dda38f0::t_b29873f0f82e4f 103
+src/entrypoints/cli.py
+  s_e3e82f0dda38f0::t_d3e46f801b2382 2170,2204
+  s_e3e82f0dda38f0::t_dd7384260f5fd7 1023-1030
+  s_e3e82f0dda38f0::t_6a54ec601dd959 64,166-177,822,873-874,958-959,1004-1006,1089,1172-1173,1350,1377-1379
+  s_e3e82f0dda38f0::t_fc987fdcf07d3e 16,960-961,1018-1022,1393-1397,1455-1459,1607,1648
+  s_e3e82f0dda38f0::t_29c94ca7173634 2142-2169,2171-2203,2205-2231,2293
+  s_e3e82f0dda38f0::t_0bdc870694dead 1514,1523-1532,1546,1549-1555,1560-1563
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.0",
+  "base_commit_sha": "04f4803409bb6ec5d32844eebebd3cc8b8c95771",
+  "prompts": {},
+  "sessions": {
+    "s_98218fc408eab5": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_fa0ae7072ffeIKPBWaPePCnUBZ",
+        "model": "z-ai/glm-5.3-free"
+      },
+      "human_author": "the_alam <dev.alameldeen@gmail.com>"
+    },
+    "s_e3e82f0dda38f0": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_f9ffbfe9dffewtpWJirwoVD2WW",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  }
+}

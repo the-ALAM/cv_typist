@@ -30,9 +30,19 @@ from ..domain.models import (
     ResolvedContent,
     TailoredConfig,
 )
+from ..domain.optimization import (
+    DerivedFacts,
+    JDContext,
+    OptimizationEvidence,
+    OptimizerBudgets,
+    OptimizerStatus,
+    SourceEvidence,
+    StandardDraftPackage,
+)
 from ..domain.review import StructuredEdit
 from .loop import HeuristicLoop
 from .ports import (
+    ApplicationOptimizerPort,
     BulletEnhancerPort,
     CachePort,
     ConsolidatedDrafterPort,
@@ -454,6 +464,7 @@ class Pipeline:
         reviewer: ReviewerPort | None = None,
         progress_tracker: PhaseTracker | None = None,
         consolidated_drafter: ConsolidatedDrafterPort | None = None,
+        optimizer: ApplicationOptimizerPort | None = None,
     ) -> None:
         # CVT-20: wrap the LLM once here; entrypoints construct agents from
         # pipeline.instrumented_llm so every agent call is counted and its
@@ -474,6 +485,7 @@ class Pipeline:
         self._verifier = verifier
         self._reviewer = reviewer
         self._consolidated_drafter = consolidated_drafter
+        self._optimizer = optimizer
         self._progress = progress_tracker
         self._loop = HeuristicLoop(renderer, progress_tracker=progress_tracker, verifier=verifier)
 
@@ -496,6 +508,7 @@ class Pipeline:
             "section_orderer",
             "reviewer",
             "consolidated_drafter",
+            "optimizer",
         }
     )
 
@@ -824,6 +837,92 @@ class Pipeline:
                         }
                     )
 
+        optimizer_summary: dict[str, object] | None = None
+        if config.optimization_level == "optimize" and self._optimizer is None:
+            optimizer_summary = {
+                "status": "degraded",
+                "degradation_note": "optimizer is not configured",
+            }
+            artifact = artifact.model_copy(
+                update={"warnings": artifact.warnings + ["Optimizer degraded: not configured"]}
+            )
+        elif config.optimization_level == "optimize" and self._optimizer is not None:
+            if parsed_jd is None:
+                optimizer_summary = {
+                    "status": "degraded",
+                    "degradation_note": "optimizer requires a parsed job description",
+                }
+            else:
+                with _timed(timings, "optimization_ms"):
+                    standard_artifact = artifact.model_copy(update={"resolved_content": resolved})
+                    standard_plan = {
+                        "selected_experience_ids": [item.id for item in resolved.experiences],
+                        "section_order": resolved.section_order,
+                        "has_summary": resolved.summary is not None,
+                        "experience_fact_line": experience_fact.summary_line(),
+                        "source": draft_source,
+                    }
+                    sources = [
+                        SourceEvidence(
+                            source_id=experience.id,
+                            text="\n".join(
+                                [
+                                    experience.role,
+                                    experience.company,
+                                    experience.date,
+                                    *experience.bullets,
+                                    *experience.keywords,
+                                ]
+                            ),
+                        )
+                        for experience in master.experiences
+                    ]
+                    try:
+                        outcome = self._optimizer.optimize(
+                            StandardDraftPackage(
+                                draft=serialize_review_draft(resolved),
+                                resolved_content=resolved,
+                                artifact=standard_artifact,
+                                config=config,
+                                tailoring_plan=standard_plan,
+                                tmp_dir=str(tmp_dir),
+                            ),
+                            JDContext(parsed=parsed_jd, raw_text=job_description or ""),
+                            DerivedFacts(
+                                facts={"experience_fact_line": experience_fact.summary_line()}
+                            ),
+                            OptimizationEvidence(master=master, sources=sources),
+                            OptimizerBudgets(
+                                max_iterations=config.optimize_max_iterations,
+                                time_budget_s=config.optimize_timeout_s,
+                            ),
+                        )
+                        optimizer_summary = outcome.model_dump(
+                            mode="json", exclude={"final_artifact_ref"}
+                        )
+                        if outcome.status == OptimizerStatus.IMPROVED:
+                            resolved = outcome.final_artifact_ref.resolved_content
+                            artifact = outcome.final_artifact_ref.artifact
+                        elif outcome.status in {
+                            OptimizerStatus.DEGRADED,
+                            OptimizerStatus.FAILED,
+                        }:
+                            note = outcome.degradation_note or outcome.status.value
+                            artifact = artifact.model_copy(
+                                update={"warnings": artifact.warnings + [f"Optimizer degraded: {note}"]}
+                            )
+                    except Exception as exc:
+                        optimizer_summary = {
+                            "status": "failed",
+                            "degradation_note": str(exc),
+                        }
+                        artifact = artifact.model_copy(
+                            update={
+                                "warnings": artifact.warnings
+                                + [f"Optimizer failed; standard draft preserved: {exc}"]
+                            }
+                        )
+
         # Gap report
         if config.gap_report and self._gap_analysis is not None and parsed_jd is not None:
             with (
@@ -858,6 +957,7 @@ class Pipeline:
             "unknown_selected_ids": unknown_ids,
             "requirement_evidence": evidence_map,
             "draft_warnings": consolidated_warnings,
+            "optimizer": optimizer_summary,
         }
         if unknown_ids:
             logger.warning("Tailoring plan contains unknown experience IDs: %s", unknown_ids)

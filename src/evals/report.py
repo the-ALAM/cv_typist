@@ -6,9 +6,13 @@ import json
 import math
 from pathlib import Path
 from statistics import fmean
-from typing import TypedDict
+from typing import TYPE_CHECKING, TypedDict
 
 from .live_models import LiveRunRecord, PairwiseComparisonRecord
+
+if TYPE_CHECKING:
+    from .learning import ImprovementProposal
+    from .promotion import PromotionDecision
 
 
 class LatencyStats(TypedDict):
@@ -140,3 +144,69 @@ def _percentile(values: list[float], quantile: float) -> float:
 def _sum_available(values: list[int | None]) -> int | None:
     available = [value for value in values if value is not None]
     return sum(available) if available else None
+
+
+def render_proposal_report(
+    proposals: list[ImprovementProposal], format: str = "markdown"
+) -> str:
+    """Render proposal evidence without applying or promoting any proposal."""
+    payload = {
+        "schema_version": "1.0",
+        "recommended_decision": "shadow_evaluate" if proposals else "reject",
+        "proposals": [proposal.model_dump(mode="json") for proposal in proposals],
+    }
+    if format == "json":
+        return json.dumps(payload, indent=2, sort_keys=True) + "\n"
+    lines = ["# Controlled Learning Proposals", ""]
+    if not proposals:
+        return "\n".join([*lines, "**Recommended decision: reject**", "", "No repeated failures."])
+    lines.extend(["**Recommended decision: shadow evaluate**", ""])
+    for proposal in proposals:
+        lines.extend(
+            [
+                f"## {proposal.id} v{proposal.version}",
+                "",
+                f"- Target: `{proposal.affected_target.value}:{proposal.target_path}`",
+                f"- Supporting runs: {', '.join(proposal.supporting_run_ids)}",
+                f"- Proposed change: {proposal.proposed_change}",
+                f"- Rationale: {proposal.rationale}",
+                "- Clusters:",
+            ]
+        )
+        lines.extend(
+            f"  - {cluster.category.value}: {cluster.occurrences} occurrences; evidence: "
+            f"{'; '.join(cluster.sample_evidence)}"
+            for cluster in proposal.clusters
+        )
+        lines.append("")
+    return "\n".join(lines)
+
+
+def render_promotion_report(decision: PromotionDecision, format: str = "markdown") -> str:
+    """Render promotion evidence and the machine-derived recommended decision."""
+    payload = decision.model_dump(mode="json")
+    if format == "json":
+        return json.dumps(payload, indent=2, sort_keys=True) + "\n"
+    aggregate = decision.aggregate
+    lines = [
+        "# Promotion Decision",
+        "",
+        f"**Recommended decision: {decision.recommendation}**",
+        "",
+        f"- Aggregate W/L/T: {aggregate.wins}/{aggregate.losses}/{aggregate.ties}",
+        f"- Hard-gate failures: {', '.join(decision.hard_gate_results) or 'none'}",
+        f"- Regressions: {', '.join(decision.regressions) or 'none'}",
+        f"- Supporting evidence: {', '.join(decision.evidence) or 'none'}",
+        f"- Why: {'; '.join(decision.reasons)}",
+        "",
+        "## Protected Scenarios",
+        "",
+    ]
+    lines.extend(
+        f"- {outcome.scenario_id}: baseline={outcome.baseline_score:g}, "
+        f"candidate={outcome.candidate_score:g}, regression={outcome.regression:g}"
+        for outcome in decision.protected_outcomes
+    )
+    if not decision.protected_outcomes:
+        lines.append("- none")
+    return "\n".join(lines) + "\n"

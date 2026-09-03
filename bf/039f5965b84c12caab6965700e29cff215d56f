@@ -1,0 +1,29 @@
+.memory/domain.md
+  s_98218fc408eab5::t_a927843fdeaef6 73-84
+  s_98218fc408eab5::t_790500ac1de2a3 122-123
+  s_98218fc408eab5::t_b8604e7a6548f3 7
+docs/usage-workflows.md
+  s_98218fc408eab5::t_43673b08944f51 1-112
+.memory/index.md
+  s_98218fc408eab5::t_deb52451210c8d 24,28
+docs/usage.md
+  s_98218fc408eab5::t_15a2a82e739cbd 51-56
+CLAUDE.md
+  s_98218fc408eab5::t_0c871daa87948c 79
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.0",
+  "base_commit_sha": "bf039f5965b84c12caab6965700e29cff215d56f",
+  "prompts": {},
+  "sessions": {
+    "s_98218fc408eab5": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_fa0ae7072ffeIKPBWaPePCnUBZ",
+        "model": "z-ai/glm-5.3-free"
+      },
+      "human_author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  }
+}

@@ -77,6 +77,7 @@ docs/
 ├── PHASE5_AGENT_SKILLS.md
 ├── usage.md
 ├── usage-workflows.md
+├── how-to-use.md
 ├── phases.md
 ├── thinking.md
 ├── thoughts.md

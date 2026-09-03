@@ -1,3 +1,9 @@
+---
+metadata:
+  updated: 2026-09-02
+  commit: bf039f5
+---
+
 # System Features Inventory
 
 Complete inventory of all features in CV Typist (ACTE), organized by category.
@@ -139,6 +145,47 @@ Complete inventory of all features in CV Typist (ACTE), organized by category.
 
 ---
 
+## Evaluation Flywheel (CVT-22 family)
+
+| Feature | Component | Description |
+|---------|-----------|-------------|
+| **Scenario Corpus** | `evals/corpus.py`, `evals/models.py` | 20 synthetic profile-safe scenarios (example.com emails enforced at schema level); versioned schema |
+| **Deterministic Hard-Gate Runner** | `evals/runner.py` | Offline: timeline, grounding, style, pdf_verification (real Typst render), artifact-manifest gates; never reads `data/master.yaml` (path guard); `evalgate` pytest marker in CI |
+| **Live Smoke + Comparison** | `evals/live_runner.py`, `evals/live_models.py` | Opt-in LM Studio runs (`lmstudio_live` marker); telemetry per call (provider, model, prompt sha256, latency, retries); variant = model + optimization_level + config overrides |
+| **Blinded Pairwise Judge** | `evals/judge.py` | Randomized sides, model identity hidden from judge prompt, 9 rubric dimensions, every verdict must cite artifact evidence; `assert_distinct_judge` forbids same-model generator+judge for promotion decisions |
+| **Comparison Reports** | `evals/report.py` | JSON + Markdown: W/L/T, regressions, latency mean/p95, call counts, tokens/cost, invalid-verdict counts |
+| **Feedback Events** | `domain/feedback.py`, `evals/feedback.py` | accepted/rejected/edited/rated/reported_error; linked to run artifact + target path; system-quality events structurally separate (cannot carry corrections) |
+| **Append-Only Store** | `evals/storage.py` | JSONL at `output/feedback/` (gitignored), fcntl-locked concurrent appends, integrity-checked reads, no update/delete API |
+| **Candidate Corrections** | `evals/feedback.py` + `MasterProfileService` | Preview → explicit confirm → `data/master.yaml` with `user_confirmed` provenance + audit linkage |
+| **Failure Clustering** | `evals/learning.py` | 10 categories (date, fact, grounding, selection_order, copy, layout, interface, persistence, provider, timeout); clusters ≥2 occurrences with cited run IDs |
+| **Improvement Proposals** | `evals/learning.py` | Immutable, versioned, cite run IDs + affected skill/prompt/config/code target; never auto-apply |
+| **Shadow Evaluation** | `evals/promotion.py` | Candidate versions run in isolated output; never touches production prompts/skills/config |
+| **Human-Gated Promotion** | `evals/promotion.py`, `evals/versions.py` | Requires hard gates + aggregate W/L/T gain + protected-scenario tolerance + explicit approval token; durable intents, interrupted-promotion detection, idempotent rollback; active versions recorded in every generation manifest (`skill_versions`) |
+| **Optimizer Skill** | `skills/application_optimizer.md` | Critic/defender/reviser skill contract, runtime-loaded |
+
+---
+
+## UX / Progress Feedback (CVT-3)
+
+| Feature | Component | Description |
+|---------|-----------|-------------|
+| **CLI Progress Bars** | `entrypoints/cli.py`, `infra/progress.py` | Phase progress for multi-step AI operations (generate, ingest); honors `--quiet` |
+| **SSE Streaming** | `entrypoints/api.py` | `GET /events/{job_id}` — replayable event history + live queue, heartbeats, terminal closure |
+| **Error Hints** | `entrypoints/*`, `infra/progress.py` | Timeout → "check API key, network, provider status"; rate-limit → "retry shortly with backoff"; one shared mapper across CLI/API/Telegram |
+
+---
+
+## Upstream Update Workflow (CVT-37)
+
+| Feature | Component | Description |
+|---------|-----------|-------------|
+| **Tag-Only Update Preview** | `tools/check_upstream_updates.py` | Three-way compare (HEAD vs upstream tag vs merge-base); preview table with local/upstream hashes + status |
+| **Personalized-File Protection** | `tools/check_upstream_updates.py` | CLAUDE.md, candidate skills, `data/master.yaml`, templates/, documents/, output/, .env never auto-overwritten |
+| **Interactive Conflict Resolution** | `tools/check_upstream_updates.py` | Per-conflict: keep local / take upstream / merge manually (.rej file) / abort; non-personalized framework files auto-update from tag |
+| **SETUP.md Workflow** | `SETUP.md` | fork → personalize → pull updates via script → merge |
+
+---
+
 ## Entry Points
 
 Every generation — CLI, API, or Telegram — persists an atomic timestamped run
@@ -148,20 +195,24 @@ companions, human-readable reports, and a reproducibility manifest
 
 | Interface | Command/Endpoint | Key Features |
 |-----------|------------------|--------------|
-| **CLI** | `cv-typist generate` | `--evaluate`, `--review`, `--cover-letter`, `--style-check`, `--verify-only`, `--agentic`, `--profile-edit`, `--outcome`, `--template`, `--add-template` |
+| **CLI** | `cv-typist generate` | `--evaluate`, `--review`, `--optimize`, `--cover-letter`, `--style-check`, `--verify-only`, `--agentic` |
+| **CLI** | `cv-typist feedback` | `record` (rating/rejection/acceptance/error), `correct` (preview + explicit confirm) |
 | **CLI** | `cv-typist evaluate` | `--jd-file`, `--citizenship`, `--visa-class`, `--security-clearance`, `--salary-data` |
 | **CLI** | `cv-typist quick-apply` | Minimal flags, default config + profile |
 | **CLI** | `cv-typist outcome` | `record`, `followup`, `thank-you`, `calibrate` |
 | **CLI** | `cv-typist template` | `list`, `use <name>`, `use default` |
 | **CLI** | `cv-typist add-template` | Interactive + `--compile-cmd`, `--config` |
-| **API** | `POST /generate` | Sync PDF generation with all flags |
+| **API** | `POST /generate` | Sync PDF generation with all flags + `optimization_level` |
 | **API** | `POST /tailor` | Async background generation |
 | **API** | `GET /status/{job_id}` | Check async job status |
+| **API** | `GET /events/{job_id}` | SSE progress streaming (replayable) |
 | **API** | `POST /evaluate` | Job evaluation endpoint |
 | **API** | `POST /cover-letter` | Cover letter generation |
 | **API** | `POST /parse-jd` | JD parsing |
 | **API** | `POST /gap-analysis` | Gap analysis |
 | **Telegram** | `/generate` | Text JD → AI-tailored CV via async job phases |
+| **Telegram** | `/feedback` | Rate/correct latest run in chat; correction previews with confirm/reject |
+| **Telegram** | `/set optimize on\|off` | Toggle optimize mode for next generation |
 | **Telegram** | `/jd_start` … `/jd_done` | Multi-message long-JD collection with char-count feedback |
 | **Telegram** | document upload | .txt / .md JD files (PDF gets a supported-format message) |
 | **Telegram** | `/settings` | Interactive panel (model, provider, ports, paths) |
@@ -200,13 +251,17 @@ failures and equal verification outcomes. Kill-switch: set
 `consolidated_drafting: false` in the config to always use specialists; any
 draft failure falls back to the specialist path automatically.
 
-**Optimize mode (planned, CVT-25).** An optional adversarial
+**Optimize mode (CVT-25, built).** An optional adversarial
 critic/defender/reviser pass that starts from the completed standard draft.
 The effective-config surface exposes `optimization_level: standard |
 optimize` plus bounded `optimize_max_iterations` (1–5, default 2) and
 `optimize_timeout_s` (10–600, default 120) fields. Optimize mode never
 replaces the standard workflow and always preserves the standard draft on
-failure.
+failure. Exposed via CLI `--optimize`, API `optimization_level` field, and
+Telegram `/set optimize on|off`. The defender structurally cannot emit edits
+(`extra="forbid"` at model level); only unique-match cited patches are
+applied; every candidate must pass grounding + style + PDF gates; the best
+**verified** draft is retained (not the last iteration).
 
 **Automatic fallback (degraded runs).** When the LLM path fails (scoring,
 timeout, unparseable output), generation falls back to the deterministic
@@ -267,7 +322,7 @@ API keys are never persisted.
 | **Templating** | Jinja2 with `| te` (Typst escape) filter |
 | **LLM** | LiteLLM (OpenAI, Anthropic, OpenRouter, local/LM Studio) |
 | **Validation** | Pydantic v2 |
-| **Testing** | pytest, 640+ tests |
+| **Testing** | pytest, 957 tests |
 | **Linting** | ruff |
 | **Type Checking** | mypy (implicit via Pydantic) |
 | **CI** | GitHub Actions (ruff, pytest, security_guards) |
@@ -278,4 +333,4 @@ API keys are never persisted.
 
 ---
 
-*Last updated: 2026-08-03 (commit c61c0ab)*
+*Last updated: 2026-09-02 (commit bf039f5)*

@@ -48,6 +48,12 @@ uv run python -m src.entrypoints.cli ingest \
   --model gpt-4o
 ```
 
+**Cold-start workflow (existing CV, no config yet):** ingest → review/fix via
+`profile-edit` → `cp data/config_example.yaml data/config.yaml` → generate.
+See [usage-workflows.md](usage-workflows.md) for the full guide — JD input
+formats, iterating on a JD, anti-hallucination guarantees, and cross-document
+consistency.
+
 ## CLI — PDF Generation
 
 ### No AI (sorts experiences by priority)

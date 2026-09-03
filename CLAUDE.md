@@ -76,6 +76,7 @@ docs/
 ├── PHASE2_COPILOT_PROMPTS.md
 ├── PHASE5_AGENT_SKILLS.md
 ├── usage.md
+├── usage-workflows.md
 ├── phases.md
 ├── thinking.md
 ├── thoughts.md

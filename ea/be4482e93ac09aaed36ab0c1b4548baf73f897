@@ -1,0 +1,28 @@
+CLAUDE.md
+  s_98218fc408eab5::t_30366c44d1fd38 80
+docs/how-to-use.md
+  s_98218fc408eab5::t_8763a891d3baf3 1-62
+docs/system-features.md
+  s_98218fc408eab5::t_747730bb4b3974 325
+  s_98218fc408eab5::t_62f3acf9061c47 336
+  s_98218fc408eab5::t_00fff9d4080b47 148-188
+  s_98218fc408eab5::t_3d94b2d22e0ff1 198-199,205,208,214-215
+  s_98218fc408eab5::t_b2588efcbe432b 254,260-264
+  s_98218fc408eab5::t_932d120f0525b8 1-6
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.0",
+  "base_commit_sha": "eabe4482e93ac09aaed36ab0c1b4548baf73f897",
+  "prompts": {},
+  "sessions": {
+    "s_98218fc408eab5": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_fa0ae7072ffeIKPBWaPePCnUBZ",
+        "model": "z-ai/glm-5.3-free"
+      },
+      "human_author": "the_alam <dev.alameldeen@gmail.com>"
+    }
+  }
+}

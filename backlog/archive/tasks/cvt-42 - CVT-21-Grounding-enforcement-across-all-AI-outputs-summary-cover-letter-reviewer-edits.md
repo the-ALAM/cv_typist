@@ -1,5 +1,5 @@
 ---
-id: CVT-39
+id: CVT-42
 title: >-
   CVT-21: Grounding enforcement across all AI outputs (summary, cover letter,
   reviewer edits)

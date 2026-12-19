@@ -5,6 +5,8 @@ Zero I/O. Zero mocks. Runs in milliseconds with no external deps installed.
 
 from __future__ import annotations
 
+from dataclasses import FrozenInstanceError
+
 import pytest
 from pydantic import ValidationError
 
@@ -198,7 +200,7 @@ class TestGenerationState:
 
     def test_is_immutable(self) -> None:
         state = self._make_state()
-        with pytest.raises(Exception):
+        with pytest.raises(FrozenInstanceError):
             state.page_count = 1  # type: ignore[misc]
 
     def test_apply_action_returns_new(self) -> None:
@@ -224,7 +226,7 @@ class TestGenerationState:
 class TestActions:
     def test_spacing_action_frozen(self) -> None:
         a = SpacingAction(delta_margin_pt=-4.0)
-        with pytest.raises(Exception):
+        with pytest.raises(FrozenInstanceError):
             a.delta_margin_pt = 0  # type: ignore[misc]
 
     def test_action_union(self) -> None:

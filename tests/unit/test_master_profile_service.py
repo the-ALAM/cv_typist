@@ -69,6 +69,14 @@ class TestMasterProfileService:
         assert op.value["category"] == "frontend"
         assert op.value["skills"] == ["React"]
 
+    def test_parse_remove_specific_skill(self, service: MasterProfileService) -> None:
+        ops = service.parse_update_command("Remove skill Rust from programming")
+        assert len(ops) == 1
+        assert ops[0].operation == "remove"
+        assert ops[0].target == "skill"
+        assert ops[0].target_id == "programming"
+        assert ops[0].value == "Rust"
+
     def test_parse_remove_experience(self, service: MasterProfileService) -> None:
         """Test parsing remove experience command."""
         ops = service.parse_update_command("Remove experience at Google")
@@ -158,6 +166,45 @@ class TestMasterProfileService:
             target_id="programming",
         )
         updated = service.apply_operations(sample_master, [op])
+        assert "programming" not in updated.skills
+
+    def test_apply_remove_specific_skill(
+        self, service: MasterProfileService, sample_master: MasterExperience
+    ) -> None:
+        op = EditOperation(
+            operation="remove",
+            target="skill",
+            target_id="programming",
+            value="PYTHON",
+        )
+        updated = service.apply_operations(sample_master, [op])
+        assert updated.skills == {"programming": ["java"], "tools": ["git", "docker"]}
+        assert sample_master.skills == {
+            "programming": ["python", "java"],
+            "tools": ["git", "docker"],
+        }
+
+    def test_apply_remove_last_skill_removes_category(
+        self, service: MasterProfileService, sample_master: MasterExperience
+    ) -> None:
+        op = EditOperation(
+            operation="remove",
+            target="skill",
+            target_id="programming",
+            value="python",
+        )
+        updated = service.apply_operations(
+            sample_master,
+            [
+                op,
+                EditOperation(
+                    operation="remove",
+                    target="skill",
+                    target_id="programming",
+                    value="java",
+                ),
+            ],
+        )
         assert "programming" not in updated.skills
 
     def test_apply_modify_personal(

@@ -74,6 +74,7 @@ from ..infra.template_registry import (
 from ..infra.verifier import PdfVerifier, verify_pdf_output
 
 app = typer.Typer(name="cv-typist", help="Agentic CV tailoring engine (ACTE)")
+_DEFAULT_MASTER_PATH = default_master_path()
 
 
 def _content_from_master(master: MasterExperience) -> ResolvedContent:
@@ -426,22 +427,14 @@ def _active_manifest(
 ) -> TemplateManifest | None:
     """Load the config's active template manifest, if any.
 
-    Returns None when no active_template is configured or the template is
-    missing/unusable (logged as a warning). The caller falls back to the
-    default renderer.
+    Returns None when no active_template is configured. Missing or unusable
+    named templates raise through the registry instead of silently falling back.
     """
     active = getattr(config_data, "active_template", None)
     if not active:
         return None
     registry = TemplateRegistry(templates_dir)
-    manifest = registry.active(active)
-    if manifest is None:
-        typer.echo(
-            f"⚠ active_template {active!r} not found in {templates_dir}; using default {template_name}",
-            err=True,
-        )
-        return None
-    return manifest
+    return registry.active(active)
 
 
 def _build_renderer(templates_dir: Path, template_name: str, config_data) -> Renderer:
@@ -661,7 +654,7 @@ def evaluate(
         None, "--jd-file", exists=True, help="Job description text file"
     ),
     profile: Path = typer.Option(
-        default_master_path(),
+        _DEFAULT_MASTER_PATH,
         "--profile",
         help="Candidate profile YAML/JSON (default: data/master.yaml)",
     ),
@@ -774,7 +767,7 @@ def quick_apply(
         Path("output"), "--output-dir", help="Output directory for generated PDF"
     ),
     master: Path = typer.Option(
-        default_master_path(),
+        _DEFAULT_MASTER_PATH,
         "--master",
         help="Master experience YAML/JSON (default: data/master.yaml)",
     ),
@@ -993,17 +986,19 @@ def quick_apply(
             education=master_data.education,
         )
         loop = HeuristicLoop(renderer=renderer, progress_tracker=tracker if not quiet else None)
-        with tracker.phase("Fitting layout (heuristic loop)") if not quiet else _noop_ctx():
-            with tempfile.TemporaryDirectory() as tmp:
-                artifact = loop.run(content, config_data, Path(tmp))
-                # AC #7 (CVT-20): explicit degraded warning on the artifact so
-                # the run manifest records the fallback.
-                artifact = artifact.model_copy(
-                    update={
-                        "warnings": artifact.warnings
-                        + [f"Degraded run: LLM not available ({exc}), non-AI path used"]
-                    }
-                )
+        with (
+            tracker.phase("Fitting layout (heuristic loop)") if not quiet else _noop_ctx(),
+            tempfile.TemporaryDirectory() as tmp,
+        ):
+            artifact = loop.run(content, config_data, Path(tmp))
+        # AC #7 (CVT-20): explicit degraded warning on the artifact so
+        # the run manifest records the fallback.
+        artifact = artifact.model_copy(
+            update={
+                "warnings": artifact.warnings
+                + [f"Degraded run: LLM not available ({exc}), non-AI path used"]
+            }
+        )
         pdf_bytes = artifact.pdf_bytes
         page_count = artifact.final_page_count
         if artifact.warnings:
@@ -1030,7 +1025,7 @@ def quick_apply(
 @app.command()
 def generate(
     master: Path = typer.Option(
-        default_master_path(),
+        _DEFAULT_MASTER_PATH,
         "--master",
         help="Master experience YAML/JSON (default: data/master.yaml)",
     ),
@@ -1360,9 +1355,11 @@ def generate(
                 education=master_data.education,
             )
             loop = HeuristicLoop(renderer=renderer, progress_tracker=tracker if not quiet else None)
-            with tracker.phase("Fitting layout (heuristic loop)") if not quiet else _noop_ctx():
-                with tempfile.TemporaryDirectory() as tmp:
-                    artifact = loop.run(content, config_data, Path(tmp))
+            with (
+                tracker.phase("Fitting layout (heuristic loop)") if not quiet else _noop_ctx(),
+                tempfile.TemporaryDirectory() as tmp,
+            ):
+                artifact = loop.run(content, config_data, Path(tmp))
             artifact = artifact.model_copy(
                 update={
                     "warnings": artifact.warnings
@@ -1420,9 +1417,11 @@ def generate(
             progress_tracker=tracker if not quiet else None,
             verifier=verifier,
         )
-        with tracker.phase("Fitting layout (heuristic loop)") if not quiet else _noop_ctx():
-            with tempfile.TemporaryDirectory() as tmp:
-                artifact = loop.run(content, config_data, Path(tmp))
+        with (
+            tracker.phase("Fitting layout (heuristic loop)") if not quiet else _noop_ctx(),
+            tempfile.TemporaryDirectory() as tmp,
+        ):
+            artifact = loop.run(content, config_data, Path(tmp))
         pdf_bytes = artifact.pdf_bytes
         page_count = artifact.final_page_count
         if artifact.warnings:
@@ -1527,7 +1526,7 @@ def ingest(
 @app.command()
 def edit_master(
     master: Path = typer.Option(
-        default_master_path(),
+        _DEFAULT_MASTER_PATH,
         "--master",
         help="Master experience YAML/JSON (default: data/master.yaml)",
     ),
@@ -1560,7 +1559,7 @@ def edit_master(
             typer.echo(f"✓ Applied {len(ops)} operation(s) to {master}")
         except Exception as e:
             typer.echo(f"❌ Error: {e}", err=True)
-            raise typer.Exit(1)
+            raise typer.Exit(1) from None
     else:
         # Interactive mode
         typer.echo("🔧 Master Profile Editor")
@@ -1601,7 +1600,7 @@ def edit_master(
                 typer.echo(f"❌ Error: {e}", err=True)
             except Exception as e:
                 typer.echo(f"❌ Unexpected error: {e}", err=True)
-                raise typer.Exit(1)
+                raise typer.Exit(1) from None
 
 
 def _run_profile_command(editor: ProfileEditor, raw: str) -> list[str]:
@@ -1692,7 +1691,7 @@ def _run_profile_command(editor: ProfileEditor, raw: str) -> list[str]:
 @app.command()
 def profile_edit(
     profile: Path = typer.Option(
-        default_master_path(),
+        _DEFAULT_MASTER_PATH,
         "--profile",
         help="Candidate profile YAML/JSON (default: data/master.yaml)",
     ),
@@ -1767,7 +1766,7 @@ def profile_edit(
 @app.command("profile-view")
 def profile_view(
     profile: Path = typer.Option(
-        default_master_path(),
+        _DEFAULT_MASTER_PATH,
         "--profile",
         help="Candidate profile YAML/JSON (default: data/master.yaml)",
     ),

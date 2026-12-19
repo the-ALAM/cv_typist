@@ -13,7 +13,6 @@ import pytest
 from src.domain.application import (
     ApplicationRecord,
     ApplicationStatus,
-    OutcomeEvent,
 )
 from src.domain.evaluation import (
     DimensionScore,
@@ -24,7 +23,6 @@ from src.domain.evaluation import (
 from src.infra.application_tracker import (
     ApplicationTracker,
     archive_document,
-    write_outcome_md,
 )
 from src.infra.outcome import (
     _grounded_claims,
@@ -91,7 +89,7 @@ class TestRecordOutcome:
         assert record.evaluation_verdict == "Good Fit"
 
     def test_writes_archive_and_outcome_md(self, tracker: ApplicationTracker) -> None:
-        record = record_outcome(
+        record_outcome(
             tracker,
             company="Acme",
             role="Dev",

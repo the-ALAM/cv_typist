@@ -232,7 +232,8 @@ class TestTemplateRegistry:
 
     def test_active_none_for_missing(self, tmp_path: Path) -> None:
         assert TemplateRegistry(tmp_path).active(None) is None
-        assert TemplateRegistry(tmp_path).active("ghost") is None
+        with pytest.raises(TemplateManifestError, match="Template manifest not found"):
+            TemplateRegistry(tmp_path).active("ghost")
 
     def test_active_returns_manifest(self, tmp_path: Path) -> None:
         self._write_template(tmp_path, "ats")

@@ -202,13 +202,9 @@ class TemplateRegistry:
     def active(self, name: str | None) -> TemplateManifest | None:
         """Load the named template, or None when *name* is empty/missing.
 
-        Returns None (instead of raising) when the template is unknown so
-        callers can fall back to defaults without extra bookkeeping.
+        Raises TemplateManifestError when a named template is unknown or
+        unusable. Named templates must never silently fall back to defaults.
         """
         if not name:
             return None
-        try:
-            return self.load(name)
-        except TemplateManifestError as exc:
-            logger.warning("Active template %r unavailable: %s", name, exc)
-            return None
+        return self.load(name)

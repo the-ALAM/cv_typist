@@ -66,6 +66,7 @@ class TestOfflinePdfGateInCI:
             assert not job.get("continue-on-error")
             for step in job.get("steps") or []:
                 assert step.get("if") in (None, "")
+                assert not str(step.get("uses") or "").startswith("actions/setup-uv")
 
     def test_gate_requires_no_live_provider_or_real_profile(self) -> None:
         workflow_text = WORKFLOW.read_text(encoding="utf-8")

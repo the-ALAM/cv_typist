@@ -380,11 +380,11 @@ uv run pytest tests/regression/test_golden_pdf_regression.py tests/evals -m eval
 
 # CI-selected offline suite (no live LLM/network; uses Typst Python binding)
 uv run pytest -m "not integration and not e2e" -q
-# Measured 2026-12-22: 858 passed, 5 skipped, 57 deselected
+# Measured 2026-12-22: 859 passed, 5 skipped, 57 deselected
 
 # Full local suite (includes integration/e2e; optional tooling/live smoke paths may apply)
 uv run pytest tests/ -q
-# Measured 2026-12-22: 915 passed, 2 skipped, 3 deselected
+# Measured 2026-12-22: 916 passed, 2 skipped, 3 deselected
 
 # Run by layer
 uv run pytest tests/domain/ -v             # fast unit tests (zero I/O)

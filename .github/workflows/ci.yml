@@ -12,6 +12,8 @@
 # The general test job runs the fast suite (no integration, no e2e):
 # integration tests require external tools (Typst binary, LLM key) and e2e
 # tests hit real LLM providers — both stay local/on-demand.
+# Default Typst manifest compile commands use the bundled Python binding,
+# so the CI-selected suite needs no external Typst binary.
 #
 # The dedicated offline PDF quality-gate job is REQUIRED and cannot be
 # weakened by optional live-provider smoke tests: it runs deterministic

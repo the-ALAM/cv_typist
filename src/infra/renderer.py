@@ -25,11 +25,16 @@ from .verifier import verify_pdf_output
 
 logger = logging.getLogger(__name__)
 
+# Typst string-literal escapes.  `#` and `@` need no escaping inside a
+# string literal, but `\#` is not a valid Typst string escape and would
+# render a literal backslash.  Unicode escapes are valid in both string
+# literals and markup text, so they stay safe even if a template ever
+# interpolates a value outside quotes.
 _TYPST_ESCAPE: dict[str, str] = {
     "\\": "\\\\",
     '"': '\\"',
-    "#": "\\#",
-    "@": "\\@",
+    "#": "\\u{23}",
+    "@": "\\u{40}",
 }
 
 

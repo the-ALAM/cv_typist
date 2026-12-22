@@ -65,22 +65,22 @@
 
 {% if personal %}
 #align(center)[
-  #text(size: {{ (layout.font_size_pt * 2) | round(1) }}pt, weight: "bold")["{{ personal.name | te }}"]
+  #text(size: {{ (layout.font_size_pt * 2) | round(1) }}pt, weight: "bold", "{{ personal.name | te }}")
 ]
 #align(center)[
-{% if personal.location %}"{{ personal.location | te }}"{% if personal.email or personal.phone or personal.linkedin or personal.github or personal.portfolio %}  ·  {% endif %}{% endif %}
-{% if personal.email %}"{{ personal.email | te }}"{% if personal.phone or personal.linkedin or personal.github or personal.portfolio %}  ·  {% endif %}{% endif %}
-{% if personal.phone %}"{{ personal.phone | te }}"{% if personal.linkedin or personal.github or personal.portfolio %}  ·  {% endif %}{% endif %}
-{% if personal.linkedin %}"{{ personal.linkedin | te }}"{% if personal.github or personal.portfolio %}  ·  {% endif %}{% endif %}
-{% if personal.github %}"{{ personal.github | te }}"{% if personal.portfolio %}  ·  {% endif %}{% endif %}
-{% if personal.portfolio %}"{{ personal.portfolio | te }}"{% endif %}
+{% if personal.location %}#text("{{ personal.location | te }}"){% if personal.email or personal.phone or personal.linkedin or personal.github or personal.portfolio %}  ·  {% endif %}{% endif %}
+{% if personal.email %}#text("{{ personal.email | te }}"){% if personal.phone or personal.linkedin or personal.github or personal.portfolio %}  ·  {% endif %}{% endif %}
+{% if personal.phone %}#text("{{ personal.phone | te }}"){% if personal.linkedin or personal.github or personal.portfolio %}  ·  {% endif %}{% endif %}
+{% if personal.linkedin %}#text("{{ personal.linkedin | te }}"){% if personal.github or personal.portfolio %}  ·  {% endif %}{% endif %}
+{% if personal.github %}#text("{{ personal.github | te }}"){% if personal.portfolio %}  ·  {% endif %}{% endif %}
+{% if personal.portfolio %}#text("{{ personal.portfolio | te }}"){% endif %}
 ]
 {% endif %}
 
 {% macro render_summary() %}
 {% if summary is defined and summary %}
 #section([Summary])
-"{{ summary | te }}"
+#text("{{ summary | te }}")
 
 {% endif %}
 {% endmacro %}
@@ -89,7 +89,7 @@
 {% if skills is defined and skills %}
 #section([Technical Skills])
 {% for category, items in skills.items() %}
-- "{{ category | te }}": {% for item in items %}"{{ item | te }}"{% if not loop.last %}, {% endif %}{% endfor %}
+- #text("{{ category | te }}"): {% for item in items %}#text("{{ item | te }}"){% if not loop.last %}, {% endif %}{% endfor %}
 {% endfor %}
 
 {% endif %}
@@ -130,7 +130,7 @@
   )
 )
 {% if proj.get("url") %}
-"{{ proj.url | te }}"
+#text("{{ proj.url | te }}")
 {% endif %}
 {% endfor %}
 {% endif %}

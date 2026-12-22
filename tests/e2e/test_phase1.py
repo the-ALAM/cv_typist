@@ -77,7 +77,7 @@ def six_experience_content() -> ResolvedContent:
 @pytest.mark.e2e
 class TestTypstEscapeSpecialChars:
     def test_hash_escaped(self) -> None:
-        assert "\\#" in _typst_escape("#custom")
+        assert "\\u{23}" in _typst_escape("#custom")
 
     def test_backslash_escaped(self) -> None:
         assert "\\\\" in _typst_escape("C:\\path")
@@ -91,7 +91,7 @@ class TestTypstEscapeSpecialChars:
         typ_source = renderer._render_template(content_with_special_chars, LayoutParams())
         assert "\\\\" in typ_source
         assert '\\"' in typ_source
-        assert "\\#" in typ_source
+        assert "\\u{23}" in typ_source
         # (They may still appear in Typst markup outside strings, which is fine)
 
 

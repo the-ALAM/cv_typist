@@ -308,23 +308,10 @@ class EvalRunner:
         return content.model_copy(update={"experiences": new_exps})
 
     def _extract_text(self, pdf_bytes: bytes) -> str:
-        """Extract the ATS text layer with pdftotext (same tool as prod)."""
-        import subprocess
+        """Extract the ATS text layer with the production verifier helper."""
+        from ..infra.verifier import extract_text
 
-        with tempfile.TemporaryDirectory() as tmp:
-            pdf = Path(tmp) / "eval.pdf"
-            pdf.write_bytes(pdf_bytes)
-            try:
-                proc = subprocess.run(
-                    ["pdftotext", "-layout", str(pdf), "-"],
-                    capture_output=True,
-                    text=True,
-                    timeout=30,
-                    check=True,
-                )
-                return proc.stdout
-            except Exception as exc:  # noqa: BLE001
-                return f"(text extraction failed: {exc})"
+        return extract_text(pdf_bytes)[0]
 
     def _jd_keywords(self, jd_text: str) -> list[tuple[str, float]]:
         """Derive keyword pairs deterministically from a Required: line.

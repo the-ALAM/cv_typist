@@ -127,26 +127,44 @@ class TestPartialAndFailedRuns:
         # CV still written — partial runs preserve successful files (AC #8).
         assert (Path(run.run_dir) / "cv.pdf").exists()
 
-    def test_cv_write_failure_raises_and_cleans_up(self, tmp_path: Path) -> None:
+    def test_cv_write_failure_yields_failed_manifest(self, tmp_path: Path, monkeypatch) -> None:
         writer = RunArtifactWriter(tmp_path / "runs")
-        # Make the runs dir read-only after creation to force a cv.pdf write failure.
-        runs_root = tmp_path / "runs"
-        runs_root.mkdir()
-        (runs_root / "blocker").write_text("occupied")
-        # Simulate failure: run_id that collides with an existing FILE at the
-        # final rename target is handled by suffixing; instead force OSError via
-        # a package whose pdf_bytes is fine but the dir is sabotaged:
-        # simplest reliable failure is an unwritable temp base.
-        import os
-        import stat
+        original = writer._write_file
 
-        os.chmod(runs_root, stat.S_IREAD | stat.S_IEXEC)
-        try:
-            with pytest.raises(ArtifactWriteError):
-                writer.write(_package())
-        finally:
-            os.chmod(runs_root, 0o755)
-        # No half-written final run dir.
+        def fail_on_cv(run_dir: Path, name: str, data: bytes):
+            if name == "cv.pdf":
+                raise OSError("simulated disk full while writing cv.pdf")
+            return original(run_dir, name, data)
+
+        monkeypatch.setattr(writer, "_write_file", fail_on_cv)
+        run = writer.write(_package())
+
+        assert run.status is RunStatus.FAILED
+        root = Path(run.run_dir)
+        assert root.exists()
+        assert not (root / "cv.pdf").exists()
+        # Successful diagnostics remain and the manifest is truthful.
+        names = {p.name for p in root.iterdir()}
+        assert {"job_description.txt", "warnings.json", MANIFEST_NAME} <= names
+        manifest = json.loads((root / MANIFEST_NAME).read_text("utf-8"))
+        assert manifest["status"] == "failed"
+        assert any("cv.pdf" in e for e in manifest["errors"])
+        assert "cv.pdf" not in {o["path"] for o in manifest["outputs"]}
+        leftovers = [p for p in (tmp_path / "runs").iterdir() if p.name.startswith(".run_tmp")]
+        assert leftovers == []
+
+    def test_unwritable_runs_root_raises_and_leaves_no_half_run(
+        self, tmp_path: Path, monkeypatch
+    ) -> None:
+        writer = RunArtifactWriter(tmp_path / "runs")
+
+        def fail_mkdtemp(*args, **kwargs):
+            raise OSError("read-only filesystem")
+
+        monkeypatch.setattr("src.infra.run_artifacts.tempfile.mkdtemp", fail_mkdtemp)
+        with pytest.raises(ArtifactWriteError):
+            writer.write(_package())
+        runs_root = tmp_path / "runs"
         assert not list(runs_root.glob("*run0001*"))
 
 

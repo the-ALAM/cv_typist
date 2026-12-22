@@ -328,7 +328,11 @@ class ArtifactWriterPort(Protocol):
     def write(self, package: RunPackage) -> GenerationRun:
         """Persist *package*; return the run manifest result.
 
+        Primary CV write failures are preserved as a ``FAILED`` manifest;
+        companion failures yield ``PARTIAL``.
+
         Raises:
-            ArtifactWriteError: the primary CV artifact could not be written.
+            ArtifactWriteError: the run directory could not be staged or
+                finalized atomically.
         """
         ...

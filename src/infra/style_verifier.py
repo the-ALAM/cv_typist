@@ -266,10 +266,23 @@ def _check_bullets(text: str) -> VerificationCheck:
     )
 
 
+def _split_paragraphs(text: str) -> list[str]:
+    """Split prose paragraphs from source text or extracted PDF text.
+
+    PDF extraction (pypdf) collapses inter-paragraph spacing to single
+    newlines, so when no blank-line paragraph breaks exist fall back to
+    non-empty lines as paragraph units.
+    """
+    blocks = [p.strip() for p in text.split("\n\n") if p.strip()]
+    if len(blocks) > 1:
+        return blocks
+    return [line.strip() for line in text.splitlines() if line.strip()]
+
+
 def _looks_like_cover_letter(text: str) -> bool:
     if re.search(r"\bDear\b", text):
         return True
-    paragraphs = [p for p in text.split("\n\n") if p.strip()]
+    paragraphs = _split_paragraphs(text)
     has_first_person = re.search(r"\b(I|my|me|we)\b", text) is not None
     return len(paragraphs) >= 2 and has_first_person and len(text) > 120
 
@@ -281,14 +294,27 @@ def _check_cover_letter_structure(text: str) -> VerificationCheck:
             status=CheckStatus.SKIPPED,
             details="text does not look like a cover letter",
         )
-    paragraphs = [p.strip() for p in text.split("\n\n") if p.strip()]
+    paragraphs = _split_paragraphs(text)
+    # A rendered letter may begin with a salutation paragraph; the opening
+    # check applies to the first prose paragraph after it.
+    prose = list(paragraphs)
+    if prose and (prose[0].lower().startswith(("dear ", "sehr ", "hi ", "hello ")) or (
+        prose[0].endswith(",") and len(prose[0]) <= 60
+    )):
+        prose = prose[1:]
     if len(paragraphs) < 3:
         return VerificationCheck(
             name="style_cover_letter_structure",
             status=CheckStatus.FAILED,
             details="cover letter has fewer than 3 paragraphs",
         )
-    first = _normalise(paragraphs[0])
+    if not prose:
+        return VerificationCheck(
+            name="style_cover_letter_structure",
+            status=CheckStatus.FAILED,
+            details="cover letter has no opening paragraph",
+        )
+    first = _normalise(prose[0])
     # Check last few paragraphs for closing (template may add sign-off/author after body)
     closing_candidates = " ".join(_normalise(p) for p in paragraphs[-3:])
     opening_ok = any(

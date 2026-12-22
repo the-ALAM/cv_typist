@@ -210,6 +210,23 @@ class TestCoverLetterStructure:
         structure = next(c for c in checks if c.name == "style_cover_letter_structure")
         assert structure.status == CheckStatus.SKIPPED
 
+    def test_single_newline_pdf_extraction_with_salutation_passes(self, tmp_path) -> None:
+        # pypdf fallback extraction collapses blank lines to single newlines.
+        extracted = (
+            "Dear Hiring Team,\n"
+            "I am excited to apply for the Data Engineer role at Medica, where I can build\n"
+            "scalable data pipelines.\n"
+            "I bring production experience with SQL and cloud infrastructure.\n"
+            "Medica's focus on data-driven decisions matches my interest in building\n"
+            "reliable data foundations.\n"
+            "I would welcome the chance to discuss how I can contribute to your data team.\n"
+            "Best regards,\n"
+            "Jordan Lee"
+        )
+        checks = _verify(extracted, tmp_path)
+        structure = next(c for c in checks if c.name == "style_cover_letter_structure")
+        assert structure.status == CheckStatus.PASSED, structure.details
+
 
 # ── bullet style ──────────────────────────────────────────────────────────────
 

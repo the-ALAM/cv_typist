@@ -384,22 +384,25 @@ class TestQuickTailorCancel:
         assert resp.status_code == 404
 
     @pytest.mark.asyncio
-    async def test_quick_tailor_job_lifecycle(self) -> None:
+    async def test_quick_tailor_job_lifecycle(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
         """quick-tailor: background job completes with result payload."""
         import json as _json
-        from unittest.mock import MagicMock
 
         from src.application.pipeline import Pipeline
         from src.entrypoints import api as api_module
         from src.entrypoints.api import app, set_pipeline
 
+        monkeypatch.setenv("ACTE_MASTER_PATH", "data/master_example.yaml")
+        monkeypatch.setenv("ACTE_CONFIG_PATH", "data/config_example.yaml")
         llm = MagicMock()
         llm.complete.return_value = _json.dumps({"exp-001": 0.9})
         renderer = MagicMock()
         renderer.render.return_value = (b"%PDF-1.4 mock", 1)
         set_pipeline(Pipeline(llm=llm, renderer=renderer))
         api_module._JOBS.clear()
-        api_module._RUNS_DIR = Path("/tmp/quick_tailor_runs")
+        api_module._RUNS_DIR = tmp_path / "quick_tailor_runs"
 
         transport = ASGITransport(app=app)
         async with AsyncClient(transport=transport, base_url="http://test") as client:

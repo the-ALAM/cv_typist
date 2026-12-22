@@ -1,15 +1,15 @@
 ---
-id: doc-7
-title: Reliable CV Generation and Continuous Quality Plan
-type: specification
-created_date: '2026-08-31 20:17'
-updated_date: '2026-08-31 20:46'
-tags:
+labels:
   - generation
   - quality
   - telegram
   - agentic
   - evaluation
+id: doc-7
+title: Reliable CV Generation and Continuous Quality Plan
+type: specification
+created_date: '2026-08-31 20:17'
+updated_date: '2026-08-31 20:46'
 ---
 # Reliable CV Generation and Continuous Quality Plan
 

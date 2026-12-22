@@ -2,7 +2,7 @@
 id: doc-8
 title: Verified Reliability Status and Agent Handoff
 created_date: '2026-12-22T18:32:48Z'
-updated_date: '2026-12-22T18:33:04Z'
+updated_date: '2026-12-22T18:55:57Z'
 labels:
   - reliability
   - handoff
@@ -14,6 +14,7 @@ Updated: 2026-12-22 (branch `feat/cvt-reliable-baseline`)
 ## Verified landed behavior
 
 - Default resume template (`templates/resume.typ.j2`) is self-contained — no `@preview/ats-friendly-resume` import, no network package fetch. A clean empty-package/cache `typst compile` succeeds and renders all sections with literal visible text.
+- Default Typst `compile_cmd` (`typst compile {file}`) runs through the bundled Python `typst.compile` binding in `run_compile` (no external `typst` binary), while custom compiler commands still execute as subprocesses.
 - Typst escaping (`src/infra/renderer.py::_typst_escape`) matches actual Typst semantics: `\` → `\\`, `"` → `\"`, `#` → `\u{23}`, `@` → `\u{40}`. Resume templates insert user strings through `#text("...")` string literals so markup does not turn them into smart-quoted prose or leak escaped backslashes.
 - PDF verification has a stable check contract: `page_count`, `text_layer`, `contact`, `reading_order`, `text_integrity`, `style_rule_<rule>`, `known_pitfalls`, `keyword_coverage`; style checks live in `VerificationResult.style_checks`. When `pdftotext` is unavailable, the verifier marks `degraded=True`, records a warning, keeps `text_layer=SKIPPED`, and still runs every text-layer check against the pypdf fallback.
 - Run writer (`RunArtifactWriter`) persists an atomic timestamped run directory under `output/runs/<UTC>Z_<run_id>/`. Primary `cv.pdf` write failure yields `RunStatus.FAILED` with a truthful manifest and diagnostics; companion failures yield `PARTIAL`; staging/finalization failures raise `ArtifactWriteError`. Manifest includes `grounding_failures` and output hashes.
@@ -32,11 +33,11 @@ uv run pytest tests/regression/test_golden_pdf_regression.py tests/evals -m eval
 
 # CI-selected offline suite (no live LLM/network needed; Typst Python binding used)
 uv run pytest -m "not integration and not e2e" -q
-# measured 2026-12-22: 858 passed, 5 skipped, 57 deselected
+# measured 2026-12-22: 859 passed, 5 skipped, 57 deselected
 
 # Full local suite (includes integration/e2e; optional tooling/live smoke paths may apply)
 uv run pytest tests/ -q
-# measured 2026-12-22: 915 passed, 2 skipped, 3 deselected
+# measured 2026-12-22: 916 passed, 2 skipped, 3 deselected
 
 # Static/security gates (offline)
 uv run ruff check src/ tests/ tools/

@@ -55,7 +55,7 @@ The response must be a single JSON object and nothing else.
 {
   "selected_experience_ids": ["<master experience id>", "..."],
   "rephrased_bullets": {"<experience id>": ["<bullet>", "..."]},
-  "summary": "<2-3 sentence professional summary or null>",
+  "summary": "<2-line professional summary, 20-30 words, or null>",
   "cover_letter": {
     "opening": "<one sentence>",
     "body_paragraphs": ["<paragraph>", "<paragraph>", "<paragraph>"],

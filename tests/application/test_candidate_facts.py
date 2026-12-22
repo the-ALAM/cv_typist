@@ -76,7 +76,9 @@ class TestDeriveExperienceFact:
         # 2020-01..2020-12 + 2020-06..2021-05 -> union Jan2020..May2021 = 17
         fact = derive_experience_fact(_master(["2020-01 - 2020-12", "2020-06 - 2021-05"]), AS_OF)
         assert fact.total_months == 17
-        assert fact.total_years_display == "1.4"
+        assert fact.total_years_display == "2"  # ceil(17/12) = 2
+        assert fact.total_years == 1.4
+        assert fact.total_years_rounded == 2
         assert fact.as_of == "2026-09-01"
 
     def test_projects_do_not_add_to_total(self) -> None:
@@ -106,7 +108,8 @@ class TestDeriveExperienceFact:
     def test_summary_line_quotable(self) -> None:
         fact = derive_experience_fact(_master(["2020 - 2025"]), AS_OF)
         line = fact.summary_line()
-        assert "6.0 years" in line
+        assert "6 years" in line
+        assert "never decimals" in line
         assert "as of 2026-09-01" in line
 
 

@@ -6,7 +6,7 @@ The codebase follows a **layered hexagonal architecture** with strict dependency
 
 ## Features
 
-- **AI selection & tailoring** — score/reorder experiences against a job description, rephrase bullets, add a professional summary, optimize ATS keywords, order sections.
+- **AI selection & tailoring** — score/reorder experiences against a job description, rephrase bullets, add a 2-line professional summary with whole-year rounded experience, optimize ATS keywords, order sections.
 - **Optimizer (`--optimize`)** — optional critic/defender/reviser pass after the standard draft; only verified improvements are kept, and failures preserve the baseline draft.
 - **Evaluation flywheel** — 29-scenario deterministic hard-gate corpus, opt-in LM Studio pairwise comparison with blinded judging, append-only feedback, and human-approved prompt/skill promotion with rollback.
 - **Progress + streaming** — CLI/tqdm progress, SSE job events, and shared error hints across CLI/API/Telegram.
@@ -189,7 +189,9 @@ The **ResolvedContent** boundary separates the AI layer from the layout layer. T
 
 `data/master_example.yaml` is populated with Mohammad Alam's profile from the
 reference CV (personal details, three work experiences, eight skill categories,
-six projects, and education):
+six projects, education, and the 2-line reference `summary`). The sample
+`data/job_description.txt` targets that reference profile; `--generate-summary`
+replaces the default summary with a grounded 2-line version:
 
 ```yaml
 personal:
@@ -292,7 +294,7 @@ uv run python -m src.entrypoints.cli generate \
 | Flag | Description |
 |------|-------------|
 | `--evaluate` | Run the eligibility gate before generation; block (exit 1) if it fails |
-| `--generate-summary` | Generate a tailored professional summary |
+| `--generate-summary` | Generate a tailored summary (max 2 rendered lines / 170 chars; whole-year ceil experience); master `summary` is the default |
 | `--gap-report` | Generate a grounded requirement gap report |
 | `--review` | Run the drafter→reviewer pass after drafting (requires `--jd`) |
 | `--optimize` | Run the optional critic/defender/reviser optimization pass |
@@ -428,16 +430,16 @@ uv run python -m src.entrypoints.cli generate \
 uv sync --group dev
 
 # Required offline PDF/package quality gate (no live LLM/network/real profile)
-uv run pytest tests/regression/test_golden_pdf_regression.py tests/evals -m evalgate -q
-# Measured 2026-12-23: 24 passed, 1 skipped, 54 deselected
+uv run pytest tests/regression/test_golden_pdf_regression.py tests/regression/test_reference_cv_parity.py tests/evals -m evalgate -q
+# Measured 2026-12-23: 25 passed, 1 skipped, 54 deselected
 
 # CI-selected offline suite (no live LLM/network; uses Typst Python binding)
 uv run pytest -m "not integration and not e2e" -q
-# Measured 2026-12-23: 965 passed, 5 skipped, 57 deselected
+# Measured 2026-12-23: 971 passed, 5 skipped, 57 deselected
 
 # Full local suite (includes integration/e2e; optional tooling/live smoke paths may apply)
 uv run pytest tests/ -q
-# Measured 2026-12-23: 1022 passed, 2 skipped, 3 deselected
+# Measured 2026-12-23: 1028 passed, 2 skipped, 3 deselected
 
 # Run by layer
 uv run pytest tests/domain/ -v             # fast unit tests (zero I/O)

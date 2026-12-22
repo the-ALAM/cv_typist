@@ -35,6 +35,7 @@ from ..domain.timeline import DerivedExperienceFact
 from .cover_letter import _clean_json_response, build_salutation, build_sign_off
 from .grounding import GroundingGuard
 from .skill_loader import load_skill_prompt_or_default
+from .summary_writer import clamp_summary
 
 logger = logging.getLogger(__name__)
 
@@ -115,10 +116,11 @@ class ConsolidatedDrafter:
         if config.generate_summary:
             summary = data.get("summary")
             if isinstance(summary, str) and summary.strip():
+                summary = clamp_summary(summary)
                 if _EM_DASH_RE.search(summary):
                     warnings.append("Consolidated summary dropped: contains em/en-dash")
-                else:
-                    draft.resolved = draft.resolved.model_copy(update={"summary": summary.strip()})
+                elif summary:
+                    draft.resolved = draft.resolved.model_copy(update={"summary": summary})
             else:
                 warnings.append("Consolidated summary missing: falling back to specialist path")
 
@@ -162,6 +164,7 @@ class ConsolidatedDrafter:
         request = {
             "rephrase": config.allow_rephrasing,
             "summary_requested": config.generate_summary,
+            "summary_constraints": "at most 2 lines, 20-30 words, <=170 chars, integer years rounded up",
             "cover_letter_requested": config.generate_cover_letter,
             "language": parsed_jd.language if parsed_jd is not None else "en",
             "experience_ids": [exp.id for exp in master.experiences],
@@ -226,6 +229,7 @@ class ConsolidatedDrafter:
             raise SelectionError("Consolidated draft selected no known experiences")
 
         resolved = ResolvedContent(
+            summary=master.summary,
             experiences=ordered,
             personal=master.personal,
             skills=master.skills,

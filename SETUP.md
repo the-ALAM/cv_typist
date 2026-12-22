@@ -128,7 +128,8 @@ cp data/master_example.yaml data/master.yaml
 # Never commit data/master.yaml.
 ```
 
-The tracked example reflects Mohammad Alam's profile from the reference CV
+The tracked example reflects Mohammad Alam's profile from the reference CV,
+including the default 2-line summary; experience totals use rounded-up whole years
 (three roles, eight skill categories, six projects, engineering education) and
 the default template matches its 2-page LaTeX-style layout. Replace private
 details in your own `data/master.yaml`; all automated tests use synthetic

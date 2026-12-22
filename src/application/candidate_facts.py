@@ -11,6 +11,7 @@ Dependency rule: domain/ + infra/ + stdlib only (no entrypoints).
 
 from __future__ import annotations
 
+import math
 from datetime import date as _date
 
 from ..domain.models import MasterExperience
@@ -62,7 +63,7 @@ def derive_experience_fact(master: MasterExperience, as_of: _date) -> DerivedExp
     return DerivedExperienceFact(
         as_of=as_of.isoformat(),
         total_months=total_months,
-        total_years_display=f"{round(total_months / 12.0, 1):.1f}",
+        total_years_display=str(math.ceil(total_months / 12.0)),
         employment=valid,
         excluded_warnings=warnings,
     )

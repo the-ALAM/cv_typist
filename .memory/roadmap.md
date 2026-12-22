@@ -13,7 +13,7 @@ metadata:
 
 **Status:** ✅ Complete
 
-**Exit gate:** Pipeline produces tailored PDFs from CLI and API with all 5 phases active + 9 ai-job-search integration phases. Reliability baseline and eval flywheel/UX pass are landed on master; measured gates (1022 full / 965 CI-selected / 24 offline evalgate) and component status are tracked in `docs/STATUS.md`.
+**Exit gate:** Pipeline produces tailored PDFs from CLI and API with all 5 phases active + 9 ai-job-search integration phases. Reliability baseline and eval flywheel/UX pass are landed on master; measured gates (1028 full / 971 CI-selected / 25 offline evalgate) and component status are tracked in `docs/STATUS.md`.
 
 ### Completed (Core Phases 1-5)
 

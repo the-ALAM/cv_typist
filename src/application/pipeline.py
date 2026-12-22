@@ -676,12 +676,17 @@ class Pipeline:
                 logger.debug("Empty job_description provided; using non-AI path")
             sorted_experiences = sorted(master.experiences, key=lambda e: e.priority, reverse=True)
             resolved = ResolvedContent(
+                summary=master.summary,
                 experiences=sorted_experiences,
                 personal=master.personal,
                 skills=master.skills,
                 projects=master.projects,
                 education=master.education,
             )
+
+        # Preserve the master profile summary as the default (AI may replace it).
+        if resolved.summary is None and master.summary:
+            resolved = resolved.model_copy(update={"summary": master.summary})
 
         # Apply optional enhancements — only what the consolidated draft did
         # not already deliver (summary), plus keyword optimization (never

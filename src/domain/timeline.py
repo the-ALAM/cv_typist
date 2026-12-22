@@ -10,6 +10,7 @@ Dependency rule: stdlib + pydantic only. No imports from acte.*.
 
 from __future__ import annotations
 
+import math
 from enum import StrEnum
 
 from pydantic import BaseModel, Field
@@ -68,7 +69,7 @@ class DerivedExperienceFact(BaseModel):
 
     as_of: str  # ISO date of the run-level reference date
     total_months: int
-    total_years_display: str  # one-decimal years, e.g. "6.5"
+    total_years_display: str  # rounded-up whole years, e.g. "5"
     employment: list[NormalizedEmployment] = Field(default_factory=list)
     excluded_warnings: list[IntervalWarning] = Field(default_factory=list)
 
@@ -76,11 +77,17 @@ class DerivedExperienceFact(BaseModel):
     def total_years(self) -> float:
         return round(self.total_months / 12.0, 1)
 
+    @property
+    def total_years_rounded(self) -> int:
+        """Approximate experience in whole years, rounding up (ceil)."""
+        return math.ceil(self.total_months / 12.0)
+
     def summary_line(self) -> str:
         """Human-readable line for prompts and manifests."""
         return (
             f"Total professional experience: {self.total_years_display} years "
             f"({self.total_months} months, union of "
             f"{len(self.employment)} employment intervals, "
-            f"{len(self.excluded_warnings)} excluded with warnings, as of {self.as_of})"
+            f"{len(self.excluded_warnings)} excluded with warnings, as of {self.as_of}; "
+            "always use this rounded-up whole-year figure, never decimals)"
         )

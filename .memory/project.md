@@ -41,7 +41,7 @@ onto that SSOT after resolving integration conflicts and re-verifying gates.
 | **Eval Flywheel — CVT-22 parent (corpus, live compare, feedback, learning/promotion)** | ✅ Complete (CVT-22.1–22.4 + CVT-25), merged with reliability baseline |
 | **CVT-3 — Progress feedback (CLI bars, SSE, error hints)** | ✅ Complete |
 | **CVT-37 — Upstream update preview** | ✅ Complete |
-| Tests passing | ✅ **1022 passed, 2 skipped, 3 deselected** full; **965 passed, 5 skipped, 57 deselected** CI-selected; **24 passed, 1 skipped, 54 deselected** required offline PDF gate |
+| Tests passing | ✅ **1028 passed, 2 skipped, 3 deselected** full; **971 passed, 5 skipped, 57 deselected** CI-selected; **25 passed, 1 skipped, 54 deselected** required offline PDF gate |
 | .memory/ knowledge bundle | ✅ Updated |
 
 See `docs/STATUS.md`, `.memory/agent-playbook.md`, and Backlog doc-10
@@ -86,6 +86,7 @@ only for AI-provider features. Every run can emit an atomic package under
 | `src/infra/application_reviewer.py` | Drafter→reviewer pass |
 | `src/infra/cover_letter.py` | CoverLetterAgent + CoverLetterRenderer |
 | `src/infra/llm.py` | LiteLLMClient with exponential backoff, OpenCode Go/Zen headers/session, structured LLM events |
+| `src/infra/summary_writer.py` | 2-line/170-char summary clamp, whole-year ceil prompt facts, master summary default |
 | `src/infra/telemetry.py` | Structured text/JSONL logging, context fields, file-load hashes |
 | `src/infra/selection.py` | SelectionAgent — AI experience scoring |
 | `src/infra/grounding.py` | GroundingGuard — hallucination detection |
@@ -104,8 +105,8 @@ only for AI-provider features. Every run can emit an atomic package under
 | `templates/resume.typ.j2` | Self-contained Typst template matching reference CV layout with `\| te` + `#text(...)` insertion |
 | `templates/cover_letter/main.typ` | Typst cover-letter template |
 | `tests/evals/` | 29-scenario deterministic gate tests |
-| `tests/regression/` | Golden PDF/package regression fixtures, tests, retained golden output |
-| `.github/workflows/ci.yml` | Required `pdf-quality-gate` job + CI-selected offline tests |
+| `tests/regression/` | Golden PDF/package regression fixtures, reference-CV ground-truth parity scenario, retained golden output |
+| `.github/workflows/ci.yml` | Required `pdf-quality-gate` (incl. reference parity) + CI-selected offline tests + offline E2E job |
 | `.claude/settings.json` | Tool allowlist (unsafe binaries disallowed by security guards) |
 | `docs/STATUS.md` | Current verified component/test status |
 | `SETUP.md` | Setup and usage guide |

@@ -39,7 +39,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **[DOC-METADATA]** All `.md` files in `docs/` and `.memory/` must have frontmatter with `metadata: { updated: YYYY-MM-DD, commit: <hash> }`. MEMORY.md exempt. Keep README/STATUS/memory test counts in sync with measured final gates.
 
-**[VERIFY-BEFORE-DONE]** Do not mark a Backlog AC Done or claim completion without executing checks and recording evidence. Required offline gate: `uv run pytest tests/regression/test_golden_pdf_regression.py tests/evals -m evalgate -q` (24 passed, 1 skipped, 54 deselected; measured 2026-12-23). CI-selected: `uv run pytest -m "not integration and not e2e" -q` (965 passed, 5 skipped, 57 deselected). Full local: `uv run pytest tests/ -q` (1022 passed, 2 skipped, 3 deselected). Also run `uv run ruff check src/ tests/ tools/`, `python3 tools/security_guards.py`, `git diff --check`. Update docs counts only after measuring.
+**[VERIFY-BEFORE-DONE]** Do not mark a Backlog AC Done or claim completion without executing checks and recording evidence. Required offline gate: `uv run pytest tests/regression/test_golden_pdf_regression.py tests/regression/test_reference_cv_parity.py tests/evals -m evalgate -q` (25 passed, 1 skipped, 54 deselected; measured 2026-12-23). CI-selected: `uv run pytest -m "not integration and not e2e" -q` (971 passed, 5 skipped, 57 deselected). Full local: `uv run pytest tests/ -q` (1028 passed, 2 skipped, 3 deselected). Also run `uv run ruff check src/ tests/ tools/`, `python3 tools/security_guards.py`, `git diff --check`. Update docs counts only after measuring.
 
 **[RELIABILITY-FALLBACK]** Optional paths must never break baseline output: optimizer/LLM failures preserve the standard draft; gap-grounding failures preserve any prior validated report and record structured `grounding_failures` + warnings; companion artifact failures yield `RunStatus.PARTIAL`; primary `cv.pdf` write failure yields `FAILED` manifest with truthful diagnostics; staging/finalization errors raise `ArtifactWriteError`. Verifier check names are stable (`page_count`, `text_layer`, `contact`, `reading_order`, `text_integrity`, `style_rule_<rule>`, `known_pitfalls`, `keyword_coverage`); missing `pdftotext` sets `degraded=True`, warns, skips only `text_layer`, and still runs all other checks on pypdf text. Never silently skip contact/reading-order/integrity.
 
@@ -116,12 +116,12 @@ All daily work on `feat/*`. PRs target `master`; wait for required CI (including
 uv sync --group dev
 
 # Required offline PDF/package quality gate (network-free; no real profile)
-uv run pytest tests/regression/test_golden_pdf_regression.py tests/evals -m evalgate -q
-# CI-selected offline suite (2026-12-23: 965 passed, 5 skipped, 57 deselected)
+uv run pytest tests/regression/test_golden_pdf_regression.py tests/regression/test_reference_cv_parity.py tests/evals -m evalgate -q
+# CI-selected offline suite (2026-12-23: 971 passed, 5 skipped, 57 deselected)
 uv run pytest -m "not integration and not e2e" -q
 # Connectivity smoke (live; requires provider key): uv run python -m src.entrypoints.cli test-llm --provider opencode_go --model deepseek-v4.1-flash --log-format json
 
-# Full local suite (2026-12-23: 1022 passed, 2 skipped, 3 deselected)
+# Full local suite (2026-12-23: 1028 passed, 2 skipped, 3 deselected)
 uv run pytest tests/ -q
 # Focused tests
 uv run pytest tests/domain/ -q                 # pure unit tests
@@ -164,7 +164,7 @@ backlog task edit CVT-XX --check-ac 1 -s Done --notes "evidence..."
 backlog doc view doc-10
 ```
 
-**Operational note:** tests use synthetic fixtures and must never open the private `data/master.yaml`. `pdftotext` is optional (pypdf degraded fallback runs all checks except `text_layer`); default Typst compilation uses the in-process Python binding. The default template matches the reference CV layout (New Computer Modern 12pt, 30pt margins, 2-page config, headings `Summary`/`Skills`/`Work Experience`/`Projects`/`Education`) and `data/master_example.yaml` reflects that reference profile. OpenCode Go/Zen (`--provider opencode_go|opencode_zen`, `OPENCODE_API_KEY`, automatic `x-opencode-session` + User-Agent) requires `test-llm` to validate live connectivity. All CLI commands support `--log-format text|json` and `--log-level`; JSON mode must keep stderr pure JSONL and never log API keys, raw prompts, or private profile contents (`src/infra/telemetry.py`).
+**Operational note:** tests use synthetic fixtures and must never open the private `data/master.yaml`. `pdftotext` is optional (pypdf degraded fallback runs all checks except `text_layer`); default Typst compilation uses the in-process Python binding. The default template matches the reference CV layout (New Computer Modern 12pt, 30pt margins, 2-page config, headings `Summary`/`Skills`/`Work Experience`/`Projects`/`Education`) and `data/master_example.yaml` reflects that reference profile (with default 2-line summary; generated summaries clamp to 170 chars and experience totals round up to whole years). `tests/regression/test_reference_cv_parity.py` is the offline ground-truth scenario and CI runs an offline `e2e` job. OpenCode Go/Zen (`--provider opencode_go|opencode_zen`, `OPENCODE_API_KEY`, automatic `x-opencode-session` + User-Agent) requires `test-llm` to validate live connectivity. All CLI commands support `--log-format text|json` and `--log-level`; JSON mode must keep stderr pure JSONL and never log API keys, raw prompts, or private profile contents (`src/infra/telemetry.py`).
 ## Architecture
 
 ### Layered Hexagonal Architecture (strict dependency order)

@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from .models import (
     GenerationArtifact,
+    GroundingFailure,
     MasterExperience,
     ResolvedContent,
     TailoredConfig,
@@ -118,6 +119,7 @@ class GenerationRun(BaseModel):
     selected_source_ids: list[str] = Field(default_factory=list)
     experience_fact: dict[str, Any] | None = None
     verification_summary: dict[str, Any] | None = None
+    grounding_failures: list[GroundingFailure] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
     errors: list[str] = Field(default_factory=list)
     degradation: list[str] = Field(default_factory=list)

@@ -92,6 +92,9 @@ def render_gap_report_md(report: GapReport) -> str:
         for item in items:
             req = _md_escape(item.requirement)
             evidence = f" — evidence: {_md_escape(item.evidence)}" if item.evidence else ""
+            if item.evidence_ids:
+                ids = ", ".join(_md_escape(eid) for eid in item.evidence_ids)
+                evidence += f" (evidence_ids: {ids})"
             lines.append(f"- **[{status}]** {req}{evidence}")
             if item.suggestion:
                 lines.append(f"  - Suggestion: {_md_escape(item.suggestion)}")
@@ -333,6 +336,7 @@ class RunArtifactWriter:
                 verification_summary=package.artifact.verification.model_dump(mode="json")
                 if package.artifact.verification is not None
                 else None,
+                grounding_failures=list(package.artifact.grounding_failures),
                 warnings=warnings,
                 errors=errors,
                 degradation=[

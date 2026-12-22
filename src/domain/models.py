@@ -265,6 +265,7 @@ class GapItem(BaseModel):
     requirement: str
     status: str  # "matched", "partial", "unmatched"
     evidence: str | None = None  # which experience/skill covers it
+    evidence_ids: list[str] = Field(default_factory=list)  # canonical experience IDs
     suggestion: str | None = None  # how to address the gap
 
 

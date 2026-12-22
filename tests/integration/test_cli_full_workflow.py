@@ -139,13 +139,15 @@ GAP_JSON = json.dumps(
             "requirement": "SQL",
             "status": "matched",
             "evidence": "built REST APIs with Django and PostgreSQL",
+            "evidence_ids": ["exp-001", "exp-002"],
             "suggestion": None,
         },
         {
             "requirement": "Snowflake",
             "status": "unmatched",
             "evidence": None,
-            "suggestion": "frame cloud platform experience toward Snowflake",
+            "evidence_ids": [],
+            "suggestion": "Consider earning a Snowflake certification to close this gap",
         },
     ]
 )

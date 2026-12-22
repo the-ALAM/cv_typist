@@ -20,6 +20,7 @@ from datetime import date as _date
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from ..domain.exceptions import GapGroundingError
 from ..domain.models import (
     CoverLetterContent,
     GapReport,
@@ -834,6 +835,22 @@ class Pipeline:
                     report = self._gap_analysis.analyze(master, parsed_jd)
                     artifact = artifact.model_copy(update={"gap_report": report})
                     logger.info("Gap analysis complete: %.1f%% match", report.overall_match_pct)
+                except GapGroundingError as exc:
+                    failures = list(exc.failures)
+                    warnings = [
+                        f"Gap report grounding failure: {f.message}" for f in failures
+                    ] or [f"Gap report grounding failure: {exc}"]
+                    logger.warning(
+                        "Gap analysis grounding failed; preserving prior report: %s", exc
+                    )
+                    # Preserve any prior validated gap_report; surface structured
+                    # grounding failures and readable warnings on the artifact.
+                    artifact = artifact.model_copy(
+                        update={
+                            "warnings": artifact.warnings + warnings,
+                            "grounding_failures": artifact.grounding_failures + failures,
+                        }
+                    )
                 except Exception as exc:
                     logger.warning("Gap analysis failed: %s", exc)
 

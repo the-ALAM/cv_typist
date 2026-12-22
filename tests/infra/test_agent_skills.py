@@ -294,14 +294,16 @@ class TestGapAnalysisAgent:
                 {
                     "requirement": "Python",
                     "status": "matched",
-                    "evidence": "Senior Engineer at Acme",
+                    "evidence": "Senior Engineer at Acme Corp",
+                    "evidence_ids": ["exp-001"],
                     "suggestion": None,
                 },
                 {
                     "requirement": "Snowflake",
                     "status": "unmatched",
                     "evidence": None,
-                    "suggestion": "Highlight cloud experience",
+                    "evidence_ids": [],
+                    "suggestion": "Consider earning a Snowflake certification to close this gap",
                 },
             ]
         )

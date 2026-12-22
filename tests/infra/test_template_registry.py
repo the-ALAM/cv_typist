@@ -6,6 +6,7 @@ test suite does not depend on a Typst/LaTeX binary.
 
 from __future__ import annotations
 
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -232,7 +233,8 @@ class TestTemplateRegistry:
 
     def test_active_none_for_missing(self, tmp_path: Path) -> None:
         assert TemplateRegistry(tmp_path).active(None) is None
-        assert TemplateRegistry(tmp_path).active("ghost") is None
+        with pytest.raises(TemplateManifestError, match="Template manifest not found"):
+            TemplateRegistry(tmp_path).active("ghost")
 
     def test_active_returns_manifest(self, tmp_path: Path) -> None:
         self._write_template(tmp_path, "ats")
@@ -307,3 +309,17 @@ class TestRunCompile:
         source.write_text("x", encoding="utf-8")
         with pytest.raises(TemplateCompileError):
             run_compile("echo {file}", source, tmp_path)
+
+    def test_default_typst_command_uses_bundled_binding(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        source = tmp_path / "main.typ"
+        source.write_text("= Hello\n\nOffline compile.", encoding="utf-8")
+
+        def fail_subprocess(*args, **kwargs):
+            raise AssertionError("default typst compile must not shell out")
+
+        monkeypatch.setattr(subprocess, "run", fail_subprocess)
+        pdf = run_compile("typst compile {file}", source, tmp_path)
+        assert pdf == tmp_path / "main.pdf"
+        assert pdf.read_bytes().startswith(b"%PDF")

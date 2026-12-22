@@ -92,6 +92,9 @@ def render_gap_report_md(report: GapReport) -> str:
         for item in items:
             req = _md_escape(item.requirement)
             evidence = f" — evidence: {_md_escape(item.evidence)}" if item.evidence else ""
+            if item.evidence_ids:
+                ids = ", ".join(_md_escape(eid) for eid in item.evidence_ids)
+                evidence += f" (evidence_ids: {ids})"
             lines.append(f"- **[{status}]** {req}{evidence}")
             if item.suggestion:
                 lines.append(f"  - Suggestion: {_md_escape(item.suggestion)}")
@@ -178,10 +181,13 @@ class RunArtifactWriter:
     def write(self, package: RunPackage) -> GenerationRun:
         """Persist one run; return its manifest result.
 
+        A primary CV write failure is recorded as ``RunStatus.FAILED`` in a
+        truthful manifest (successfully written diagnostics remain under the
+        run directory). Companion failures downgrade status to ``PARTIAL``.
+
         Raises:
-            ArtifactWriteError: primary CV write failed (run recorded FAILED
-                with diagnostics — files written so far remain under the
-                run directory).
+            ArtifactWriteError: the run directory could not be staged or
+                finalized atomically (so no manifest could be preserved).
         """
         errors: list[str] = list(package.errors)
         outputs: list[OutputRecord] = []
@@ -201,14 +207,15 @@ class RunArtifactWriter:
         except OSError as exc:
             raise ArtifactWriteError(f"Failed to stage run {package.run_id}: {exc}") from exc
 
+        primary_failed = False
         try:
-            # 1. Primary CV — failure makes the whole run FAILED.
+            # 1. Primary CV — failure marks the whole run FAILED, but the
+            # truthful manifest and successfully written diagnostics remain.
             try:
                 outputs.append(self._write_file(tmp_dir, "cv.pdf", package.artifact.pdf_bytes))
             except OSError as exc:
-                raise ArtifactWriteError(
-                    f"Failed to write cv.pdf for run {package.run_id}: {exc}"
-                ) from exc
+                primary_failed = True
+                errors.append(f"Failed to write cv.pdf for run {package.run_id}: {exc}")
 
             # 2. Inputs (always).
             jd_text = package.job_description or ""
@@ -301,9 +308,12 @@ class RunArtifactWriter:
 
             # 5. Manifest (always, written last inside the temp dir).
             requested_missing = self._missing_requested(package, outputs, errors)
-            status = RunStatus.COMPLETE
-            if errors or requested_missing:
+            if primary_failed:
+                status = RunStatus.FAILED
+            elif errors or requested_missing:
                 status = RunStatus.PARTIAL
+            else:
+                status = RunStatus.COMPLETE
 
             run = GenerationRun(
                 run_id=package.run_id,
@@ -326,6 +336,7 @@ class RunArtifactWriter:
                 verification_summary=package.artifact.verification.model_dump(mode="json")
                 if package.artifact.verification is not None
                 else None,
+                grounding_failures=list(package.artifact.grounding_failures),
                 warnings=warnings,
                 errors=errors,
                 degradation=[

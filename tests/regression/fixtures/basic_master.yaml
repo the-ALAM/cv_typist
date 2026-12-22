@@ -1,0 +1,40 @@
+personal:
+  name: Alex Example
+  location: Berlin, Germany
+  email: alex.example@example.com
+  phone: +1 555 0101
+  linkedin: linkedin.com/in/alex-example
+experiences:
+- id: exp-001
+  role: Backend Engineer
+  company: ExampleCo
+  date: 2021-01 - 2023-12
+  bullets:
+  - Built Python services for customer onboarding
+  - Reduced API response time by 30%
+  keywords:
+  - Python
+  - FastAPI
+  priority: 0.9
+- id: exp-002
+  role: Software Engineer
+  company: SampleSoft
+  date: 2019-01 - 2020-12
+  bullets:
+  - Developed REST APIs with PostgreSQL
+  - Automated weekly release checks
+  keywords:
+  - Python
+  - PostgreSQL
+  priority: 0.7
+skills:
+  Languages:
+  - Python
+  - SQL
+  Frameworks:
+  - FastAPI
+education:
+- institution: Example University
+  location: Berlin
+  degree: B.Sc. Computer Science
+  date: 2015 - 2019

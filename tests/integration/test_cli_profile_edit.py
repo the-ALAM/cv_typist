@@ -9,7 +9,6 @@ import yaml
 from typer.testing import CliRunner
 
 from src.entrypoints.cli import app
-from src.infra import profile_loader as pl
 from src.infra.master_yaml import load_master_envelope
 
 SAMPLE_MASTER_YAML = {

@@ -9,8 +9,20 @@ Runs post-render verification on generated PDF bytes:
   * writing-style guardrails (advisory, via skills/03-writing-style.md)
 
 pdftotext (poppler) is the preferred text-layer extractor. If it is missing
-or fails, the verifier degrades gracefully: text-layer checks are skipped,
-pypdf's extract_text() is used for keyword checks, and a warning is recorded.
+or fails, the verifier falls back to pypdf's extract_text(), marks the result
+degraded, and records a warning — but still emits every check below against
+the fallback text so callers can rely on one stable check contract.
+
+Stable ``VerificationCheck.name`` values:
+  * ``page_count`` — rendered PDF pages within the expected limit
+  * ``text_layer`` — extractor availability (PASSED or SKIPPED if degraded)
+  * ``contact`` — email/phone present literally (SKIPPED if no contact data)
+  * ``reading_order`` — section headings appear in the requested order
+  * ``text_integrity`` — no (cid:NNN) markers or replacement characters
+  * ``style_rule_<rule>`` — one per template style rule (PASSED/FAILED/SKIPPED)
+  * ``known_pitfalls`` — no template-known pitfall phrases present
+  * ``keyword_coverage`` — JD keyword coverage (SKIPPED if no keywords)
+Style guardrails are returned separately in ``VerificationResult.style_checks``.
 
 Dependency rule: domain/ + pypdf + stdlib (subprocess, shutil, re) only.
 """
@@ -91,6 +103,18 @@ def _extract_with_pypdf(pdf_bytes: bytes) -> str:
 
 def _count_pages(pdf_bytes: bytes) -> int:
     return len(PdfReader(io.BytesIO(pdf_bytes)).pages)
+
+
+def extract_text(pdf_bytes: bytes) -> tuple[str, bool]:
+    """Extract the ATS text layer, preferring pdftotext.
+
+    Returns ``(text, degraded)``. ``degraded`` is True when pdftotext was
+    unavailable/failed and the pypdf fallback was used.
+    """
+    text = _extract_with_pdftotext(pdf_bytes)
+    if text is not None:
+        return text, False
+    return _extract_with_pypdf(pdf_bytes), True
 
 
 # ── matching helpers ─────────────────────────────────────────────────────────
@@ -443,19 +467,17 @@ def verify_pdf_output(
 
     checks = [_check_page_count(pdf_bytes, expected_pages)]
 
-    text = _extract_with_pdftotext(pdf_bytes)
-    degraded = text is None
+    text, degraded = extract_text(pdf_bytes)
     if degraded:
-        text = _extract_with_pypdf(pdf_bytes)
         warnings.append(
-            "pdftotext unavailable; text-layer checks skipped, pypdf fallback used for keywords"
+            "pdftotext unavailable; using pypdf fallback for text-layer verification"
         )
         logger.warning("pdftotext unavailable; using pypdf fallback for verification")
         checks.append(
             VerificationCheck(
                 name="text_layer",
                 status=CheckStatus.SKIPPED,
-                details="pdftotext unavailable",
+                details="pdftotext unavailable; pypdf fallback used",
             )
         )
     else:
@@ -466,10 +488,10 @@ def verify_pdf_output(
                 details=f"extracted {len(text)} chars",
             )
         )
-        checks.append(_check_contact(text, contact))
-        checks.append(_check_reading_order(text, section_order, template_manifest, warnings))
-        checks.append(_check_text_integrity(text))
-        checks.extend(_check_template_rules(text, template_manifest))
+    checks.append(_check_contact(text, contact))
+    checks.append(_check_reading_order(text, section_order, template_manifest, warnings))
+    checks.append(_check_text_integrity(text))
+    checks.extend(_check_template_rules(text, template_manifest))
 
     keyword_matches, keyword_check = _build_keyword_matches(
         text, jd_keywords, candidate_skills, synonym_map

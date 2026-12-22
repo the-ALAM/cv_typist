@@ -1,4 +1,7 @@
 ---
+title: Master Profile Conversational Editor
+---
+---
 id: CVT-8
 title: "feat(master): Implement master profile conversational editor — interactive editing of personal experience data"
 status: To Do

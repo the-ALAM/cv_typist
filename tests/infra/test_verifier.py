@@ -21,6 +21,7 @@ from src.domain.verification import (
 from src.infra.verifier import (
     PdfVerifier,
     _extract_with_pdftotext,
+    extract_text,
     verify_pdf_output,
 )
 
@@ -293,6 +294,9 @@ class TestDegradedMode:
         assert "text_layer" in names
         text_layer = next(c for c in result.checks if c.name == "text_layer")
         assert text_layer.status == CheckStatus.SKIPPED
+        # Stable check contract: every text-layer check is still emitted
+        # against the pypdf fallback text, never silently dropped.
+        assert {"contact", "reading_order", "text_integrity"} <= names
         # pypdf fallback still runs keyword checks
         assert any(m.status == KeywordStatus.COVERED for m in result.keyword_matches)
         assert any("pdftotext unavailable" in w for w in result.warnings)
@@ -450,9 +454,9 @@ class TestIntegrationRealPdf:
         pdf_bytes, page_count = renderer.render(content, LayoutParams(), tmp_path)
         assert page_count >= 1
 
-        # Confirm email and phone are extractable as literal text
-        extracted = _extract_with_pdftotext(pdf_bytes)
-        assert extracted is not None, "pdftotext must be available for integration test"
+        # Confirm email and phone are extractable as literal text via the
+        # production extractor (pdftotext when available, pypdf fallback).
+        extracted, _degraded = extract_text(pdf_bytes)
         assert "jane@example.com" in extracted
         assert phone_intl in extracted
 

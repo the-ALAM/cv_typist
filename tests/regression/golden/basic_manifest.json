@@ -1,0 +1,168 @@
+{
+  "created_at": "2026-12-22T18:17:29+00:00",
+  "degradation": [],
+  "errors": [],
+  "experience_fact": null,
+  "grounding_failures": [],
+  "jd_sha256": "99e82b928c594a433e8c1e400fbb4015a846ec305fa065e6ac251740938cabde",
+  "outputs": [
+    {
+      "bytes": 31482,
+      "path": "cv.pdf",
+      "sha256": "cb7318ee940a9d68aac7608b01cf84ebaf6c0813f56586abe3bb7386680fba5b"
+    },
+    {
+      "bytes": 134,
+      "path": "job_description.txt",
+      "sha256": "99e82b928c594a433e8c1e400fbb4015a846ec305fa065e6ac251740938cabde"
+    },
+    {
+      "bytes": 1611,
+      "path": "resolved_content.json",
+      "sha256": "5fafd868997423e5cb05500d05e672ad8c510497145aee90ae55455c15020da4"
+    },
+    {
+      "bytes": 908,
+      "path": "tailoring_plan.json",
+      "sha256": "54a4d744e5689a93b54e7f5de59542d512c494e0680cc4de627db7578b4613ac"
+    },
+    {
+      "bytes": 2730,
+      "path": "verification.json",
+      "sha256": "8cbf35d4df3ba4d6b0036b32767718b7e8d8487a979448120a412481ccacf60d"
+    },
+    {
+      "bytes": 139,
+      "path": "warnings.json",
+      "sha256": "b0903258d11a2718aac1852ced19c95cbdef802056a161a18d2f96923a784fe0"
+    }
+  ],
+  "profile_sha256": "94ef458b6dc4fcbf4377cc04c202293521a9a278fda2e55963f9ecf51256d409",
+  "requested": {
+    "cover_letter": false,
+    "gap_report": false,
+    "review_report": false,
+    "summary": false
+  },
+  "run_dir": "/tmp/pytest-of-alam/pytest-21/test_basic_case0/runs/20261222T181729Z_373a2ab57456",
+  "run_id": "373a2ab57456",
+  "schema_version": "1.0",
+  "selected_source_ids": [
+    "exp-001",
+    "exp-002"
+  ],
+  "status": "complete",
+  "telemetry": {
+    "llm_call_count": 2,
+    "model": "gpt-4o-mini",
+    "phase_timings_ms": {
+      "enhancements_ms": 0.51,
+      "layout_ms": 537.878,
+      "parse_jd_ms": 0.222,
+      "selection_ms": 25.249,
+      "total_ms": 586.474
+    },
+    "prompt_hashes": [
+      "830ff20151b862ec",
+      "7d3c33a48700ac2e"
+    ],
+    "provider": null
+  },
+  "updated_at": "2026-12-22T18:17:29+00:00",
+  "verification_summary": {
+    "checks": [
+      {
+        "details": "1 page(s) within limit of 1",
+        "name": "page_count",
+        "status": "passed"
+      },
+      {
+        "details": "pdftotext unavailable; pypdf fallback used",
+        "name": "text_layer",
+        "status": "skipped"
+      },
+      {
+        "details": "email/phone present as literal text",
+        "name": "contact",
+        "status": "passed"
+      },
+      {
+        "details": "headings in order: Experience, Technical Skills, Projects, Education",
+        "name": "reading_order",
+        "status": "passed"
+      },
+      {
+        "details": "clean text layer, no (cid:NNN) markers or replacement chars",
+        "name": "text_integrity",
+        "status": "passed"
+      },
+      {
+        "details": "3/3 covered (100%)",
+        "name": "keyword_coverage",
+        "status": "passed"
+      }
+    ],
+    "degraded": true,
+    "extracted_text": "Alex Example\nBerlin, Germany \u00b7 alex.example@example.com \u00b7 +1 555 0101 \u00b7 linkedin.com/in/alex-example\nExperience\nBackend Engineer ExampleCo 2021-01 - 2023-12\n\u2022 Built Python services for customer onboarding\n\u2022 Reduced API response time by 30%\nSoftware Engineer SampleSoft 2019-01 - 2020-12\n\u2022 Developed REST APIs with PostgreSQL\n\u2022 Automated weekly release checks\nTechnical Skills\n\u2022 Languages: Python, SQL\n\u2022 Frameworks: FastAPI\nEducation\nExample University B.Sc. Computer Science Berlin\n2015 - 2019",
+    "keyword_matches": [
+      {
+        "keyword": "Python",
+        "note": "",
+        "priority": 1.0,
+        "status": "covered"
+      },
+      {
+        "keyword": "FastAPI",
+        "note": "",
+        "priority": 1.0,
+        "status": "covered"
+      },
+      {
+        "keyword": "PostgreSQL",
+        "note": "",
+        "priority": 0.5,
+        "status": "covered"
+      }
+    ],
+    "style_checks": [
+      {
+        "details": "no em-dashes or word-range en-dashes",
+        "name": "style_em_dash",
+        "status": "passed"
+      },
+      {
+        "details": "9 deny-list phrases checked, none found",
+        "name": "style_cliche",
+        "status": "passed"
+      },
+      {
+        "details": "company claims carry source citations",
+        "name": "style_company_claims",
+        "status": "passed"
+      },
+      {
+        "details": "6 bullet(s) with action verbs or specifics",
+        "name": "style_bullets",
+        "status": "passed"
+      },
+      {
+        "details": "text does not look like a cover letter",
+        "name": "style_cover_letter_structure",
+        "status": "skipped"
+      },
+      {
+        "details": "02-behavioral-profile.md absent; tone alignment checks skipped (Phase 9)",
+        "name": "style_tone",
+        "status": "skipped"
+      }
+    ],
+    "warnings": [
+      "pdftotext unavailable; using pypdf fallback for text-layer verification",
+      "section headings not found in extraction: ['Projects']"
+    ]
+  },
+  "warnings": [
+    "pdftotext unavailable; using pypdf fallback for text-layer verification",
+    "section headings not found in extraction: ['Projects']"
+  ]
+}

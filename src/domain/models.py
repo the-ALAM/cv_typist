@@ -265,6 +265,7 @@ class GapItem(BaseModel):
     requirement: str
     status: str  # "matched", "partial", "unmatched"
     evidence: str | None = None  # which experience/skill covers it
+    evidence_ids: list[str] = Field(default_factory=list)  # canonical experience IDs
     suggestion: str | None = None  # how to address the gap
 
 
@@ -310,13 +311,17 @@ class EditOperation(BaseModel):
             elif self.target == "project":
                 if not self.value or not isinstance(self.value, dict):
                     raise ValueError("Add project requires value with project details")
-            elif self.target == "education":
-                if not self.value or not isinstance(self.value, dict):
-                    raise ValueError("Add education requires value with education details")
+            elif self.target == "education" and (
+                not self.value or not isinstance(self.value, dict)
+            ):
+                raise ValueError("Add education requires value with education details")
 
-        if self.operation in ("remove", "modify") and self.target != "personal":
-            if not self.target_id:
-                raise ValueError(f"{self.operation} {self.target} requires target_id")
+        if (
+            self.operation in ("remove", "modify")
+            and self.target != "personal"
+            and not self.target_id
+        ):
+            raise ValueError(f"{self.operation} {self.target} requires target_id")
 
         if self.operation == "modify" and not self.field:
             raise ValueError("Modify operation requires field")

@@ -74,6 +74,7 @@ from ..infra.template_registry import (
 from ..infra.verifier import PdfVerifier, verify_pdf_output
 
 app = typer.Typer(name="cv-typist", help="Agentic CV tailoring engine (ACTE)")
+_DEFAULT_MASTER_PATH = default_master_path()
 
 
 def _content_from_master(master: MasterExperience) -> ResolvedContent:
@@ -111,6 +112,31 @@ def _read_review_profile_sources(master: Path) -> dict[str, str]:
         sources["master_profile"] = master.read_text(encoding="utf-8")
 
     return sources
+
+
+def _fallback_artifact_update(
+    master_data, content: ResolvedContent, artifact: GenerationArtifact, warning: str
+) -> dict:
+    """Artifact fields to attach on deterministic fallback paths."""
+    from ..application.candidate_facts import derive_experience_fact
+
+    fact = derive_experience_fact(master_data, date.today())
+    plan = {
+        "selected_experience_ids": [e.id for e in content.experiences],
+        "selected_experience_count": len(content.experiences),
+        "section_order": content.section_order,
+        "has_summary": content.summary is not None,
+        "experience_fact_line": fact.summary_line(),
+        "source": "priority-sort-fallback",
+        "unknown_selected_ids": [],
+        "requirement_evidence": {},
+        "draft_warnings": [],
+    }
+    return {
+        "warnings": artifact.warnings + [warning],
+        "resolved_content": content,
+        "tailoring_plan": plan,
+    }
 
 
 def _persist_run_package(
@@ -426,22 +452,14 @@ def _active_manifest(
 ) -> TemplateManifest | None:
     """Load the config's active template manifest, if any.
 
-    Returns None when no active_template is configured or the template is
-    missing/unusable (logged as a warning). The caller falls back to the
-    default renderer.
+    Returns None when no active_template is configured. Missing or unusable
+    named templates raise through the registry instead of silently falling back.
     """
     active = getattr(config_data, "active_template", None)
     if not active:
         return None
     registry = TemplateRegistry(templates_dir)
-    manifest = registry.active(active)
-    if manifest is None:
-        typer.echo(
-            f"⚠ active_template {active!r} not found in {templates_dir}; using default {template_name}",
-            err=True,
-        )
-        return None
-    return manifest
+    return registry.active(active)
 
 
 def _build_renderer(templates_dir: Path, template_name: str, config_data) -> Renderer:
@@ -661,7 +679,7 @@ def evaluate(
         None, "--jd-file", exists=True, help="Job description text file"
     ),
     profile: Path = typer.Option(
-        default_master_path(),
+        _DEFAULT_MASTER_PATH,
         "--profile",
         help="Candidate profile YAML/JSON (default: data/master.yaml)",
     ),
@@ -774,7 +792,7 @@ def quick_apply(
         Path("output"), "--output-dir", help="Output directory for generated PDF"
     ),
     master: Path = typer.Option(
-        default_master_path(),
+        _DEFAULT_MASTER_PATH,
         "--master",
         help="Master experience YAML/JSON (default: data/master.yaml)",
     ),
@@ -856,6 +874,8 @@ def quick_apply(
         config_data = config_data.model_copy(update={"enhance_bullets": True})
     if cover_letter:
         config_data = config_data.model_copy(update={"generate_cover_letter": True})
+    if gap_report:
+        config_data = config_data.model_copy(update={"gap_report": True})
 
     # Generate output filename from timestamp
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -865,9 +885,11 @@ def quick_apply(
     templates_dir = Path("templates")
     template_name = "resume.typ.j2"
     renderer = _build_renderer(templates_dir, template_name, config_data)
+    verifier = PdfVerifier()
 
     tracker = PhaseTracker(verbose=verbose, quiet=quiet, model_name=model)
 
+    cover_letter_pdf_bytes: bytes | None = None
     # Try AI path if possible, fall back to non-AI
     try:
         from ..application.pipeline import Pipeline
@@ -955,29 +977,25 @@ def quick_apply(
             with tracker.phase("Rendering cover letter") if not quiet else _noop_ctx():
                 cl_pdf_path = output_dir / f"cover_letter_{timestamp}.pdf"
                 cl_txt_path = output_dir / f"cover_letter_{timestamp}.txt"
-                pdf_bytes, page_count = _render_cover_letter_pdf(
+                cover_letter_pdf_bytes, cl_page_count = _render_cover_letter_pdf(
                     artifact.cover_letter,
                     pdf_path=cl_pdf_path,
                     txt_path=cl_txt_path,
                     templates_dir=templates_dir,
                 )
-                typer.echo(f"✉ Cover letter written to {cl_pdf_path} ({page_count} page(s))")
+                typer.echo(f"✉ Cover letter written to {cl_pdf_path} ({cl_page_count} page(s))")
 
-        # Generate gap report if requested
-        if gap_report and gap_analysis_agent is not None:
-            with tracker.phase("Analyzing skill gaps") if not quiet else _noop_ctx():
-                parsed_jd = pipeline.parse_jd(job_description)
-                if parsed_jd is not None:
-                    report = pipeline.analyze_gaps(master_data, parsed_jd)
-                    if report is not None:
-                        typer.echo(f"\n📊 Gap Analysis ({report.overall_match_pct:.0f}% match):")
-                        for item in report.items:
-                            icon = {"matched": "✅", "partial": "🟡", "unmatched": "❌"}.get(
-                                item.status, "❓"
-                            )
-                            typer.echo(f"  {icon} {item.requirement}")
-                            if item.suggestion:
-                                typer.echo(f"     💡 {item.suggestion}")
+        # Print gap report if requested (already attached to artifact by pipeline)
+        if gap_report and artifact.gap_report is not None:
+            report = artifact.gap_report
+            typer.echo(f"\n📊 Gap Analysis ({report.overall_match_pct:.0f}% match):")
+            for item in report.items:
+                icon = {"matched": "✅", "partial": "🟡", "unmatched": "❌"}.get(
+                    item.status, "❓"
+                )
+                typer.echo(f"  {icon} {item.requirement}")
+                if item.suggestion:
+                    typer.echo(f"     💡 {item.suggestion}")
 
     except Exception as exc:
         # Fall back to non-AI path
@@ -992,18 +1010,24 @@ def quick_apply(
             projects=master_data.projects,
             education=master_data.education,
         )
-        loop = HeuristicLoop(renderer=renderer, progress_tracker=tracker if not quiet else None)
-        with tracker.phase("Fitting layout (heuristic loop)") if not quiet else _noop_ctx():
-            with tempfile.TemporaryDirectory() as tmp:
-                artifact = loop.run(content, config_data, Path(tmp))
-                # AC #7 (CVT-20): explicit degraded warning on the artifact so
-                # the run manifest records the fallback.
-                artifact = artifact.model_copy(
-                    update={
-                        "warnings": artifact.warnings
-                        + [f"Degraded run: LLM not available ({exc}), non-AI path used"]
-                    }
-                )
+        loop = HeuristicLoop(
+            renderer=renderer, verifier=verifier, progress_tracker=tracker if not quiet else None
+        )
+        with (
+            tracker.phase("Fitting layout (heuristic loop)") if not quiet else _noop_ctx(),
+            tempfile.TemporaryDirectory() as tmp,
+        ):
+            artifact = loop.run(content, config_data, Path(tmp))
+        # AC #7 (CVT-20): explicit degraded warning on the artifact so
+        # the run manifest records the fallback.
+        artifact = artifact.model_copy(
+            update=_fallback_artifact_update(
+                master_data,
+                content,
+                artifact,
+                f"Degraded run: LLM not available ({exc}), non-AI path used",
+            )
+        )
         pdf_bytes = artifact.pdf_bytes
         page_count = artifact.final_page_count
         if artifact.warnings:
@@ -1021,16 +1045,14 @@ def quick_apply(
         config_data=config_data,
         job_description=job_description,
         artifact=artifact,
-        cover_letter_pdf_bytes=pdf_bytes
-        if cover_letter and artifact.cover_letter is not None
-        else None,
+        cover_letter_pdf_bytes=cover_letter_pdf_bytes,
     )
 
 
 @app.command()
 def generate(
     master: Path = typer.Option(
-        default_master_path(),
+        _DEFAULT_MASTER_PATH,
         "--master",
         help="Master experience YAML/JSON (default: data/master.yaml)",
     ),
@@ -1144,6 +1166,8 @@ def generate(
         config_data = config_data.model_copy(update={"enhance_bullets": True})
     if cover_letter:
         config_data = config_data.model_copy(update={"generate_cover_letter": True})
+    if gap_report:
+        config_data = config_data.model_copy(update={"gap_report": True})
 
     if verify_only:
         _run_verify_only(
@@ -1187,6 +1211,7 @@ def generate(
         quiet=quiet,
         model_name=model,
     )
+    cover_letter_pdf_bytes: bytes | None = None
     renderer = _build_renderer(templates_dir, template_name, config_data)
     verifier = PdfVerifier()
 
@@ -1359,15 +1384,21 @@ def generate(
                 projects=master_data.projects,
                 education=master_data.education,
             )
-            loop = HeuristicLoop(renderer=renderer, progress_tracker=tracker if not quiet else None)
-            with tracker.phase("Fitting layout (heuristic loop)") if not quiet else _noop_ctx():
-                with tempfile.TemporaryDirectory() as tmp:
-                    artifact = loop.run(content, config_data, Path(tmp))
+            loop = HeuristicLoop(
+                renderer=renderer, verifier=verifier, progress_tracker=tracker if not quiet else None
+            )
+            with (
+                tracker.phase("Fitting layout (heuristic loop)") if not quiet else _noop_ctx(),
+                tempfile.TemporaryDirectory() as tmp,
+            ):
+                artifact = loop.run(content, config_data, Path(tmp))
             artifact = artifact.model_copy(
-                update={
-                    "warnings": artifact.warnings
-                    + [f"Degraded run: LLM path failed ({exc}), non-AI fallback used"]
-                }
+                update=_fallback_artifact_update(
+                    master_data,
+                    content,
+                    artifact,
+                    f"Degraded run: LLM path failed ({exc}), non-AI fallback used",
+                )
             )
 
         pdf_bytes = artifact.pdf_bytes
@@ -1381,35 +1412,31 @@ def generate(
             with tracker.phase("Rendering cover letter") if not quiet else _noop_ctx():
                 cl_pdf_path = output.parent / "cover_letter.pdf"
                 cl_txt_path = output.parent / "cover_letter.txt"
-                pdf_bytes, page_count = _render_cover_letter_pdf(
+                cover_letter_pdf_bytes, cl_page_count = _render_cover_letter_pdf(
                     artifact.cover_letter,
                     pdf_path=cl_pdf_path,
                     txt_path=cl_txt_path,
                     templates_dir=templates_dir,
                 )
-                typer.echo(f"✉ Cover letter written to {cl_pdf_path} ({page_count} page(s))")
+                typer.echo(f"✉ Cover letter written to {cl_pdf_path} ({cl_page_count} page(s))")
                 if not quiet:
                     _verify_cover_letter_pdf(
-                        pdf_bytes,
+                        cover_letter_pdf_bytes,
                         templates_dir=templates_dir,
                         style_check=style_check,
                     )
 
-        # Generate gap report if requested
-        if gap_report and gap_analysis_agent is not None:
-            with tracker.phase("Analyzing skill gaps") if not quiet else _noop_ctx():
-                parsed_jd = pipeline.parse_jd(job_description)
-                if parsed_jd is not None:
-                    report = pipeline.analyze_gaps(master_data, parsed_jd)
-                    if report is not None:
-                        typer.echo(f"\n📊 Gap Analysis ({report.overall_match_pct:.0f}% match):")
-                        for item in report.items:
-                            icon = {"matched": "✅", "partial": "🟡", "unmatched": "❌"}.get(
-                                item.status, "❓"
-                            )
-                            typer.echo(f"  {icon} {item.requirement}")
-                            if item.suggestion:
-                                typer.echo(f"     💡 {item.suggestion}")
+        # Print gap report if requested (already attached to artifact by pipeline)
+        if gap_report and artifact.gap_report is not None:
+            report = artifact.gap_report
+            typer.echo(f"\n📊 Gap Analysis ({report.overall_match_pct:.0f}% match):")
+            for item in report.items:
+                icon = {"matched": "✅", "partial": "🟡", "unmatched": "❌"}.get(
+                    item.status, "❓"
+                )
+                typer.echo(f"  {icon} {item.requirement}")
+                if item.suggestion:
+                    typer.echo(f"     💡 {item.suggestion}")
     else:
         # Non-AI path: sort by priority, render with heuristic loop
         from ..application.loop import HeuristicLoop
@@ -1420,9 +1447,11 @@ def generate(
             progress_tracker=tracker if not quiet else None,
             verifier=verifier,
         )
-        with tracker.phase("Fitting layout (heuristic loop)") if not quiet else _noop_ctx():
-            with tempfile.TemporaryDirectory() as tmp:
-                artifact = loop.run(content, config_data, Path(tmp))
+        with (
+            tracker.phase("Fitting layout (heuristic loop)") if not quiet else _noop_ctx(),
+            tempfile.TemporaryDirectory() as tmp,
+        ):
+            artifact = loop.run(content, config_data, Path(tmp))
         pdf_bytes = artifact.pdf_bytes
         page_count = artifact.final_page_count
         if artifact.warnings:
@@ -1441,9 +1470,7 @@ def generate(
         config_data=config_data,
         job_description=job_description if jd is not None else None,
         artifact=artifact,
-        cover_letter_pdf_bytes=pdf_bytes
-        if cover_letter and artifact.cover_letter is not None
-        else None,
+        cover_letter_pdf_bytes=cover_letter_pdf_bytes,
     )
 
     if artifact.review_feedback is not None:
@@ -1527,7 +1554,7 @@ def ingest(
 @app.command()
 def edit_master(
     master: Path = typer.Option(
-        default_master_path(),
+        _DEFAULT_MASTER_PATH,
         "--master",
         help="Master experience YAML/JSON (default: data/master.yaml)",
     ),
@@ -1560,7 +1587,7 @@ def edit_master(
             typer.echo(f"✓ Applied {len(ops)} operation(s) to {master}")
         except Exception as e:
             typer.echo(f"❌ Error: {e}", err=True)
-            raise typer.Exit(1)
+            raise typer.Exit(1) from None
     else:
         # Interactive mode
         typer.echo("🔧 Master Profile Editor")
@@ -1601,7 +1628,7 @@ def edit_master(
                 typer.echo(f"❌ Error: {e}", err=True)
             except Exception as e:
                 typer.echo(f"❌ Unexpected error: {e}", err=True)
-                raise typer.Exit(1)
+                raise typer.Exit(1) from None
 
 
 def _run_profile_command(editor: ProfileEditor, raw: str) -> list[str]:
@@ -1692,7 +1719,7 @@ def _run_profile_command(editor: ProfileEditor, raw: str) -> list[str]:
 @app.command()
 def profile_edit(
     profile: Path = typer.Option(
-        default_master_path(),
+        _DEFAULT_MASTER_PATH,
         "--profile",
         help="Candidate profile YAML/JSON (default: data/master.yaml)",
     ),
@@ -1767,7 +1794,7 @@ def profile_edit(
 @app.command("profile-view")
 def profile_view(
     profile: Path = typer.Option(
-        default_master_path(),
+        _DEFAULT_MASTER_PATH,
         "--profile",
         help="Candidate profile YAML/JSON (default: data/master.yaml)",
     ),

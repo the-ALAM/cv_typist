@@ -1,0 +1,71 @@
+personal:
+  name: Jordan Lee
+  location: Berlin, Germany
+  email: jordan.lee@example.com
+  phone: +49 30 1234 5678
+  linkedin: linkedin.com/in/jordanlee
+  github: github.com/jordanlee
+  portfolio: jordanlee.dev
+experiences:
+- id: exp-001
+  role: Senior Software Engineer
+  company: Acme Corp
+  date: 2022-01 - 2024-03
+  bullets:
+  - Designed and shipped a Python/FastAPI microservice handling 50k req/day
+  - Led migration from monolith to event-driven architecture (Kafka)
+  - Mentored 3 junior engineers and introduced team-wide ADR practice
+  keywords:
+  - Python
+  - FastAPI
+  - Kafka
+  - PostgreSQL
+  - Docker
+  - AWS
+  priority: 0.95
+- id: exp-002
+  role: Software Engineer
+  company: Beta Startup
+  date: 2019-06 - 2021-12
+  bullets:
+  - Built REST APIs in Django serving 200+ enterprise clients
+  - Reduced CI pipeline duration by 40% via parallel test sharding
+  keywords:
+  - Python
+  - Django
+  - REST
+  - CI/CD
+  - GitHub Actions
+  priority: 0.75
+- id: exp-003
+  role: Data Engineer
+  company: Gamma Data
+  date: 2021-01 - 2022-06
+  bullets:
+  - Built ETL pipeline processing 2M+ records/day with a 99.5% SLA
+  - Designed a dashboard using Grafana with custom queries for metrics
+  - Reduced storage cost by 35% via partitioning strategy on hot tables
+  keywords:
+  - Python
+  - Spark
+  - Airflow
+  - Grafana
+  - PostgreSQL
+  priority: 0.7
+skills:
+  Languages:
+  - Python
+  - SQL
+  Data:
+  - Spark
+  - Airflow
+  - PostgreSQL
+  - Kafka
+  Cloud:
+  - AWS
+  - Docker
+education:
+- institution: Example University
+  location: Berlin
+  degree: M.Sc. Computer Science
+  date: 2017 - 2019

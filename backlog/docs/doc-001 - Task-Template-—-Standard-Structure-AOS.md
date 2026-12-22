@@ -1,14 +1,14 @@
 ---
+labels:
+  - template
+  - process
+  - backlog
+  - standard
 id: doc-001
 title: Task Template — Standard Structure (AOS)
 type: guide
 created_date: '2026-06-16 12:07'
 updated_date: '2026-06-16 12:33'
-tags:
-  - template
-  - process
-  - backlog
-  - standard
 ---
 # Task Template — Standard Structure (AOS)
 

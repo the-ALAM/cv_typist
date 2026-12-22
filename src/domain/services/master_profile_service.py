@@ -122,7 +122,18 @@ class MasterProfileService:
             if not op.target_id:
                 raise ValueError("Remove skill requires target_id (category)")
             if op.target_id in master.skills:
-                del master.skills[op.target_id]
+                if isinstance(op.value, str):
+                    remaining = [
+                        skill
+                        for skill in master.skills[op.target_id]
+                        if skill.casefold() != op.value.strip().casefold()
+                    ]
+                    if remaining:
+                        master.skills[op.target_id] = remaining
+                    else:
+                        del master.skills[op.target_id]
+                else:
+                    del master.skills[op.target_id]
         elif op.operation == "modify":
             if not op.target_id:
                 raise ValueError("Modify skill requires target_id (category)")
@@ -315,6 +326,7 @@ class MasterProfileService:
                 operation="remove",
                 target="skill",
                 target_id=category,
+                value=skill,
             )
         ]
 

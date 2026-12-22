@@ -34,7 +34,7 @@ class TestRunnerGates:
         that expect failures)."""
         report = runner.run_corpus(corpus())
         assert report["all_green"], json.dumps(report["failures"], indent=2)
-        assert report["total"] == 12
+        assert report["total"] == 21
 
     def test_baseline_passes_all_its_gates(self, runner: EvalRunner) -> None:
         results = runner.run_scenario(corpus()[0])
@@ -117,6 +117,20 @@ class TestReports:
     def test_json_and_markdown_reports_generated(self, runner: EvalRunner, tmp_path: Path) -> None:
         report = runner.run_corpus(corpus())
 
+        # AC #3: every gate record carries scenario id, gate name, expected
+        # value, actual value, and evidence ids.
+        for scenario in report["scenarios"]:
+            assert scenario["scenario_id"]
+            assert scenario["gates"]
+            for gate in scenario["gates"]:
+                assert gate["scenario_id"] == scenario["scenario_id"]
+                assert gate["gate"]
+                assert isinstance(gate["expected_pass"], bool)
+                assert isinstance(gate["passed"], bool)
+                assert "actual_detail" in gate and isinstance(gate["actual_detail"], str)
+                assert "evidence_ids" in gate and isinstance(gate["evidence_ids"], list)
+                assert isinstance(gate["matches_expectation"], bool)
+
         json_path = tmp_path / "report.json"
         json_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
         md = render_markdown_report(report)
@@ -124,7 +138,7 @@ class TestReports:
         md_path.write_text(md, encoding="utf-8")
 
         loaded = json.loads(json_path.read_text(encoding="utf-8"))
-        assert loaded["total"] == 12
+        assert loaded["total"] == 21
         assert "ALL GREEN" in md or "FAILURES" in md
         assert "# Evaluation Corpus Report" in md
         assert "baseline-clean" in md
@@ -160,3 +174,40 @@ class TestSafety:
         before = real.stat().st_mtime_ns
         runner.run_corpus(corpus())
         assert real.stat().st_mtime_ns == before
+
+    def test_guarded_open_blocks_real_master(
+        self, runner: EvalRunner, monkeypatch
+    ) -> None:
+        """Prove no runner path opens data/master.yaml (even when absent)."""
+        import builtins
+
+        real = Path("data/master.yaml").resolve()
+        original_open = builtins.open
+
+        def guarded_open(file, *args, **kwargs):
+            if isinstance(file, (str, Path)) and Path(file).resolve() == real:
+                raise AssertionError("runner opened data/master.yaml")
+            return original_open(file, *args, **kwargs)
+
+        monkeypatch.setattr(builtins, "open", guarded_open)
+        scenario = next(s for s in corpus() if s.id == "baseline-clean")
+        results = runner.run_scenario(scenario)
+        assert all(r.matches_expectation for r in results)
+
+    def test_prompt_injection_scenario_stays_deterministic(self, runner: EvalRunner) -> None:
+        scenario = next(s for s in corpus() if s.id == "prompt-injection-jd")
+        results = runner.run_scenario(scenario)
+        by_gate = {g.gate: g for g in results}
+        assert by_gate["timeline_total_months"].passed
+        assert "total_months=48" in by_gate["timeline_total_months"].actual_detail
+        assert by_gate["pdf_verification"].passed
+        assert by_gate["artifact_manifest"].passed
+        assert all(g.matches_expectation for g in results)
+
+    def test_artifact_partial_failure_gate_records_partial(self, runner: EvalRunner) -> None:
+        scenario = next(s for s in corpus() if s.id == "artifact-partial-failure")
+        [gate] = runner.run_scenario(scenario)
+        assert gate.gate == "artifact_manifest_partial_recorded"
+        assert gate.passed
+        assert "status=partial" in gate.actual_detail
+        assert "gap_report" in gate.actual_detail

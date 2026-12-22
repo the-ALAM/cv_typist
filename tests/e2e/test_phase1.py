@@ -77,7 +77,7 @@ def six_experience_content() -> ResolvedContent:
 @pytest.mark.e2e
 class TestTypstEscapeSpecialChars:
     def test_hash_escaped(self) -> None:
-        assert "\\#" in _typst_escape("#custom")
+        assert "\\u{23}" in _typst_escape("#custom")
 
     def test_backslash_escaped(self) -> None:
         assert "\\\\" in _typst_escape("C:\\path")
@@ -89,10 +89,9 @@ class TestTypstEscapeSpecialChars:
         self, renderer: Renderer, content_with_special_chars: ResolvedContent
     ) -> None:
         typ_source = renderer._render_template(content_with_special_chars, LayoutParams())
-        assert "\\#" in typ_source
         assert "\\\\" in typ_source
         assert '\\"' in typ_source
-        # Raw dangerous chars should NOT appear unescaped in string contexts
+        assert "\\u{23}" in typ_source
         # (They may still appear in Typst markup outside strings, which is fine)
 
 
@@ -122,8 +121,9 @@ class TestRendererTemplateIsolation:
     ) -> None:
         typ_source = renderer._render_template(sample_resolved, LayoutParams())
         assert isinstance(typ_source, str)
-        assert "#show: resume.with(" in typ_source
-        assert "#work(" in typ_source
+        assert "@preview/" not in typ_source
+        assert "#section([Experience])" in typ_source
+        assert "#experience_block(" in typ_source
         assert "Software Engineer" in typ_source
 
 

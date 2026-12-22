@@ -3,8 +3,8 @@ name: index
 description: Canonical entry point — progressive disclosure to all project context
 metadata:
   type: project
-  updated: 2026-08-03
-  commit: c61c0ab
+  updated: 2026-12-22
+  commit: 6d425b0
 ---
 
 # .memory — CV Typist / ACTE Knowledge Bundle

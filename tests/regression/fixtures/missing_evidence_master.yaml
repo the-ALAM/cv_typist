@@ -1,0 +1,17 @@
+personal:
+  name: Morgan Missing
+  location: Remote
+experiences:
+- id: exp-001
+  role: Support Analyst
+  company: HelpDesk Co
+  date: 2018-01 - 2020-12
+  bullets:
+  - Maintained customer ticket queue using internal tools
+  - Wrote troubleshooting guides for support team
+  keywords:
+  - Support
+  priority: 0.5
+skills:
+  Tools:
+  - Ticketing

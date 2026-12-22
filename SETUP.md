@@ -30,8 +30,10 @@ Two workflows still shell out to a binary:
 - **ATS text-layer checks** prefer [`pdftotext`](https://poppler.freedesktop.org/) — install
   poppler: `brew install poppler` (macOS), `apt install poppler-utils`
   (Debian/Ubuntu), `choco install poppler` (Windows). If `pdftotext` is missing,
-  the verification loop falls back to pypdf (page count + keyword checks with a
-  warning); ATS text-layer readability checks are skipped.
+  verification automatically falls back to pypdf: it marks the run `degraded=True`,
+  adds a warning, marks `text_layer` as skipped, and still runs page-count,
+  contact, reading-order, text-integrity, style, and keyword checks against the
+  pypdf-extracted text. Install poppler for preferred layout extraction.
 
 ## 2. Install dependencies
 
@@ -65,7 +67,7 @@ GROQ_API_KEY=gsk_your_key_here
 # 3. Run with:
 uv run python -m src.entrypoints.cli generate \
   --model groq/llama-3.1-70b-versatile --provider groq \
-  --master data/master_example.yaml --config data/config.yaml --jd data/jd.txt \
+  --master data/master_example.yaml --config data/config_example.yaml --jd data/job_description.txt \
   --evaluate --review --cover-letter --style-check --output output/resume.pdf
 ```
 
@@ -76,7 +78,7 @@ NVIDIA_API_KEY=your_key_here
 # Run with Nemotron 3 Ultra:
 uv run python -m src.entrypoints.cli generate \
   --model nvidia_nim/nemotron-3-ultra --provider nvidia_nim \
-  --master data/master_example.yaml --config data/config.yaml --jd data/jd.txt \
+  --master data/master_example.yaml --config data/config_example.yaml --jd data/job_description.txt \
   --evaluate --review --cover-letter --style-check --output output/resume.pdf
 ```
 
@@ -87,7 +89,7 @@ ollama pull llama3.1:70b
 # Run:
 uv run python -m src.entrypoints.cli generate \
   --model ollama/llama3.1:70b --provider ollama --api-base http://localhost:11434 \
-  --master data/master_example.yaml --config data/config.yaml --jd data/jd.txt \
+  --master data/master_example.yaml --config data/config_example.yaml --jd data/job_description.txt \
   --evaluate --review --cover-letter --style-check --output output/resume.pdf
 ```
 
@@ -95,7 +97,13 @@ uv run python -m src.entrypoints.cli generate \
 
 All user facts live in **one file**: `data/master.yaml` (YAML envelope with metadata +
 provenance + MasterExperience payload). This file is **gitignored** because it contains
-PII. A safe tracked example exists at `data/master_example.yaml`.
+PII. A safe tracked example exists at `data/master_example.yaml`:
+
+```bash
+cp data/master_example.yaml data/master.yaml
+# Edit data/master.yaml with your own experiences, projects, skills, and education.
+# Never commit data/master.yaml.
+```
 
 The interactive editor is:
 
@@ -131,7 +139,7 @@ a new Typst template with a manifest + mandatory test compile:
 ```bash
 uv run python -m src.entrypoints.cli add-template \
   --source templates/ats-friendly-resume/main.typ --name ats \
-  --compile-cmd "typst compile {file}" --config data/config.yaml
+  --compile-cmd "typst compile {file}" --config data/config_example.yaml
 ```
 
 `add-template`:
@@ -150,8 +158,8 @@ Find a job posting you're interested in, then run the apply-equivalent flow:
 
 ```bash
 uv run python -m src.entrypoints.cli generate \
-  --master data/master_example.yaml --config data/config.yaml --jd data/jd.txt \
-  --evaluate --review --cover-letter --style-check \
+  --master data/master.yaml --config data/config_example.yaml --jd data/job_description.txt \
+  --evaluate --review --cover-letter --gap-report --style-check \
   --output output/resume.pdf
 ```
 
@@ -169,10 +177,10 @@ Or run a single stage:
 
 ```bash
 # evaluate only
-uv run python -m src.entrypoints.cli evaluate --jd-file data/jd.txt --citizenship Germany
+uv run python -m src.entrypoints.cli evaluate --jd-file data/job_description.txt --citizenship Germany
 
 # quick apply (minimal flags, default config + profile)
-uv run python -m src.entrypoints.cli quick-apply --jd-file data/jd.txt
+uv run python -m src.entrypoints.cli quick-apply --jd-file data/job_description.txt
 
 # verify an existing PDF without regenerating
 uv run python -m src.entrypoints.cli generate \
@@ -215,9 +223,10 @@ Writes `documents/applications/<company>_<role>/` with `cv.pdf`,
 ## Troubleshooting
 
 ### `pdftotext` not installed
-Verification falls back to pypdf: page-count and keyword checks still run; ATS
-text-layer readability/contact checks are skipped with a note. Install poppler to
-enable the full checks.
+Verification falls back to pypdf in degraded mode: page-count, contact,
+reading-order, text-integrity, style, and keyword checks still run against the
+extracted text, with a warning and `text_layer` marked skipped. Install poppler
+to enable the preferred extractor and full `text_layer` pass.
 
 ### `typst` not found when running `add-template`
 The default `typst compile` command needs the Typst CLI. Install it, or pass

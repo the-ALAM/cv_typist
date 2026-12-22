@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pytest
+from pydantic import ValidationError
 
 from src.domain.models import (
     CoverLetterContent,
@@ -74,9 +75,9 @@ class TestKeywordCoverage:
         assert cov.coverage_pct == 75.0
 
     def test_coverage_bounds(self) -> None:
-        with pytest.raises(Exception):
+        with pytest.raises(ValidationError):
             KeywordCoverage(coverage_pct=101.0)
-        with pytest.raises(Exception):
+        with pytest.raises(ValidationError):
             KeywordCoverage(coverage_pct=-1.0)
 
 

@@ -107,6 +107,10 @@ def run_compile(
     Executes in *workdir* (the template/scratch dir) so relative asset/font
     references resolve. Returns the path of the produced PDF.
 
+    Runs built-in ``typst compile {file}`` commands through the bundled
+    Python ``typst`` binding so offline generation never depends on an
+    external Typst binary. Other commands run as subprocesses.
+
     Raises:
         TemplateManifestError: compile_cmd lacks the ``{file}`` placeholder.
         TemplateCompileError: the command fails or produces no PDF.
@@ -115,6 +119,8 @@ def run_compile(
         raise TemplateManifestError(
             f"compile_cmd must contain the '{{file}}' placeholder, got {compile_cmd!r}"
         )
+    if compile_cmd.strip() == "typst compile {file}":
+        return _run_typst_binding(source_path, workdir, timeout=timeout)
     command = compile_cmd.format(file=str(source_path))
     try:
         proc = subprocess.run(
@@ -135,6 +141,20 @@ def run_compile(
     if not pdfs:
         raise TemplateCompileError("Compile command succeeded but produced no PDF")
     return pdfs[-1]
+
+
+def _run_typst_binding(source_path: Path, workdir: Path, *, timeout: float) -> Path:
+    """Compile *source_path* with the bundled Typst binding into *workdir*."""
+    import typst
+
+    output_path = workdir / f"{source_path.stem}.pdf"
+    try:
+        typst.compile(str(source_path), output=str(output_path))
+    except Exception as exc:
+        raise TemplateCompileError(f"Compile command failed to start: {exc}") from exc
+    if not output_path.is_file():
+        raise TemplateCompileError("Compile command succeeded but produced no PDF")
+    return output_path
 
 
 class TemplateRegistry:
@@ -202,13 +222,9 @@ class TemplateRegistry:
     def active(self, name: str | None) -> TemplateManifest | None:
         """Load the named template, or None when *name* is empty/missing.
 
-        Returns None (instead of raising) when the template is unknown so
-        callers can fall back to defaults without extra bookkeeping.
+        Raises TemplateManifestError when a named template is unknown or
+        unusable. Named templates must never silently fall back to defaults.
         """
         if not name:
             return None
-        try:
-            return self.load(name)
-        except TemplateManifestError as exc:
-            logger.warning("Active template %r unavailable: %s", name, exc)
-            return None
+        return self.load(name)

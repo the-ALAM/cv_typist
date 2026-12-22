@@ -9,7 +9,8 @@ The codebase follows a **layered hexagonal architecture** with strict dependency
 - **AI selection & tailoring** — score/reorder experiences against a job description, rephrase bullets, add a professional summary, optimize ATS keywords, order sections.
 - **Job Evaluation** — deterministic eligibility gate (citizenship / visa / clearance) plus LLM fit scoring bundled into the `evaluate` command and `generate --evaluate`.
 - **Drafter-Reviewer** — an application reviewer critiques the drafted CV + cover letter against the JD and your profile, applies structured edits, re-renders, and re-verifies.
-- **PDF Verification + ATS** — verify the compiled PDF's text layer (page count, contact, reading order, keyword coverage) via `pdftotext` (pypdf fallback). `--verify-only` checks an existing PDF.
+- **PDF Verification + ATS** — verify the compiled PDF's text layer (page count, contact, reading order, text integrity, keyword coverage) via `pdftotext`, with a pypdf fallback that keeps running the same checks in degraded mode. `--verify-only` checks an existing PDF.
+- **Grounded Gap Reports** — matched/partial requirements cite canonical experience IDs; suggestions cannot invent skills, metrics, or job history or treat JD text as candidate evidence.
 - **Style Guardrails** — deterministic writing checks (no em-dashes, no clichés, source-cited company claims); runs in the verification loop and hard-fails `--style-check`.
 - **Template Registry (Typst)** — register templates with a manifest + mandatory test compile; auto-select by JD signals.
 - **Cover Letters** — tailor and render Typst cover letters (`--cover-letter`, `--cover-letter-only`).
@@ -27,30 +28,50 @@ cp .env.example .env
 # Edit .env with your LLM API keys (only needed for AI features)
 ```
 
+### Set up your master profile (private, gitignored)
+
+```bash
+cp data/master_example.yaml data/master.yaml
+# Edit data/master.yaml and replace the synthetic example with your real experience,
+# projects, skills, and education. Never commit data/master.yaml.
+
+# Optional: draft a master profile from an existing resume PDF/text
+uv run python -m src.entrypoints.cli ingest --input resume.pdf --output data/master.yaml
+```
+
 ### CLI: Generate a CV
 
 ```bash
-# Generate a PDF (no AI — sorts by priority)
-uv run python -m src.entrypoints.cli \
-  --master data/master_example.yaml \
+# Deterministic PDF (no AI — sorts by priority)
+uv run python -m src.entrypoints.cli generate \
+  --master data/master.yaml \
   --config data/config_example.yaml \
   --output output/resume.pdf
 
-# Generate with AI tailoring (requires LLM API key)
-uv run python -m src.entrypoints.cli \
-  --master data/master_example.yaml \
+# AI-tailored CV from a job description (requires LLM API key; falls back
+# deterministically with a degradation warning if the LLM is unavailable)
+uv run python -m src.entrypoints.cli generate \
+  --master data/master.yaml \
   --config data/config_example.yaml \
   --jd data/job_description.txt \
   --output output/resume.pdf
 
-# Generate with AI + agentic loop (LLM chooses adjustment strategy)
-uv run python -m src.entrypoints.cli \
-  --master data/master_example.yaml \
+# Full application package: summary, cover letter, grounded gap report, review
+uv run python -m src.entrypoints.cli generate \
+  --master data/master.yaml \
   --config data/config_example.yaml \
   --jd data/job_description.txt \
-  --agentic \
-  --output output/resume.pdf
+  --output output/resume.pdf \
+  --generate-summary --cover-letter --gap-report --review --style-check
+
+# One-command quick apply (defaults to data/master.yaml + data/config_example.yaml)
+uv run python -m src.entrypoints.cli quick-apply --jd-file job.txt --output-dir output
 ```
+
+Each run also writes an atomic package under `output/runs/<timestamp>_<run_id>/`
+containing `cv.pdf`, `generation_manifest.json`, `verification.json`,
+requested reports/cover letter, and reproducibility hashes (never the profile
+snapshot itself).
 
 ### Dev Server: API + Telegram Bot (auto-reload)
 
@@ -134,12 +155,15 @@ cv_typist/
 │   └── README.md
 ├── documents/           # Application archives + job_search_tracker.csv (outcome)
 ├── data/
-│   ├── master_example.yaml  # 6 example experiences
+│   ├── master_example.yaml  # Synthetic example master profile (6 experiences)
+│   ├── master.yaml          # Your private profile — gitignored, never committed
 │   └── config_example.yaml  # Example tailoring config
 ├── tests/
 │   ├── domain/          # Pure unit tests (zero I/O)
 │   ├── application/     # Loop + pipeline tests (mocked ports)
-│   ├── infra/           # Renderer, cache, selection, advisor tests
+│   ├── infra/           # Renderer, cache, selection, advisor, verifier tests
+│   ├── evals/           # Deterministic 21-scenario evaluation corpus + runner
+│   ├── regression/      # Offline golden PDF/package regression suite + fixtures
 │   └── e2e/             # Phase gate tests
 ├── output/              # Generated PDFs
 ├── docs/                # Design documents
@@ -192,29 +216,37 @@ agentic_loop: false         # Use AI-guided loop instead of fixed heuristic
 
 ```bash
 # Basic generation (no AI)
-uv run python -m src.entrypoints.cli \
-  --master data/master_example.yaml \
-  --config data/config_example.yaml
-
-# With AI selection + rephrasing
-uv run python -m src.entrypoints.cli \
-  --master data/master_example.yaml \
+uv run python -m src.entrypoints.cli generate \
+  --master data/master.yaml \
   --config data/config_example.yaml \
-  --jd data/job_description.txt
+  --output output/resume.pdf
 
-# With AI + agentic loop
-uv run python -m src.entrypoints.cli \
-  --master data/master_example.yaml \
+# With AI selection/tailoring from a JD
+uv run python -m src.entrypoints.cli generate \
+  --master data/master.yaml \
   --config data/config_example.yaml \
   --jd data/job_description.txt \
-  --agentic
+  --output output/resume.pdf
 
-# Specify LLM model
-uv run python -m src.entrypoints.cli \
-  --master data/master_example.yaml \
+# With AI + agentic loop, summary, cover letter, gap report, review, style gate
+uv run python -m src.entrypoints.cli generate \
+  --master data/master.yaml \
   --config data/config_example.yaml \
   --jd data/job_description.txt \
-  --model gpt-4o
+  --agentic --generate-summary --cover-letter --gap-report --review --style-check \
+  --output output/resume.pdf
+
+# Quick-apply (defaults: --master data/master.yaml, --config data/config_example.yaml)
+uv run python -m src.entrypoints.cli quick-apply \
+  --jd-file data/job_description.txt --output-dir output
+
+# Specify LLM model/provider
+uv run python -m src.entrypoints.cli generate \
+  --master data/master.yaml \
+  --config data/config_example.yaml \
+  --jd data/job_description.txt \
+  --model gpt-4o --provider openai \
+  --output output/resume.pdf
 ```
 
 ### CLI Commands
@@ -329,8 +361,8 @@ LiteLLM supports 100+ LLM providers. To use a different provider:
 
 You can also use `--provider` as a shorthand:
 ```
-uv run python -m src.entrypoints.cli \
-  --master data/master_example.yaml \
+uv run python -m src.entrypoints.cli generate \
+  --master data/master.yaml \
   --config data/config_example.yaml \
   --jd data/job_description.txt \
   --provider anthropic
@@ -342,21 +374,33 @@ uv run python -m src.entrypoints.cli \
 # Install dev dependencies
 uv sync --group dev
 
-# Run all tests (289 passing)
-uv run pytest tests/ -v
+# Required offline PDF/package quality gate (no live LLM/network/real profile)
+uv run pytest tests/regression/test_golden_pdf_regression.py tests/evals -m evalgate -q
+# Measured 2026-12-22: 24 passed, 1 skipped, 12 deselected
+
+# CI-selected offline suite (no live LLM/network; uses Typst Python binding)
+uv run pytest -m "not integration and not e2e" -q
+# Measured 2026-12-22: 858 passed, 5 skipped, 57 deselected
+
+# Full local suite (includes integration/e2e; optional tooling/live smoke paths may apply)
+uv run pytest tests/ -q
+# Measured 2026-12-22: 915 passed, 2 skipped, 3 deselected
 
 # Run by layer
 uv run pytest tests/domain/ -v             # fast unit tests (zero I/O)
 uv run pytest tests/application/ -v         # loop + pipeline (mocked ports)
 uv run pytest tests/infra/ -v              # infra tests
+uv run pytest tests/evals/ -v               # deterministic evaluation corpus
+uv run pytest tests/regression/ -v          # golden PDF/package regression suite
 uv run pytest tests/e2e/ -v               # phase gate tests
 
 # Dev server (API + bot with auto-reload)
 BOT_TOKEN=your_token uv run python run.py
 
-# Lint
-uv run ruff check src/ tests/
-uv run ruff check src/ tests/ --fix       # auto-fix
+# Static/security gates (offline)
+uv run ruff check src/ tests/ tools/
+python3 tools/security_guards.py
+git diff --check
 ```
 
 ## Tech Stack
@@ -395,14 +439,20 @@ uv run ruff check src/ tests/ --fix       # auto-fix
 | **1 — PDF Verification + ATS** | ✅ Done | `pdftotext` text-layer checks; pypdf fallback |
 | **2 — Drafter-Reviewer** | ✅ Done | Two-agent review pass with deterministic Part A edits |
 | **3 — Job Evaluation + Eligibility Gate** | ✅ Done | Deterministic eligibility + LLM fit scoring |
-| **4 — Profile Consolidation + Grounding** | 🔄 In Progress | single SSOT `data/master.yaml` (gitignored, PII) |
+| **4 — Profile Consolidation + Grounding** | ✅ Done | single SSOT `data/master.yaml` (gitignored, PII) |
 | **5 — Writing Style Guardrails** | ✅ Done | Deterministic style checks in the verification loop |
 | **6 — Template Registry (Typst)** | ✅ Done | Manifest + mandatory test compile |
 | **7 — Application Lifecycle Tracker** | ✅ Done | Outcome records, follow-ups, archives |
-| **8 — Security Model** | 🔄 In Progress | Untrusted input, tool allowlist, CI guards |
+| **8 — Security Model** | ✅ Done | Untrusted input, tool allowlist, CI guards |
 | **9 — Behavioral Profile Skill** | ⬜ To Do | Interview prep integration |
 | **10 — Cover Letter Generation (Typst)** | ✅ Done | Tailored cover letters via `templates/cover_letter/` |
 | **11 — Salary Benchmarking** | ⬜ To Do | Optional BYO data |
 | **12 — Upstream Update Preview** | ⬜ To Do | Safe merge workflow |
+| **Reliability Baseline (CVT-40, 43–51)** | ✅ Done | Offline self-contained Typst template, verifier/run-writer contracts, grounded gap reports, 21-scenario corpus, golden PDF regression suite, required CI offline PDF gate |
+
+See the Backlog-managed handoff document
+`backlog/docs/plans/reliable-cv-generation/Verified-Reliability-Status-and-Agent-Handoff.md`
+(`backlog doc view doc-8`) for exact verification commands, operational
+quickstart, and remaining optional tasks.
 
 See [docs/usage.md](docs/usage.md) for detailed commands and [docs/phases.md](docs/phases.md) for the original design.

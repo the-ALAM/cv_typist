@@ -1,0 +1,1 @@
+Backend Engineer at ExampleCo. Required: Python, FastAPI. Preferred: PostgreSQL. Build reliable APIs and customer onboarding services.

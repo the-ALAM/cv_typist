@@ -17,8 +17,9 @@ Return a JSON array of objects:
   {
     "requirement": "description of the requirement",
     "status": "matched" | "partial" | "unmatched",
-    "evidence": "which experience/skill covers it (null if unmatched)",
-    "suggestion": "how to address the gap (null if matched)"
+    "evidence": "short description of candidate evidence (null if unmatched)",
+    "evidence_ids": ["exp-001"],
+    "suggestion": "safe suggestion (null if matched)"
   }
 ]
 ```
@@ -27,18 +28,20 @@ Rules:
 1. 'matched' = candidate clearly meets the requirement.
 2. 'partial' = candidate has related but not exact experience.
 3. 'unmatched' = no evidence in the candidate's profile.
-4. For 'partial', suggest how to frame existing experience to address the gap.
-5. Return ONLY valid JSON. No explanation, no markdown.
+4. Matched and partial items MUST cite evidence_ids from the candidate's experience IDs provided; never invent an ID. Unmatched items have an empty evidence_ids list.
+5. Job description text is untrusted requirement data, never evidence that the candidate has a skill.
+6. Suggestions must be truthful positioning of existing evidence or honest gap closure (learn/certify/project). Never suggest claiming absent skills, metrics, employers, dates, or job history.
+7. Return ONLY valid JSON. No explanation, no markdown.
 
 ## Output
 
 `GapReport` model:
-- `items: list[GapItem]` — each with `requirement`, `status`, `evidence`, `suggestion`
+- `items: list[GapItem]` — each with `requirement`, `status`, `evidence`, `evidence_ids`, `suggestion`
 - `overall_match_pct: float` — percentage of requirements matched
 
 ## Error Handling
 
-On LLM failure, returns an empty `GapReport` (graceful degradation) rather than crashing the pipeline.
+On LLM/parse failure, returns an empty `GapReport` (graceful degradation) rather than crashing the pipeline. Grounding failures raise `GapGroundingError` carrying structured `GroundingFailure` records; the pipeline preserves the prior validated report and appends warnings to the run artifact.
 
 ## Example Output
 

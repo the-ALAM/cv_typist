@@ -28,6 +28,7 @@ KNOWN_GATES = frozenset(
         "pdf_verification_contact_skipped",
         "artifact_manifest",
         "artifact_manifest_degradation_recorded",
+        "artifact_manifest_partial_recorded",
     }
 )
 

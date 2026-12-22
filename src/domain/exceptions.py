@@ -51,6 +51,18 @@ class GroundingError(ACTEError):
     """Raised when the GroundingGuard detects a hallucinated bullet or role."""
 
 
+class GapGroundingError(ACTEError):
+    """Raised when gap-analysis evidence or suggestions fail grounding.
+
+    Carries structured ``GroundingFailure`` records so callers can preserve
+    the prior validated gap report and record actionable warnings.
+    """
+
+    def __init__(self, message: str, failures: list | None = None) -> None:
+        super().__init__(message)
+        self.failures: list = list(failures or [])
+
+
 # ── Persistence / cache ────────────────────────────────────────────────────────
 
 

@@ -6,7 +6,7 @@ Dependency rule: stdlib only.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Literal, Union
+from typing import Literal
 
 
 @dataclass(frozen=True)
@@ -67,12 +67,12 @@ class RephraseBulletAction:
     rephrased: str = ""
 
 
-Action = Union[
-    SpacingAction,
-    FontAction,
-    PruneAction,
-    NoOpAction,
-    PruneSectionAction,
-    PruneBulletAction,
-    RephraseBulletAction,
-]
+Action = (
+    SpacingAction
+    | FontAction
+    | PruneAction
+    | NoOpAction
+    | PruneSectionAction
+    | PruneBulletAction
+    | RephraseBulletAction
+)

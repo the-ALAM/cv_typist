@@ -1,0 +1,31 @@
+personal:
+  name: Nora NoAI
+  location: Lisbon, Portugal
+  email: nora.noai@example.com
+  phone: +1 555 0103
+experiences:
+- id: exp-001
+  role: Data Analyst
+  company: SampleMetrics
+  date: 2020-02 - 2022-08
+  bullets:
+  - Built SQL reports for monthly operations reviews
+  - Automated recurring data quality checks
+  keywords:
+  - SQL
+  - Python
+  priority: 0.85
+- id: exp-002
+  role: Operations Analyst
+  company: ExampleLabs
+  date: 2018-01 - 2020-01
+  bullets:
+  - Maintained weekly planning dashboards
+  - Wrote documentation for reporting workflows
+  keywords:
+  - SQL
+  priority: 0.6
+skills:
+  Languages:
+  - SQL
+  - Python

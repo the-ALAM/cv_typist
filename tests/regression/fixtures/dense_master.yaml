@@ -1,0 +1,139 @@
+personal:
+  name: Dana Dense
+  location: Remote
+  email: dana.dense@example.com
+  phone: +1 555 0102
+experiences:
+- id: exp-001
+  role: Platform Engineer
+  company: ExampleCo 1
+  date: 2020-01 - 2022-12
+  bullets:
+  - Delivered platform milestone 1 for internal customers
+  - Reduced service latency by 11% through caching
+  - Built automated checks covering 1 deployment stages
+  - Led migration of service 1 to container platform
+  keywords:
+  - Python
+  - Docker
+  - PostgreSQL
+  priority: 0.9
+- id: exp-002
+  role: Platform Engineer
+  company: ExampleCo 2
+  date: 2020-01 - 2022-12
+  bullets:
+  - Delivered platform milestone 2 for internal customers
+  - Reduced service latency by 12% through caching
+  - Built automated checks covering 2 deployment stages
+  - Led migration of service 2 to container platform
+  keywords:
+  - Python
+  - Docker
+  - PostgreSQL
+  priority: 0.85
+- id: exp-003
+  role: Platform Engineer
+  company: ExampleCo 3
+  date: 2020-01 - 2022-12
+  bullets:
+  - Delivered platform milestone 3 for internal customers
+  - Reduced service latency by 13% through caching
+  - Built automated checks covering 3 deployment stages
+  - Led migration of service 3 to container platform
+  keywords:
+  - Python
+  - Docker
+  - PostgreSQL
+  priority: 0.8
+- id: exp-004
+  role: Platform Engineer
+  company: ExampleCo 4
+  date: 2020-01 - 2022-12
+  bullets:
+  - Delivered platform milestone 4 for internal customers
+  - Reduced service latency by 14% through caching
+  - Built automated checks covering 4 deployment stages
+  - Led migration of service 4 to container platform
+  keywords:
+  - Python
+  - Docker
+  - PostgreSQL
+  priority: 0.75
+- id: exp-005
+  role: Platform Engineer
+  company: ExampleCo 5
+  date: 2020-01 - 2022-12
+  bullets:
+  - Delivered platform milestone 5 for internal customers
+  - Reduced service latency by 15% through caching
+  - Built automated checks covering 5 deployment stages
+  - Led migration of service 5 to container platform
+  keywords:
+  - Python
+  - Docker
+  - PostgreSQL
+  priority: 0.7
+- id: exp-006
+  role: Platform Engineer
+  company: ExampleCo 6
+  date: 2020-01 - 2022-12
+  bullets:
+  - Delivered platform milestone 6 for internal customers
+  - Reduced service latency by 16% through caching
+  - Built automated checks covering 6 deployment stages
+  - Led migration of service 6 to container platform
+  keywords:
+  - Python
+  - Docker
+  - PostgreSQL
+  priority: 0.65
+- id: exp-007
+  role: Platform Engineer
+  company: ExampleCo 7
+  date: 2020-01 - 2022-12
+  bullets:
+  - Delivered platform milestone 7 for internal customers
+  - Reduced service latency by 17% through caching
+  - Built automated checks covering 7 deployment stages
+  - Led migration of service 7 to container platform
+  keywords:
+  - Python
+  - Docker
+  - PostgreSQL
+  priority: 0.6
+- id: exp-008
+  role: Platform Engineer
+  company: ExampleCo 8
+  date: 2020-01 - 2022-12
+  bullets:
+  - Delivered platform milestone 8 for internal customers
+  - Reduced service latency by 18% through caching
+  - Built automated checks covering 8 deployment stages
+  - Led migration of service 8 to container platform
+  keywords:
+  - Python
+  - Docker
+  - PostgreSQL
+  priority: 0.55
+- id: exp-009
+  role: Platform Engineer
+  company: ExampleCo 9
+  date: 2020-01 - 2022-12
+  bullets:
+  - Delivered platform milestone 9 for internal customers
+  - Reduced service latency by 19% through caching
+  - Built automated checks covering 9 deployment stages
+  - Led migration of service 9 to container platform
+  keywords:
+  - Python
+  - Docker
+  - PostgreSQL
+  priority: 0.5
+skills:
+  Languages:
+  - Python
+  - SQL
+  Platforms:
+  - Docker
+  - Linux

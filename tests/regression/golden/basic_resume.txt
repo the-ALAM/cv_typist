@@ -1,0 +1,15 @@
+Alex Example
+Berlin, Germany · alex.example@example.com · +1 555 0101 · linkedin.com/in/alex-example
+Experience
+Backend Engineer ExampleCo 2021-01 - 2023-12
+• Built Python services for customer onboarding
+• Reduced API response time by 30%
+Software Engineer SampleSoft 2019-01 - 2020-12
+• Developed REST APIs with PostgreSQL
+• Automated weekly release checks
+Technical Skills
+• Languages: Python, SQL
+• Frameworks: FastAPI
+Education
+Example University B.Sc. Computer Science Berlin
+2015 - 2019

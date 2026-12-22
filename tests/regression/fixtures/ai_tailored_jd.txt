@@ -1,0 +1,1 @@
+Data Engineer at Medica. Required: SQL, Python, ETL. Preferred: Snowflake. Build reliable data pipelines and analytics workflows.

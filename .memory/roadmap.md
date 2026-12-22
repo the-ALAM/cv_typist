@@ -3,8 +3,8 @@ name: roadmap
 description: Milestone status and future plans
 metadata:
   type: project
-  updated: 2026-08-03
-  commit: c61c0ab
+  updated: 2026-12-22
+  commit: 6d425b0
 ---
 
 # Roadmap
@@ -13,7 +13,7 @@ metadata:
 
 **Status:** ✅ Complete
 
-**Exit gate:** Pipeline produces tailored PDFs from CLI and API with all 5 phases active + 9 ai-job-search integration phases. 640 tests passing.
+**Exit gate:** Pipeline produces tailored PDFs from CLI and API with all 5 phases active + 9 ai-job-search integration phases. Reliability baseline complete: required offline gate 24 passed, CI-selected 858 passed, full local 915 passed.
 
 ### Completed (Core Phases 1-5)
 
@@ -36,10 +36,11 @@ metadata:
 - [x] **Phase 7 (CVT-32):** Application Lifecycle Tracker + `/outcome` — `documents/applications/`, `job_search_tracker.csv`, `outcome record/followup/thankyou/calibrate`
 - [x] **Phase 8 (CVT-33):** Security Model — `.claude/settings.json` allowlist, `tools/security_guards.py`, CI workflow
 - [x] **Phase 10 (CVT-35):** Cover Letter Generation (Typst) — `infra/cover_letter.py`, `templates/cover_letter/`, language detection
+- [x] **Reliability baseline (CVT-40, 43–51):** offline self-contained Typst template + real escaping, stable verifier/run-writer contracts, grounded gap reports, 21-scenario eval corpus, golden PDF/package regression suite, required CI `pdf-quality-gate`, verified status/handoff docs (`doc-8`)
 
 ## Next milestone: M1 — Production Hardening
 
-**Status:** Not started
+**Status:** Not started; reliability baseline now complete (CVT-40, 43–51)
 
 **Goal:** Make ACTE reliable for regular use with multiple LLM providers and a basic web UI.
 

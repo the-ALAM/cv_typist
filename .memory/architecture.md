@@ -3,8 +3,8 @@ name: architecture
 description: Hexagonal layered architecture, data flow, loop strategies, entry points
 metadata:
   type: project
-  updated: 2026-08-03
-  commit: c61c0ab
+  updated: 2026-12-22
+  commit: 6d425b0
 ---
 
 # Architecture
@@ -35,10 +35,11 @@ Defined in `application/ports.py`:
 - **LLMClientPort** — `complete(messages, model, max_tokens) -> str`
 - **CachePort** — `get(key) -> Optional[ResolvedContent]`, `set(key, content)`
 - **LoopAdvisorPort** — `advise(state, context) -> Action` (agentic loop only)
-- **VerifierPort** — `verify_pdf_output(pdf_bytes, expected_pages, jd_keywords, template_manifest) -> VerificationResult` (Phase 1)
+- **VerifierPort** — `verify_pdf_output(pdf_bytes, expected_pages, jd_keywords, template_manifest) -> VerificationResult` (Phase 1; stable check contract + pypdf degraded fallback)
 - **ReviewerPort** — `review(cv_draft, cover_draft, parsed_jd, profile_sources) -> ReviewFeedback` (Phase 2)
+- **ArtifactWriterPort** — writes atomic generation/run packages with truthful manifest/status (`COMPLETE`, `PARTIAL`, `FAILED`)
 
-All six are `Protocol` classes. The loops consume protocols, never concrete infra types. A 3-line mock renderer can test the full HeuristicLoop.
+All are `Protocol` classes. The loops consume protocols, never concrete infra types. A 3-line mock renderer can test the full HeuristicLoop.
 
 ## HeuristicLoop vs AgenticLoop
 
@@ -117,8 +118,14 @@ Pipeline (optional):
   → TemplateSelector → template choice
   → SectionOrderer → section order
   → CoverLetterAgent → cover letter
-  → GapAnalysisAgent → gap report
+  → GapAnalysisAgent → grounded gap report (canonical evidence_ids)
 ```
+
+Every generate/quick-apply/API/Telegram run also persists an atomic run package
+via `RunArtifactWriter` under `output/runs/<UTC>_<run_id>/` (cv.pdf, manifest,
+verification, resolved content, tailoring plan, requested companion reports).
+The default renderer uses self-contained Typst markup (`#text(...)` for user
+strings) and does not fetch external packages.
 
 ## Integrated Apply Workflow (ai-job-search integration)
 
@@ -131,7 +138,7 @@ evaluate  →  draft  →  reviewer  →  verify  →  outcome
 1. **evaluate** — `JobEvaluatorAgent`: eligibility gate (citizenship/visa/clearance) + LLM fit scoring (Technical 30%, Experience 25%, Behavioral 15%, Career 30%, Location pass/fail). Blocks generation (exit 1) if eligibility fails.
 2. **draft** — `SelectionAgent` + `CoverLetterAgent` + `TemplateSelector`: select/rank experiences, apply enhancements, fit layout via HeuristicLoop/AgenticLoop, generate Typst cover letter.
 3. **review** — `ApplicationReviewer`: critiques CV + cover letter against JD and grounding sources (`data/master.yaml` plus approved submitted-application archives). Part A: structured JSON edits applied deterministically. Part B: narrative suggestions surfaced.
-4. **verify** — `PDFVerifier`: compiles Typst → counts pages → `pdftotext` extraction → contact details, reading order, keyword coverage, style guardrails (no em-dashes, no clichés, cited company claims). `--verify-only` checks existing PDF.
+4. **verify** — `PDFVerifier`: compiles Typst → page count → text extraction (`pdftotext`, pypdf fallback in degraded mode) → contact details, reading order, text integrity, keyword coverage, style guardrails (no em-dashes, no clichés, cited company claims), template rules. Stable check names: `page_count`, `text_layer`, `contact`, `reading_order`, `text_integrity`, `style_rule_<rule>`, `known_pitfalls`, `keyword_coverage`. `--verify-only` checks existing PDF.
 5. **outcome** — `ApplicationTracker`: archives submitted docs to `documents/applications/{company}_{role}/`, updates `job_search_tracker.csv`, supports follow-up/thank-you drafts and fit-framework calibration.
 
 ## Template Registry & Cover Letters
@@ -183,10 +190,10 @@ cv_typist/
 │   ├── cover_letter/         # Typst cover-letter template
 │   └── <name>/               # Registered templates (add-template)
 ├── documents/                ← Application archives + job_search_tracker.csv (outcome)
-├── tests/                    ← 640+ tests across domain/app/infra/e2e
-├── data/                     ← Example master YAML + config
-├── output/                   ← Generated PDFs, cache, history
-└── docs/                     ← Status, architecture, phase docs
+├── tests/                    ← 915 full tests (offline gate 24, CI-selected 858); domain/app/infra/evals/regression/e2e
+├── data/                     ← Example master/config; private gitignored master.yaml
+├── output/                   ← Generated PDFs, cache, history, atomic run packages
+└── docs/                     ← Status, architecture, phase docs; docs/legacy archived malformed Backlog docs
 ```
 
 ## See Also

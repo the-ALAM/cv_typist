@@ -36,7 +36,7 @@ Reliability baseline (CVT-40, CVT-43–49, CVT-51) is landed on branch
 | **Phase 8 (Integration) — Security Model** | ✅ Complete (CVT-33) |
 | **Phase 10 (Integration) — Cover Letter (Typst)** | ✅ Complete (CVT-35) |
 | **Reliability baseline (CVT-40, 43–51)** | ✅ Complete: offline self-contained Typst render, verifier/run-writer contracts, grounded gap analysis, 21-scenario evals, golden PDF regression suite, required CI PDF gate |
-| Tests passing | ✅ Required offline gate 24 passed / 1 skipped / 12 deselected; CI-selected 858 passed / 5 skipped / 57 deselected; full local 915 passed / 2 skipped / 3 deselected |
+| Tests passing | ✅ Required offline gate 24 passed / 1 skipped / 12 deselected; CI-selected 859 passed / 5 skipped / 57 deselected; full local 916 passed / 2 skipped / 3 deselected |
 | .memory/ knowledge bundle | ✅ Updated |
 
 See `docs/STATUS.md` and Backlog doc-8

@@ -190,7 +190,7 @@ cv_typist/
 │   ├── cover_letter/         # Typst cover-letter template
 │   └── <name>/               # Registered templates (add-template)
 ├── documents/                ← Application archives + job_search_tracker.csv (outcome)
-├── tests/                    ← 915 full tests (offline gate 24, CI-selected 858); domain/app/infra/evals/regression/e2e
+├── tests/                    ← 916 full tests (offline gate 24, CI-selected 859); domain/app/infra/evals/regression/e2e
 ├── data/                     ← Example master/config; private gitignored master.yaml
 ├── output/                   ← Generated PDFs, cache, history, atomic run packages
 └── docs/                     ← Status, architecture, phase docs; docs/legacy archived malformed Backlog docs

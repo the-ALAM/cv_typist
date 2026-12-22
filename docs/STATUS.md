@@ -103,8 +103,8 @@ uv run python -m src.entrypoints.cli quick-apply --jd-file job.txt --output-dir 
 | Gate | Command | Result |
 |------|---------|--------|
 | Required offline PDF/package gate | `uv run pytest tests/regression/test_golden_pdf_regression.py tests/evals -m evalgate -q` | **24 passed, 1 skipped, 12 deselected** |
-| CI-selected offline suite | `uv run pytest -m "not integration and not e2e" -q` | **858 passed, 5 skipped, 57 deselected** |
-| Full local suite | `uv run pytest tests/ -q` | **915 passed, 2 skipped, 3 deselected** |
+| CI-selected offline suite | `uv run pytest -m "not integration and not e2e" -q` | **859 passed, 5 skipped, 57 deselected** |
+| Full local suite | `uv run pytest tests/ -q` | **916 passed, 2 skipped, 3 deselected** |
 | Lint | `uv run ruff check src/ tests/ tools/` | **All checks passed** |
 | Security guards | `python3 tools/security_guards.py` | **OK** |
 | Diff hygiene | `git diff --check` | **Pass** |

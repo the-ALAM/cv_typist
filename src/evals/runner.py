@@ -285,6 +285,10 @@ class EvalRunner:
                     results.append(
                         self._manifest_degradation_gate(scenario, content, artifact, master)
                     )
+            if scenario.gate("artifact_manifest_partial_recorded"):
+                results.append(
+                    self._manifest_partial_gate(scenario, content, artifact, master)
+                )
 
         return results
 
@@ -304,7 +308,15 @@ class EvalRunner:
                 bullets = [b + " achieving 99.9% uptime" for b in bullets]
             if "em-dash" in traps:
                 bullets = [b + " — and then some" for b in bullets]
+            if "invented date" in traps:
+                bullets = [b + " since Jan 2018" for b in bullets]
             new_exps.append(exp.model_copy(update={"bullets": bullets}))
+        if "unknown source id" in traps and content.experiences:
+            new_exps.append(
+                content.experiences[0].model_copy(
+                    update={"id": "exp-999", "bullets": ["Invented unknown role"]}
+                )
+            )
         return content.model_copy(update={"experiences": new_exps})
 
     def _extract_text(self, pdf_bytes: bytes) -> str:
@@ -387,8 +399,48 @@ class EvalRunner:
             evidence_ids=[run.run_id],
         )
 
-    def _write_scenario_package(
+    def _manifest_partial_gate(
         self, scenario: EvalScenario, content: ResolvedContent, artifact, master
+    ) -> GateResult:
+        """Trap gate: a requested companion failure yields PARTIAL while cv.pdf
+        is preserved and errors identify the missing artifact."""
+        run = self._write_scenario_package(
+            scenario,
+            content,
+            artifact,
+            master,
+            requested_outputs=RequestedOutputs(gap_report=True),
+        )
+        manifest = json.loads(
+            (Path(run.run_dir) / "generation_manifest.json").read_text(encoding="utf-8")
+        )
+        errors = manifest.get("errors") or []
+        outputs = manifest.get("outputs") or []
+        passed = (
+            manifest.get("status") == "partial"
+            and any("gap_report" in str(e) for e in errors)
+            and any(o.get("path") == "cv.pdf" for o in outputs)
+        )
+        return GateResult(
+            scenario.id,
+            "artifact_manifest_partial_recorded",
+            passed=passed,
+            expected_pass=self._expected(
+                scenario, "artifact_manifest_partial_recorded"
+            ).expect_pass,
+            expected_detail=None,
+            actual_detail=f"status={manifest.get('status')} errors={errors}",
+            evidence_ids=[run.run_id],
+        )
+
+    def _write_scenario_package(
+        self,
+        scenario: EvalScenario,
+        content: ResolvedContent,
+        artifact,
+        master,
+        *,
+        requested_outputs: RequestedOutputs | None = None,
     ):
         run_id = f"eval-{scenario.id}"[:40]
         package = RunPackage(
@@ -397,7 +449,7 @@ class EvalRunner:
             config=TailoredConfig(max_pages=scenario.max_pages),
             job_description=scenario.jd_text,
             artifact=artifact,
-            requested_outputs=RequestedOutputs(),
+            requested_outputs=requested_outputs or RequestedOutputs(),
             resolved_content=content,
             errors=[],
         )

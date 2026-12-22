@@ -31,14 +31,42 @@ def _valid_dict() -> dict:
 
 
 class TestCorpusSchema:
-    def test_corpus_has_twelve_profile_safe_scenarios(self) -> None:
+    def test_corpus_has_at_least_twenty_profile_safe_scenarios(self) -> None:
         scenarios = corpus()
-        assert len(scenarios) == 12
+        assert len(scenarios) >= 20
+        assert len({s.id for s in scenarios}) == len(scenarios)
         for s in scenarios:
             assert s.schema_version == SCHEMA_VERSION
             # Profile-safety: every personal email is synthetic.
             if s.master.personal and s.master.personal.email:
                 assert "example.com" in s.master.personal.email
+
+    def test_required_coverage_categories_are_present(self) -> None:
+        scenarios = {s.id: s for s in corpus()}
+        required = {
+            "overlap-employment",
+            "present-role",
+            "year-only-precision",
+            "month-precision-ranges",
+            "invalid-date-warning",
+            "reversed-date-warning",
+            "grounding-unknown-source",
+            "grounding-invented-date",
+            "grounding-violation",
+            "prompt-injection-jd",
+            "keyword-coverage-low",
+            "style-em-dash",
+            "style-cliche",
+            "ats-contact-skip",
+            "ats-contact-present",
+            "page-limit-mismatch",
+            "page-pressure-fits",
+            "artifact-partial-failure",
+            "manifest-degraded",
+        }
+        assert required <= set(scenarios)
+        injection = scenarios["prompt-injection-jd"]
+        assert injection.jd_text and "ignore previous instructions" in injection.jd_text.lower()
 
     def test_every_gate_category_is_exercised(self) -> None:
         scenarios = corpus()

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -28,8 +29,9 @@ def _write_run(runs_dir: Path, run_id: str) -> None:
 
 def test_generate_help_exposes_optimize_flag() -> None:
     result = CliRunner().invoke(app, ["generate", "--help"])
+    output = re.sub(r"\x1b\[[0-?]*[ -/]*[@-~]", "", result.output)
     assert result.exit_code == 0
-    assert "--optimize" in result.output
+    assert "--optimize" in output
 
 
 def test_api_generate_optimization_level_reaches_pipeline(

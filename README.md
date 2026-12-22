@@ -7,6 +7,10 @@ The codebase follows a **layered hexagonal architecture** with strict dependency
 ## Features
 
 - **AI selection & tailoring** — score/reorder experiences against a job description, rephrase bullets, add a professional summary, optimize ATS keywords, order sections.
+- **Optimizer (`--optimize`)** — optional critic/defender/reviser pass after the standard draft; only verified improvements are kept, and failures preserve the baseline draft.
+- **Evaluation flywheel** — 29-scenario deterministic hard-gate corpus, opt-in LM Studio pairwise comparison with blinded judging, append-only feedback, and human-approved prompt/skill promotion with rollback.
+- **Progress + streaming** — CLI/tqdm progress, SSE job events, and shared error hints across CLI/API/Telegram.
+- **Upstream update safety** — tag-only preview/apply tool that protects personalized profile, config, templates, and docs.
 - **Job Evaluation** — deterministic eligibility gate (citizenship / visa / clearance) plus LLM fit scoring bundled into the `evaluate` command and `generate --evaluate`.
 - **Drafter-Reviewer** — an application reviewer critiques the drafted CV + cover letter against the JD and your profile, applies structured edits, re-renders, and re-verifies.
 - **PDF Verification + ATS** — verify the compiled PDF's text layer (page count, contact, reading order, text integrity, keyword coverage) via `pdftotext`, with a pypdf fallback that keeps running the same checks in degraded mode. `--verify-only` checks an existing PDF.
@@ -66,6 +70,14 @@ uv run python -m src.entrypoints.cli generate \
 
 # One-command quick apply (defaults to data/master.yaml + data/config_example.yaml)
 uv run python -m src.entrypoints.cli quick-apply --jd-file job.txt --output-dir output
+
+# Optional optimizer pass; feedback and outcome close the quality loop
+uv run python -m src.entrypoints.cli generate \
+  --master data/master.yaml --config data/config_example.yaml \
+  --jd data/job_description.txt --optimize --output output/resume.pdf
+uv run python -m src.entrypoints.cli feedback --run-id <run_id> --rating 3
+uv run python -m src.entrypoints.cli outcome record "Acme" "Data Engineer" interview \
+  --cv output/resume.pdf --jd data/job_description.txt
 ```
 
 Each run also writes an atomic package under `output/runs/<timestamp>_<run_id>/`
@@ -114,60 +126,45 @@ evaluate  →  draft  →  reviewer  →  verify  →  outcome
 ```
 cv_typist/
 ├── src/
-│   ├── domain/          # Pure models, state, exceptions (no I/O)
-│   │   ├── models.py    # Pydantic schemas: ExperienceItem, LayoutParams, etc.
-│   │   ├── actions.py   # Immutable action types for the heuristic loop
-│   │   ├── state.py     # GenerationState (frozen dataclass)
-│   │   ├── types.py     # Type aliases
-│   │   └── exceptions.py
-│   ├── application/     # Orchestration (imports domain/ only)
-│   │   ├── loop.py      # HeuristicLoop controller (deterministic)
-│   │   ├── agentic_loop.py  # AgenticLoop controller (AI-guided)
-│   │   ├── pipeline.py  # Full pipeline coordinator
-│   │   └── ports.py     # Abstract protocols (RendererPort, LLMClientPort, etc.)
+│   ├── domain/          # Pure Pydantic models, state, exceptions (no I/O)
+│   │   ├── models.py, run.py, verification.py, review.py
+│   │   ├── feedback.py, optimization.py, application.py, timeline.py
+│   │   └── services/master_profile_service.py  # Confirmed master.yaml write-back
+│   ├── application/     # Orchestration (imports domain/ only; no infra imports)
+│   │   ├── loop.py, agentic_loop.py, pipeline.py
+│   │   ├── candidate_facts.py
+│   │   └── ports.py     # Protocols, incl. ApplicationOptimizerPort + ArtifactWriterPort
 │   ├── infra/           # Concrete implementations (imports domain/ + application/ports)
-│   │   ├── renderer.py  # Jinja2 + Typst compilation
-│   │   ├── loader.py    # YAML/JSON file loading
-│   │   ├── llm.py       # LiteLLM wrapper
-│   │   ├── selection.py # SelectionAgent (AI scoring/rephrasing)
-│   │   ├── grounding.py # GroundingGuard (hallucination detection)
-│   │   ├── loop_advisor.py  # LoopAdvisor (AI-guided loop decisions)
-│   │   ├── job_evaluator.py  # Eligibility gate + fit scoring
-│   │   ├── application_reviewer.py  # Drafter→reviewer pass
-│   │   ├── verifier.py   # ATS text-layer + style verification
-│   │   ├── style_verifier.py     # Deterministic writing-style checks
-│   │   ├── template_registry.py  # Template manifest registry
-│   │   ├── application_tracker.py # Application archive + CSV ledger
-│   │   └── cache.py     # File-based content cache
-│   ├── infra/progress.py# PhaseTracker (tqdm progress, LLM heartbeat timing)
-│   └── entrypoints/     # Thin wrappers (CLI, API, Telegram bot)
-│       ├── cli.py       # Typer CLI
-│       ├── api.py       # FastAPI routes
-│       └── telegram_bot.py  # Telegram bot (python-telegram-bot v21)
+│   │   ├── renderer.py, verifier.py, style_verifier.py, run_artifacts.py
+│   │   ├── gap_analysis.py, grounding.py, selection.py, application_reviewer.py
+│   │   ├── cover_letter.py, application_optimizer.py, job_evaluator.py
+│   │   ├── application_tracker.py, template_registry.py, llm.py, cache.py, progress.py
+│   │   └── loader.py, master_yaml.py, ...
+│   ├── evals/           # Corpus/runner, live compare/judge, feedback, learning/promotion/versions
+│   └── entrypoints/     # Thin wiring (Typer CLI, FastAPI + SSE, Telegram bot)
 ├── run.py               # Dev entrypoint: API + bot with auto-reload
 ├── templates/
-│   ├── resume.typ.j2   # Jinja2 + Typst CV template
+│   ├── resume.typ.j2   # Self-contained Jinja2 + Typst CV template
 │   ├── cover_letter/   # Typst cover-letter template
 │   └── <name>/         # Registered templates (add-template)
 ├── skills/              # Externalized agent prompts + generated profile view
-│   ├── 01-candidate-profile.md  # Generated read-only view from data/master.yaml
-│   ├── job_evaluation.md, application_reviewer.md, 03-writing-style.md, ...
-│   └── README.md
 ├── documents/           # Application archives + job_search_tracker.csv (outcome)
 ├── data/
-│   ├── master_example.yaml  # Synthetic example master profile (6 experiences)
+│   ├── master_example.yaml  # Synthetic example master profile
 │   ├── master.yaml          # Your private profile — gitignored, never committed
 │   └── config_example.yaml  # Example tailoring config
+├── tools/
+│   ├── security_guards.py        # CI input/network/write guards
+│   └── check_upstream_updates.py # Tag-only preview + protected apply workflow
 ├── tests/
-│   ├── domain/          # Pure unit tests (zero I/O)
-│   ├── application/     # Loop + pipeline tests (mocked ports)
-│   ├── infra/           # Renderer, cache, selection, advisor, verifier tests
-│   ├── evals/           # Deterministic 21-scenario evaluation corpus + runner
-│   ├── regression/      # Offline golden PDF/package regression suite + fixtures
-│   └── e2e/             # Phase gate tests
-├── output/              # Generated PDFs
-├── docs/                # Design documents
+│   ├── domain/, application/, infra/  # Unit + mocked-port tests
+│   ├── evals/           # 29-scenario deterministic corpus + live/judge/feedback/learning contracts
+│   ├── regression/      # Offline golden PDF/package suite + fixtures + retained golden output
+│   ├── integration/, e2e/, unit/
+├── docs/                # STATUS, usage, workflows, feature inventory, legacy archives
+├── output/              # Generated PDFs, cache, run packages (gitignored)
 ├── .env.example         # Environment variable template
+├── .memory/             # Agent knowledge bundle (start at index.md)
 └── pyproject.toml
 ```
 
@@ -190,26 +187,51 @@ The **ResolvedContent** boundary separates the AI layer from the layout layer. T
 
 ### Master Experience (`data/master_example.yaml`)
 
+`data/master_example.yaml` is populated with Mohammad Alam's profile from the
+reference CV (personal details, three work experiences, eight skill categories,
+six projects, and education):
+
 ```yaml
+personal:
+  name: "Mohammad Alam"
+  email: "dev.alameldeen@gmail.com"
+  phone: "+(20)1092176625"
+  linkedin: "linkedin.com/in/the-ALAM"
+  github: "github.com/the-ALAM"
 experiences:
   - id: "exp-001"
-    role: "Senior Software Engineer"
-    company: "Acme Corp"
-    date: "2022-01 – 2024-03"
+    role: "Data Engineer"
+    company: "Mendel.AI (Acquired by Ensemble Health Partners)"
+    date: "December 2024 - Present"
     bullets:
-      - "Designed and shipped a Python/FastAPI microservice handling 50k req/day"
-    keywords: ["Python", "FastAPI", "Kafka"]
-    priority: 0.95    # 0.0–1.0; higher = keep under page pressure
+      - "Cut client data onboarding time by over 90% (from days to hours) ..."
+    keywords: ["Data Engineering", "ETL", "Azure", "Python", "SQL"]
+    priority: 1.0
+skills:
+  Languages: ["Python", "BASH", "SQL", "JavaScript", "Embedded C", "C#"]
+projects:
+  - name: "Zeustra Data Warehouse"
+    bullets: ["Spearheaded design and implementation ..."]
+education:
+  - institution: "Alexandria Higher Institute of Engineering and Technology"
+    degree: "Bachelor of Engineering (BEng) in Computer Engineering"
+    date: "2016 - 2021"
 ```
+
+The default template (`templates/resume.typ.j2`) matches the reference CV's
+LaTeX-style layout: New Computer Modern 12pt, 30pt margins, blue contact icons,
+small-caps section headings with rules, `–` experience bullets, inline skills
+categories, and a 2-page target.
 
 ### Tailoring Config (`data/config_example.yaml`)
 
 ```yaml
-max_pages: 1               # Hard page limit
+max_pages: 2               # Hard page limit (reference CV is 2 pages)
 min_font_size_pt: 8.5      # Floor for font reduction
 allow_rephrasing: false     # Enable AI bullet rewriting
 alpha: 0.5                  # Pruning weight: alpha*match_score + (1-alpha)*priority
 agentic_loop: false         # Use AI-guided loop instead of fixed heuristic
+section_order: [experience, skills, projects, education]
 ```
 
 ## CLI Usage
@@ -270,13 +292,40 @@ uv run python -m src.entrypoints.cli generate \
 | Flag | Description |
 |------|-------------|
 | `--evaluate` | Run the eligibility gate before generation; block (exit 1) if it fails |
+| `--generate-summary` | Generate a tailored professional summary |
+| `--gap-report` | Generate a grounded requirement gap report |
 | `--review` | Run the drafter→reviewer pass after drafting (requires `--jd`) |
+| `--optimize` | Run the optional critic/defender/reviser optimization pass |
 | `--cover-letter` | Also generate a cover letter |
 | `--cover-letter-only` | Generate only the cover letter PDF (requires `--jd`) |
 | `--style-check` | Run deterministic writing-style validation; hard-fail on bad output |
 | `--verify-only` | Verify the existing PDF at `--output` without regenerating |
 | `--salary-data` | BYO `salary_data.json` for salary benchmarking |
 | `--citizenship` / `--visa` / `--clearance` | Eligibility facts (repeatable) for the gate |
+| `--log-format text\|json` | Terminal log format; `json` keeps stderr as pure JSON Lines |
+| `--log-level` | Log level (default `INFO`) |
+
+### Structured terminal logging
+
+All CLI commands emit structured events through `src/infra/telemetry.py`:
+
+- Default `text` format on stderr: `timestamp LEVEL logger event=... msg="..." key=value`.
+- `--log-format json` emits one JSON object per line on stderr for ingestion
+  (human-facing output moves to stdout; progress bars are suppressed).
+- Stable events include `env_loaded`, `file_loaded` (kind/path/size/sha256 for
+  profile, config, JD, templates, skills), `request_received`,
+  `llm_client_configured`, `llm_request`, `llm_response`, `llm_error`,
+  `render_completed`, `generation_completed`, `run_package_saved`,
+  `verification_degraded`, and `llm_test_passed`/`llm_test_failed`.
+- Raw prompts, private profile contents, and API keys are never logged.
+
+### Test your AI connection
+
+```bash
+# Validate key presence + live minimal request with JSONL telemetry
+uv run python -m src.entrypoints.cli test-llm \
+  --provider opencode_go --model deepseek-v4.1-flash --log-format json
+```
 
 ## Telegram Bot
 
@@ -339,6 +388,8 @@ curl http://localhost:8000/history
 | `OPENROUTER_API_KEY` | For AI features (OpenRouter) | — | OpenRouter API key |
 | `GROQ_API_KEY` | For AI features (Groq) | — | Groq API key |
 | `DEEPSEEK_API_KEY` | For AI features (DeepSeek) | — | DeepSeek API key |
+| `OPENCODE_API_KEY` | For OpenCode Zen/Go | — | OpenCode API key |
+| `OPENCODE_SESSION_ID` | No | random per run | Stable `x-opencode-session` header for OpenCode |
 | `ACTE_CACHE_DIR` | No | `output/cache` | File-based content cache directory |
 | `ACTE_HISTORY_DIR` | No | `output/history` | Generation history storage |
 | `ACTE_TEMPLATES_DIR` | No | `templates` | Jinja2+Typst templates directory |
@@ -358,6 +409,8 @@ LiteLLM supports 100+ LLM providers. To use a different provider:
    - OpenRouter: `--model openrouter/anthropic/claude-3.5-sonnet` (reads `OPENROUTER_API_KEY`)
    - Groq: `--model groq/llama3-70b-8192` (reads `GROQ_API_KEY`)
    - DeepSeek: `--model deepseek/deepseek-chat` (reads `DEEPSEEK_API_KEY`)
+   - OpenCode Go: `--provider opencode_go --model deepseek-v4.1-flash` (reads `OPENCODE_API_KEY`; base URL `https://opencode.ai/zen/go/v1`, sends `x-opencode-session` + client `User-Agent`)
+   - OpenCode Zen: `--provider opencode_zen --model <model>` (reads `OPENCODE_API_KEY`; base URL `https://opencode.ai/zen/v1`)
 
 You can also use `--provider` as a shorthand:
 ```
@@ -376,21 +429,21 @@ uv sync --group dev
 
 # Required offline PDF/package quality gate (no live LLM/network/real profile)
 uv run pytest tests/regression/test_golden_pdf_regression.py tests/evals -m evalgate -q
-# Measured 2026-12-22: 24 passed, 1 skipped, 12 deselected
+# Measured 2026-12-23: 24 passed, 1 skipped, 54 deselected
 
 # CI-selected offline suite (no live LLM/network; uses Typst Python binding)
 uv run pytest -m "not integration and not e2e" -q
-# Measured 2026-12-22: 859 passed, 5 skipped, 57 deselected
+# Measured 2026-12-23: 965 passed, 5 skipped, 57 deselected
 
 # Full local suite (includes integration/e2e; optional tooling/live smoke paths may apply)
 uv run pytest tests/ -q
-# Measured 2026-12-22: 916 passed, 2 skipped, 3 deselected
+# Measured 2026-12-23: 1022 passed, 2 skipped, 3 deselected
 
 # Run by layer
 uv run pytest tests/domain/ -v             # fast unit tests (zero I/O)
 uv run pytest tests/application/ -v         # loop + pipeline (mocked ports)
 uv run pytest tests/infra/ -v              # infra tests
-uv run pytest tests/evals/ -v               # deterministic evaluation corpus
+uv run pytest tests/evals/ -v               # deterministic corpus + live/judge/feedback contracts
 uv run pytest tests/regression/ -v          # golden PDF/package regression suite
 uv run pytest tests/e2e/ -v               # phase gate tests
 
@@ -448,11 +501,12 @@ git diff --check
 | **10 — Cover Letter Generation (Typst)** | ✅ Done | Tailored cover letters via `templates/cover_letter/` |
 | **11 — Salary Benchmarking** | ⬜ To Do | Optional BYO data |
 | **12 — Upstream Update Preview** | ⬜ To Do | Safe merge workflow |
-| **Reliability Baseline (CVT-40, 43–51)** | ✅ Done | Offline self-contained Typst template, verifier/run-writer contracts, grounded gap reports, 21-scenario corpus, golden PDF regression suite, required CI offline PDF gate |
+| **Reliability Baseline (CVT-40, 43–51)** | ✅ Done | Offline self-contained Typst template, verifier/run-writer contracts, grounded gap reports, golden PDF regression suite, required CI offline PDF gate |
+| **Evaluation Flywheel + UX (CVT-22/25/3/37)** | ✅ Done | 29-scenario corpus, live compare/judge, immutable feedback, learning/promotion/rollback, optimizer, progress/SSE, upstream update safety |
 
-See the Backlog-managed handoff document
-`backlog/docs/plans/reliable-cv-generation/Verified-Reliability-Status-and-Agent-Handoff.md`
-(`backlog doc view doc-8`) for exact verification commands, operational
-quickstart, and remaining optional tasks.
+See the Backlog-managed agent handoff document
+`backlog/docs/plans/reliable-cv-generation/doc-10 - Verified-Reliability-Status-and-Agent-Handoff.md`
+(`backlog doc view doc-10`) for exact verification commands, operational
+quickstart, architecture contracts, and remaining optional tasks.
 
 See [docs/usage.md](docs/usage.md) for detailed commands and [docs/phases.md](docs/phases.md) for the original design.

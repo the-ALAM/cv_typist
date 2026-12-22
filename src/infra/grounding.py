@@ -44,10 +44,14 @@ _METRIC_RE = re.compile(
     r"|\b\d+[\d,.]*\s*%",
     re.I,
 )
+_MONTH_PATTERN = (
+    r"(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|"
+    r"Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|"
+    r"Nov(?:ember)?|Dec(?:ember)?)"
+)
 _DATE_RE = re.compile(
-    r"\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\w*"
-    r"(?:\s+\d{1,4})?(?:\s*[–\-]\s*(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\w*"
-    r"(?:\s+\d{1,4})?)?\b"
+    rf"\b{_MONTH_PATTERN}(?:\s+\d{{1,4}})?"
+    rf"(?:\s*[–\-]\s*{_MONTH_PATTERN}(?:\s+\d{{1,4}})?)?\b"
     r"|\b\d{4}\s*[–\-]\s*\d{4}\b"
     r"|\b\d{4}\s*[–\-]\s*(?:present|current)\b",
     re.I,

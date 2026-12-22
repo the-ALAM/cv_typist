@@ -14,6 +14,8 @@ import re
 from functools import lru_cache
 from pathlib import Path
 
+from .telemetry import log_event, log_file_loaded
+
 logger = logging.getLogger(__name__)
 
 _SKILLS_DIR = Path(__file__).resolve().parent.parent.parent / "skills"
@@ -62,11 +64,30 @@ def load_skill_prompt(skill_name: str, section: str = "System Prompt") -> str:
     try:
         markdown = skill_path.read_text(encoding="utf-8")
         content = _extract_section(markdown, section)
+        log_file_loaded(
+            logger,
+            "skill_prompt",
+            skill_path,
+            skill=skill_name,
+            section=section,
+            extracted_chars=len(content),
+        )
         if not content:
             logger.debug("Section %r not found in %s", section, skill_path.name)
         return content
     except Exception as exc:
-        logger.warning("Failed to load skill %s: %s", skill_name, exc)
+        log_event(
+            logger,
+            logging.WARNING,
+            "file_load_failed",
+            "Failed to load skill prompt",
+            kind="skill_prompt",
+            path=str(skill_path),
+            skill=skill_name,
+            section=section,
+            error_type=type(exc).__name__,
+            error=str(exc)[:500],
+        )
         return ""
 
 

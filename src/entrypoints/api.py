@@ -16,17 +16,20 @@ Endpoints (Phase 4):
 
 from __future__ import annotations
 
+import asyncio
 import contextlib
+import copy
 import json
 import logging
 import os
 import tempfile
 import uuid
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Query
-from fastapi.responses import Response
+from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel, Field, field_validator
 
 from ..application.pipeline import Pipeline
@@ -41,6 +44,7 @@ from ..infra.cache import ContentCache
 from ..infra.jd_parser import sanitize_jd_text
 from ..infra.llm import LiteLLMClient
 from ..infra.loader import default_master_path, load_config, load_master
+from ..infra.progress import PhaseTracker, ProgressEvent, llm_error_hint
 from ..infra.provider_models import get_available_models
 from ..infra.renderer import Renderer
 
@@ -67,19 +71,24 @@ def _get_pipeline() -> Pipeline:
 
         # Construct optional agents (from pipeline.instrumented_llm so their
         # calls are captured in run telemetry — CVT-20)
+        from ..infra.application_optimizer import ApplicationOptimizer
         from ..infra.bullet_enhancer import BulletEnhancer
         from ..infra.consolidated_drafter import ConsolidatedDrafter
         from ..infra.cover_letter import CoverLetterAgent
         from ..infra.gap_analysis import GapAnalysisAgent
+        from ..infra.grounding import GroundingGuard
         from ..infra.jd_parser import JDParserAgent
         from ..infra.keyword_optimizer import KeywordOptimizer
         from ..infra.section_orderer import SectionOrderer
         from ..infra.summary_writer import SummaryWriter
         from ..infra.template_selector import TemplateSelector
+        from ..infra.verifier import PdfVerifier
 
+        verifier = PdfVerifier()
         _PIPELINE = Pipeline(
             llm=llm,
             renderer=renderer,
+            verifier=verifier,
             cache=ContentCache(cache_dir=Path(os.environ.get("ACTE_CACHE_DIR", "output/cache"))),
         )
         illm = _PIPELINE.instrumented_llm
@@ -93,6 +102,12 @@ def _get_pipeline() -> Pipeline:
             bullet_enhancer=BulletEnhancer(llm=illm),
             section_orderer=SectionOrderer(),
             consolidated_drafter=ConsolidatedDrafter(llm=illm),
+            optimizer=ApplicationOptimizer(
+                llm=illm,
+                renderer=renderer,
+                verifier=verifier,
+                grounding_gate=GroundingGuard(llm=illm),
+            ),
         )
     return _PIPELINE
 
@@ -102,11 +117,55 @@ def set_pipeline(pipeline: Pipeline) -> None:
     global _PIPELINE
     _PIPELINE = pipeline
     _JOBS.clear()
+    _JOB_LISTENERS.clear()
 
 
 # ── Job store (in-process memory) ────────────────────────────────────────────
 
 _JOBS: dict[str, dict[str, Any]] = {}
+_JOB_LISTENERS: dict[
+    str, set[tuple[asyncio.Queue[dict[str, Any]], asyncio.AbstractEventLoop]]
+] = {}
+
+
+def _publish_job_event(job_id: str, event: str, **data: Any) -> None:
+    job = _JOBS[job_id]
+    events = job.setdefault("events", [])
+    payload = {"id": len(events) + 1, "event": event, "job_id": job_id, **data}
+    events.append(payload)
+    for listener, loop in tuple(_JOB_LISTENERS.get(job_id, set())):
+        loop.call_soon_threadsafe(listener.put_nowait, payload)
+
+
+def _progress_callback(job_id: str) -> Callable[[ProgressEvent], None]:
+    def publish(event: ProgressEvent) -> None:
+        _publish_job_event(job_id, event["event"], **{k: v for k, v in event.items() if k != "event"})
+
+    return publish
+
+
+def _pipeline_for_job(job_id: str) -> Pipeline:
+    pipeline = copy.copy(_get_pipeline())
+    pipeline._loop = copy.copy(pipeline._loop)
+    tracker = PhaseTracker(quiet=True, callback=_progress_callback(job_id))
+    pipeline._progress = tracker
+    pipeline._loop._progress = tracker
+    return pipeline
+
+
+def _new_job(job_id: str) -> None:
+    _JOBS[job_id] = {
+        "status": "queued",
+        "artifact_path": None,
+        "warnings": [],
+        "error": None,
+        "events": [],
+    }
+    _publish_job_event(job_id, "job_created", status="queued")
+
+
+def _optimization_config(config: TailoredConfig, level: str) -> TailoredConfig:
+    return config.model_copy(update={"optimization_level": level})
 
 
 def _sanitize_jd(jd: str | None) -> str | None:
@@ -131,6 +190,7 @@ class GenerateRequest(BaseModel):
     job_description: str | None = Field(
         default=None, max_length=200_000, description="Untrusted job posting (sanitized before use)"
     )
+    optimization_level: str = Field(default="standard", pattern="^(standard|optimize)$")
 
 
 class QuickGenerateRequest(BaseModel):
@@ -146,6 +206,7 @@ class QuickGenerateRequest(BaseModel):
             "cover_letter, gap_report, auto_template."
         ),
     )
+    optimization_level: str = Field(default="standard", pattern="^(standard|optimize)$")
 
 
 class TailorRequest(GenerateRequest):
@@ -289,7 +350,9 @@ async def generate(request: GenerateRequest) -> Response:
     """Synchronous CV generation. Returns PDF bytes."""
     pipeline = _get_pipeline()
     master = MasterExperience.model_validate(request.master)
-    config = TailoredConfig.model_validate(request.config)
+    config = _optimization_config(
+        TailoredConfig.model_validate(request.config), request.optimization_level
+    )
     jd = _sanitize_jd(request.job_description)
 
     with tempfile.TemporaryDirectory() as tmp:
@@ -328,6 +391,7 @@ async def quick_generate(request: QuickGenerateRequest) -> dict:
             setattr(config, key, value)
         else:
             logger.warning("Ignoring unknown config override: %s", key)
+    config = _optimization_config(config, request.optimization_level)
 
     jd = _sanitize_jd(request.job_description)
 
@@ -386,14 +450,15 @@ async def quick_tailor(
     complete) instead of client-side estimates.
     """
     job_id = uuid.uuid4().hex[:12]
-    _JOBS[job_id] = {"status": "queued", "artifact_path": None, "warnings": [], "error": None}
+    _new_job(job_id)
 
     def _run_quick_tailor(jid: str, req: QuickGenerateRequest) -> None:
         try:
             _JOBS[jid]["status"] = "running"
+            _publish_job_event(jid, "job_started", status="running")
             import base64
 
-            pipeline = _get_pipeline()
+            pipeline = _pipeline_for_job(jid)
             master = load_master(
                 Path(
                     os.environ.get("ACTE_MASTER_PATH", str(_PROJECT_ROOT / "data" / "master.yaml"))
@@ -412,6 +477,7 @@ async def quick_tailor(
                     setattr(config, key, value)
                 else:
                     logger.warning("Ignoring unknown config override: %s", key)
+            config = _optimization_config(config, req.optimization_level)
 
             jd = _sanitize_jd(req.job_description)
             with tempfile.TemporaryDirectory() as tmp:
@@ -457,9 +523,11 @@ async def quick_tailor(
                 else None,
                 "run_dir": str(run_dir),
             }
+            _publish_job_event(jid, "complete", status="complete")
         except Exception as exc:
             _JOBS[jid]["status"] = "failed"
-            _JOBS[jid]["error"] = str(exc)
+            _JOBS[jid]["error"] = llm_error_hint(exc) or str(exc)
+            _publish_job_event(jid, "error", status="failed", error=_JOBS[jid]["error"])
 
     background_tasks.add_task(_run_quick_tailor, job_id, request)
     return JobStatusResponse(job_id=job_id, status="queued")
@@ -488,14 +556,17 @@ async def download(job_id: str) -> Response:
 async def tailor(request: TailorRequest, background_tasks: BackgroundTasks) -> JobStatusResponse:
     """Long-running AI tailoring. Returns a job_id to poll with /status."""
     job_id = uuid.uuid4().hex[:12]
-    _JOBS[job_id] = {"status": "queued", "artifact_path": None, "warnings": [], "error": None}
+    _new_job(job_id)
 
     def _run_tailor(jid: str, req: TailorRequest) -> None:
         try:
             _JOBS[jid]["status"] = "running"
-            pipeline = _get_pipeline()
+            _publish_job_event(jid, "job_started", status="running")
+            pipeline = _pipeline_for_job(jid)
             master = MasterExperience.model_validate(req.master)
-            config = TailoredConfig.model_validate(req.config)
+            config = _optimization_config(
+                TailoredConfig.model_validate(req.config), req.optimization_level
+            )
             jd = _sanitize_jd(req.job_description)
 
             with tempfile.TemporaryDirectory() as tmp:
@@ -505,9 +576,11 @@ async def tailor(request: TailorRequest, background_tasks: BackgroundTasks) -> J
             _JOBS[jid]["status"] = "complete"
             _JOBS[jid]["artifact_path"] = str(run_dir / "cv.pdf")
             _JOBS[jid]["warnings"] = artifact.warnings
+            _publish_job_event(jid, "complete", status="complete")
         except Exception as exc:
             _JOBS[jid]["status"] = "failed"
-            _JOBS[jid]["error"] = str(exc)
+            _JOBS[jid]["error"] = llm_error_hint(exc) or str(exc)
+            _publish_job_event(jid, "error", status="failed", error=_JOBS[jid]["error"])
 
     background_tasks.add_task(_run_tailor, job_id, request)
     return JobStatusResponse(job_id=job_id, status="queued")
@@ -536,6 +609,7 @@ async def cancel_tailor(job_id: str) -> JobStatusResponse:
         )
     job["status"] = "cancelled"
     job["error"] = "Cancelled by user"
+    _publish_job_event(job_id, "cancelled", status="cancelled")
     return JobStatusResponse(
         job_id=job_id,
         status="cancelled",
@@ -559,6 +633,49 @@ async def status(job_id: str) -> JobStatusResponse:
         error=job.get("error"),
         result=job.get("result"),
     )
+
+
+@app.get("/events/{job_id}")
+async def events(job_id: str) -> StreamingResponse:
+    """Replay and stream job progress as Server-Sent Events."""
+    job = _JOBS.get(job_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail=f"Job {job_id} not found")
+
+    async def stream():
+        queue: asyncio.Queue[dict[str, Any]] = asyncio.Queue()
+        listener = (queue, asyncio.get_running_loop())
+        _JOB_LISTENERS.setdefault(job_id, set()).add(listener)
+        try:
+            sent = 0
+            while True:
+                history = _JOBS[job_id].get("events", [])
+                while sent < len(history):
+                    event = history[sent]
+                    sent += 1
+                    yield _format_sse(event)
+                    if event["event"] in {"complete", "error", "cancelled"}:
+                        return
+                try:
+                    event = await asyncio.wait_for(queue.get(), timeout=10.0)
+                except TimeoutError:
+                    yield ": heartbeat\n\n"
+                    continue
+                if event["id"] <= sent:
+                    continue
+        finally:
+            _JOB_LISTENERS.get(job_id, set()).discard(listener)
+
+    return StreamingResponse(
+        stream(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
+def _format_sse(event: dict[str, Any]) -> str:
+    data = json.dumps({key: value for key, value in event.items() if key != "event"})
+    return f"id: {event['id']}\nevent: {event['event']}\nretry: 3000\ndata: {data}\n\n"
 
 
 @app.get("/history", response_model=HistoryResponse)

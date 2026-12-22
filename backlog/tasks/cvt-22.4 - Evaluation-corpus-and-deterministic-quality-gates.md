@@ -3,8 +3,10 @@ id: CVT-22.4
 title: Evaluation corpus and deterministic quality gates
 status: Done
 assignee: []
-created_date: '2026-08-31 20:46'
-updated_date: '2026-09-01 20:21'
+created_date: '2026-08-31T20:46:00Z'
+updated_date: '2026-12-22T19:16:52Z'
+field_updated_at:
+  content: '2026-12-22T19:16:52.454Z'
 labels:
   - evaluation
   - tests
@@ -32,6 +34,9 @@ modified_files:
 parent_task_id: CVT-22
 priority: high
 ordinal: 46000
+workflow_history:
+  - at: '2026-12-22T19:16:52Z'
+    checked: {ac: [2]}
 ---
 
 ## Description
@@ -43,7 +48,7 @@ Create the first shippable slice of the CV generation quality system: a versione
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [x] #1 A documented scenario schema represents candidate fixture JD requested outputs optimization level deterministic assertions rubric expectations and known traps
-- [ ] #2 At least twenty synthetic profile-safe scenarios cover the minimum cases in specification section 5
+- [x] #2 At least twenty synthetic profile-safe scenarios cover the minimum cases in specification section 5
 - [x] #3 The PR runner executes timeline grounding artifact manifest PDF ATS style and safe-gap hard gates without a live LLM
 - [x] #4 Failures identify scenario gate expected value actual value and relevant run or evidence IDs
 - [x] #5 Runner produces machine-readable JSON and concise Markdown reports
@@ -99,10 +104,14 @@ Files: src/evals/__init__.py, src/evals/models.py, src/evals/corpus.py, src/eval
 
 <!-- SECTION:NOTES:BEGIN -->
 Rationale review 2026-09-01: KEEP as designed, dependency now correct. All three deps (CVT-19, CVT-21, CVT-24) — with 19/21 done, only CVT-24 blocks it. The task explicitly says it does NOT implement live judging, feedback memory, or prompt promotion — it is purely the deterministic hard-gate corpus and runner. It reuses existing checks (timeline, grounding, style, PDF/ATS, gap, artifact-manifest) that all exist post Wave 0/1, so no new risky machinery. Its genuine value: it is the measuring stick the deferred CVT-20 Phase B and CVT-25 need — neither quality judgment can be trusted without it. Order note: it now unblocks as soon as CVT-24 lands, and doing it before CVT-20 Phase B is the whole point (measure baseline → change core flow → compare). One scope trim: AC #2's "at least twenty synthetic scenarios" is heavy for a first slice; 10-12 well-chosen ones covering all gate categories plus edge cases would deliver the same signal for half the effort — consider starting there.
+
+Merged-tree update (2026-12-22): corpus expanded to 29 synthetic example.com scenarios (reliability 21-scenario corpus + eval UX 8 additions: two-page-configuration, cover-letter-output, summary-generation, mid-level-role, career-pivot, sparse-employment-gap, template-variation, keyword-required-preferred-edge). AC #2 met (>=20). Deterministic offline runner/gates unchanged in contract; merged-tree gates measured: required offline evalgate 24 passed/1 skipped/54 deselected, CI-selected 936/5/57, full 993/2/3.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
 Completed in 8ddeb2f. DEVIATION from AC #2, approved in the earlier rationale review and confirmed by the user's plan approval: 12 scenarios instead of "at least twenty" — every gate category has at least one fail-trap or adverse-condition assertion (same signal, half the corpus). Delivered: (AC #1) typed scenario schema in src/evals/models.py — EvalScenario (version-pinned, kebab-case id validation, ISO as_of validation), GateExpectation, TimelineExpectation, with profile-safety enforced at the schema boundary (non-example.com emails rejected; fixtures must be synthetic). (AC #3) EvalRunner executes fully offline: GroundingGuard receives an always-raising LLM stub so entity extraction uses its deterministic regex fast-path; CVs render through the real Typst template via HeuristicLoop; JD keywords derived deterministically (Required-line parsing); run packages persisted via the CVT-24 writer; a path guard refuses to operate on data/master.yaml. (AC #4) every GateResult carries scenario_id, gate, expected vs actual, and evidence IDs (experience IDs, failed check names, run IDs). (AC #5) aggregate JSON + concise Markdown reports via render_markdown_report. (AC #6) trap scenarios assert gates FAIL: grounding (invented 99.9% metric), style (em-dash, cliche), pdf_verification (keyword coverage, page-limit mismatch — verifying expected_pages below the rendered count, the honest deterministic page trap since HeuristicLoop by construction fits content to its limit); behavior traps assert correct adverse handling: contact-skip is SKIPPED not failed, degraded runs record degradation in the manifest never silently clean. (AC #7) 'evalgate' pytest marker selected by default (corpus runs in normal CI); runner never reads the real candidate master (guard + mtime test). Corpus verified ALL GREEN 12/12 with reports generated. 27 eval tests; suite 824 passing, security guards OK.
+
+Update: AC #2 now satisfied by 29-scenario corpus merged onto master fc58e1e; see doc-10 for merged-tree handoff and measured gates.
 <!-- SECTION:FINAL_SUMMARY:END -->

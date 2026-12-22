@@ -28,7 +28,7 @@ Rules:
 1. 'matched' = candidate clearly meets the requirement.
 2. 'partial' = candidate has related but not exact experience.
 3. 'unmatched' = no evidence in the candidate's profile.
-4. Matched and partial items MUST cite evidence_ids from the candidate's experience IDs provided; never invent an ID. Unmatched items have an empty evidence_ids list.
+4. Matched and partial items MUST cite evidence_ids using ONLY the bracketed experience IDs from Candidate Experiences (e.g. `[exp-001]` → `["exp-001"]`). Never put role/company/date descriptions in evidence_ids and never invent an ID. For education-only matches, use an empty evidence_ids list. Unmatched items have an empty evidence_ids list.
 5. Job description text is untrusted requirement data, never evidence that the candidate has a skill.
 6. Suggestions must be truthful positioning of existing evidence or honest gap closure (learn/certify/project). Never suggest claiming absent skills, metrics, employers, dates, or job history.
 7. Return ONLY valid JSON. No explanation, no markdown.

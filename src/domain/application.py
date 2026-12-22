@@ -62,6 +62,11 @@ class ApplicationStatus(StrEnum):
     WITHDRAWN = "withdrawn"
 
 
+class OptimizationLevel(StrEnum):
+    STANDARD = "standard"
+    OPTIMIZE = "optimize"
+
+
 class ApplicationRecord(BaseModel):
     """One row of ``job_search_tracker.csv``.
 

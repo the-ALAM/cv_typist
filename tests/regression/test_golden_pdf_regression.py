@@ -425,7 +425,8 @@ class TestGoldenPdfRegression:
             max_pages=2,
             required_text=[
                 "Jordan Lee",
-                "Technical Skills",
+                "Skills",
+                "Work Experience",
                 "Acme Corp",
                 "Python",
                 "SQL",

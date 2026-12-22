@@ -13,6 +13,7 @@ Usage:
     uv run python -m src.entrypoints.cli ingest --input resume.pdf \
         --output data/master.yaml
 """
+# ruff: noqa: B008
 
 from __future__ import annotations
 
@@ -20,6 +21,7 @@ import logging
 import os
 import sys
 import tempfile
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import date
@@ -60,9 +62,15 @@ from ..infra.outcome import (
     record_outcome,
 )
 from ..infra.profile_editor import ProfileEditor
-from ..infra.progress import PhaseTracker
+from ..infra.progress import PhaseTracker, llm_error_hint
 from ..infra.renderer import Renderer
 from ..infra.style_verifier import verify_style
+from ..infra.telemetry import (
+    configure_logging,
+    fingerprint,
+    log_event,
+    log_file_loaded,
+)
 from ..infra.template_registry import (
     DEFAULT_COMPILE_CMDS,
     TemplateRegistry,
@@ -75,6 +83,46 @@ from ..infra.verifier import PdfVerifier, verify_pdf_output
 
 app = typer.Typer(name="cv-typist", help="Agentic CV tailoring engine (ACTE)")
 _DEFAULT_MASTER_PATH = default_master_path()
+logger = logging.getLogger(__name__)
+_ENV_BOOTSTRAP_INFO: dict[str, object] | None = None
+_TRACKED_ENV_KEYS = (
+    "OPENCODE_API_KEY",
+    "OPENCODE_ZEN_API_URL",
+    "OPENCODE_GO_API_URL",
+    "OPENAI_API_KEY",
+    "ANTHROPIC_API_KEY",
+    "OPENROUTER_API_KEY",
+    "ACTE_DEFAULT_PROVIDER",
+    "ACTE_DEFAULT_MODEL",
+)
+
+
+def _log_job_description_loaded(text: str, path: Path | None) -> None:
+    """Emit a structured file-load event for a JD read from disk or stdin."""
+    if path is not None:
+        log_file_loaded(
+            logger,
+            "job_description",
+            path,
+            chars=len(text),
+            sha256=fingerprint(text),
+        )
+    else:
+        log_event(
+            logger,
+            logging.INFO,
+            "file_loaded",
+            "Loaded job_description from stdin",
+            kind="job_description",
+            path="stdin",
+            chars=len(text),
+            sha256=fingerprint(text),
+        )
+
+
+def _emit_human(message: str, log_format: str) -> None:
+    """Keep stderr pure JSONL when --log-format json is used (human text → stdout)."""
+    typer.echo(message, err=log_format != "json")
 
 
 def _content_from_master(master: MasterExperience) -> ResolvedContent:
@@ -110,6 +158,12 @@ def _read_review_profile_sources(master: Path) -> dict[str, str]:
 
     if master.exists():
         sources["master_profile"] = master.read_text(encoding="utf-8")
+        log_file_loaded(
+            logger,
+            "review_profile_source",
+            master,
+            chars=len(sources["master_profile"]),
+        )
 
     return sources
 
@@ -145,6 +199,8 @@ def _persist_run_package(
     job_description: str | None,
     artifact: GenerationArtifact,
     cover_letter_pdf_bytes: bytes | None = None,
+    *,
+    err_output: bool = True,
 ) -> Path | None:
     """Persist one generation as a timestamped run package (CVT-24).
 
@@ -164,9 +220,10 @@ def _persist_run_package(
         job_description=job_description,
         artifact=artifact,
         requested_outputs=RequestedOutputs(
-            cover_letter=artifact.cover_letter is not None,
-            gap_report=artifact.gap_report is not None,
-            review_report=artifact.review_feedback is not None,
+            cover_letter=config_data.generate_cover_letter,
+            gap_report=config_data.gap_report,
+            review_report=config_data.review,
+            summary=config_data.generate_summary,
         ),
         cover_letter_pdf_bytes=cover_letter_pdf_bytes,
         resolved_content=artifact.resolved_content,
@@ -182,13 +239,49 @@ def _persist_run_package(
     try:
         run = RunArtifactWriter(runs_dir).write(package)
     except ArtifactWriteError as exc:
-        typer.echo(f"⚠ Run package persistence failed: {exc}", err=True)
+        log_event(
+            logger,
+            logging.ERROR,
+            "run_package_failed",
+            "Run package persistence failed",
+            run_id=package.run_id,
+            runs_dir=str(runs_dir),
+            error_type=type(exc).__name__,
+            error=str(exc),
+        )
+        typer.echo(f"⚠ Run package persistence failed: {exc}", err=err_output)
         return None
+    status = getattr(run, "status", None)
+    status_value = getattr(status, "value", status)
+    log_event(
+        logger,
+        logging.INFO,
+        "run_package_saved",
+        "Run package saved",
+        run_id=package.run_id,
+        path=str(run.run_dir),
+        status=str(status_value) if status_value is not None else None,
+        requested_outputs=package.requested_outputs.model_dump(),
+        grounding_failures=len(package.artifact.grounding_failures),
+        warnings=len(package.artifact.warnings),
+    )
     typer.echo(f"📁 Run package saved to {run.run_dir}")
     return Path(run.run_dir)
 
 
-def _print_review_summary(feedback) -> None:
+def _build_optimizer(llm, renderer: Renderer, verifier: PdfVerifier):
+    from ..infra.application_optimizer import ApplicationOptimizer
+    from ..infra.grounding import GroundingGuard
+
+    return ApplicationOptimizer(
+        llm=llm,
+        renderer=renderer,
+        verifier=verifier,
+        grounding_gate=GroundingGuard(llm=llm),
+    )
+
+
+def _print_review_summary(feedback, *, err_warnings: bool = True) -> None:
     """Pretty-print a ReviewFeedback to the terminal."""
     from ..domain.review import ReviewEditReason
 
@@ -219,10 +312,10 @@ def _print_review_summary(feedback) -> None:
         typer.echo(f"  Research notes: {feedback.research_notes}")
 
     for warning in feedback.warnings:
-        typer.echo(f"  ⚠ {warning}", err=True)
+        typer.echo(f"  ⚠ {warning}", err=err_warnings)
 
 
-def _print_verification(result: VerificationResult) -> None:
+def _print_verification(result: VerificationResult, *, err_warnings: bool = True) -> None:
     """Pretty-print a VerificationResult to the terminal."""
     typer.echo("\n🔍 PDF Verification:")
     icons = {"passed": "✅", "failed": "❌", "skipped": "⏭"}
@@ -243,7 +336,7 @@ def _print_verification(result: VerificationResult) -> None:
                 f" ({match.status.value}){note}"
             )
     for warning in result.warnings:
-        typer.echo(f"  ⚠ {warning}", err=True)
+        typer.echo(f"  ⚠ {warning}", err=err_warnings)
     if result.style_checks:
         _print_style_checks(result.style_checks)
     typer.echo(f"  Result: {'✅ PASS' if result.passed else '❌ FAIL'}")
@@ -290,7 +383,9 @@ def _run_verify_only(
                 api_base=api_base,
                 timeout=timeout,
             )
-            parsed = JDParserAgent(llm=llm).parse(jd.read_text(encoding="utf-8").strip())
+            jd_text = jd.read_text(encoding="utf-8").strip()
+            _log_job_description_loaded(jd_text, jd)
+            parsed = JDParserAgent(llm=llm).parse(jd_text)
             jd_keywords = [
                 *((skill.name, 1.0) for skill in parsed.required_skills if skill.name),
                 *((skill.name, 0.5) for skill in parsed.preferred_skills if skill.name),
@@ -392,12 +487,14 @@ def _run_cover_letter_only(
     if jd is not None:
         job_description = jd.read_text(encoding="utf-8").strip()
         jd_source = jd.name
+        _log_job_description_loaded(job_description, jd)
     else:
         if sys.stdin.isatty():
             typer.echo("❌ No job description provided. Use --jd or pipe text to stdin.", err=True)
             raise typer.Exit(1)
         job_description = sys.stdin.read().strip()
         jd_source = "stdin"
+        _log_job_description_loaded(job_description, None)
 
     if not job_description:
         typer.echo("❌ Empty job description", err=True)
@@ -470,18 +567,38 @@ def _build_renderer(templates_dir: Path, template_name: str, config_data) -> Ren
     return Renderer(templates_dir=templates_dir, template_name=template_name, manifest=manifest)
 
 
-def _configure_logging(verbose: bool) -> None:
-    """Configure logging once per CLI invocation.
+def _configure_logging(
+    verbose: bool,
+    log_format: str = "text",
+    log_level: str | None = None,
+    quiet: bool = False,
+) -> None:
+    """Configure structured logging once per CLI invocation.
 
-    Structured format with timestamps, level, and module.
-    Warnings and errors always show; info-level only with --verbose.
+    Emits stable ``event=... key=value`` lines (or JSON Lines with
+    ``--log-format json``). Default level is INFO so file loads, LLM
+    connectivity, requests, and lifecycle events are visible.
     """
-    logging.basicConfig(
-        level=logging.DEBUG if verbose else logging.WARNING,
-        format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
-        datefmt="%H:%M:%S",
-        stream=sys.stderr,
-    )
+    try:
+        configure_logging(
+            level=log_level,
+            log_format=log_format,
+            verbose=verbose,
+            quiet=quiet,
+        )
+    except ValueError as exc:
+        raise typer.BadParameter(str(exc)) from exc
+    if _ENV_BOOTSTRAP_INFO is not None:
+        log_event(
+            logger,
+            logging.INFO,
+            "env_loaded",
+            "Environment configuration loaded",
+            path=_ENV_BOOTSTRAP_INFO.get("path"),
+            found=_ENV_BOOTSTRAP_INFO.get("found"),
+            loaded=_ENV_BOOTSTRAP_INFO.get("loaded"),
+            keys_present=_ENV_BOOTSTRAP_INFO.get("keys_present"),
+        )
 
 
 @contextmanager
@@ -527,6 +644,17 @@ def _run_evaluation(
 
         envelope = load_master_envelope(effective_path)
         master_data = envelope.master_experience
+        log_file_loaded(
+            logger,
+            "master_profile",
+            effective_path,
+            format=effective_path.suffix.lower(),
+            experiences=len(master_data.experiences),
+            skills_categories=len(master_data.skills or {}),
+            projects=len(master_data.projects or []),
+            education=len(master_data.education or []),
+            provenance_entries=len(envelope.provenance),
+        )
         # Build a CandidateProfile from envelope so evaluator has behavioral/career context
         profile_data = CandidateProfile(
             master=envelope.master_experience,
@@ -723,6 +851,14 @@ def evaluate(
     quiet: bool = typer.Option(
         False, "--quiet", "-q", help="Suppress call guidance and non-essential output"
     ),
+    log_format: str = typer.Option(
+        "text", "--log-format", help="Structured log format: text (key=value) or json (JSON Lines)"
+    ),
+    log_level: str | None = typer.Option(
+        None,
+        "--log-level",
+        help="Log level: DEBUG, INFO, WARNING, ERROR (default INFO; WARNING with --quiet)",
+    ),
 ) -> None:
     """Evaluate a job posting against the candidate profile before applying.
 
@@ -736,11 +872,27 @@ def evaluate(
         cv-typist evaluate --jd-file job.txt --visa "EU Blue Card"
         echo "Senior Python..." | cv-typist evaluate
     """
-    _configure_logging(verbose)
+    _configure_logging(verbose, log_format=log_format, log_level=log_level, quiet=quiet)
+    log_event(
+        logger,
+        logging.INFO,
+        "request_received",
+        "Evaluation requested",
+        command="evaluate",
+        jd_path=str(jd_file) if jd_file is not None else "stdin",
+        model=model,
+        provider=provider or "auto",
+        api_base=api_base,
+        timeout_s=timeout,
+        log_format=log_format,
+        log_level=log_level
+        or ("DEBUG" if verbose else "WARNING" if quiet else "INFO"),
+    )
 
     if jd_file is not None:
         job_description = jd_file.read_text(encoding="utf-8").strip()
         jd_source = jd_file.name
+        _log_job_description_loaded(job_description, jd_file)
     else:
         if sys.stdin.isatty():
             typer.echo(
@@ -749,6 +901,7 @@ def evaluate(
             raise typer.Exit(1)
         job_description = sys.stdin.read().strip()
         jd_source = "stdin"
+        _log_job_description_loaded(job_description, None)
 
     if not job_description:
         typer.echo("❌ Empty job description", err=True)
@@ -781,6 +934,131 @@ def evaluate(
     if not quiet:
         _print_call_guidance()
     raise typer.Exit(0)
+
+
+@app.command("test-llm")
+def test_llm(
+    model: str = typer.Option("gpt-4o-mini", help="LLM model name to test"),
+    provider: str | None = typer.Option(
+        None, help="LLM provider (e.g., opencode_go, opencode, openai, lmstudio)"
+    ),
+    api_key: str | None = typer.Option(
+        None, "--api-key", help="LLM API key (overrides env var)", hidden=True
+    ),
+    env_var_name: str | None = typer.Option(
+        None, "--env-var-name", help="Env var name for API key", hidden=True
+    ),
+    api_base: str | None = typer.Option(
+        None, "--api-base", help="Custom API base URL (e.g., OpenCode Go/Zen gateway)"
+    ),
+    timeout: float = typer.Option(
+        30.0, "--timeout", help="LLM call timeout in seconds (increase for slow models)"
+    ),
+    log_format: str = typer.Option(
+        "text", "--log-format", help="Structured log format: text (key=value) or json (JSON Lines)"
+    ),
+    log_level: str | None = typer.Option(
+        None, "--log-level", help="Log level: DEBUG, INFO, WARNING, ERROR (default INFO)"
+    ),
+) -> None:
+    """Test AI API key validity and chat-completion connectivity.
+
+    Sends one minimal prompt through the configured provider and logs
+    structured connectivity diagnostics. Exits non-zero if no usable key or
+    connection fails. For OpenCode Go use:
+        cv-typist test-llm --provider opencode_go --model deepseek-v4.1-flash
+    """
+    _configure_logging(
+        verbose=False,
+        log_format=log_format,
+        log_level=log_level,
+        quiet=False,
+    )
+    from ..infra.llm import LiteLLMClient
+
+    client = LiteLLMClient(
+        model=model,
+        provider=provider,
+        api_key=api_key,
+        env_var_name=env_var_name,
+        api_base=api_base,
+        timeout=timeout,
+        max_retries=0,
+    )
+    info = client.connection_info
+    diagnostics = dict(info)
+    diagnostics["provider"] = provider or "auto"
+    diagnostics["timeout_s"] = timeout
+    log_event(
+        logger,
+        logging.INFO,
+        "llm_api_key_check",
+        "Testing LLM API key and connectivity",
+        **diagnostics,
+    )
+    if client.needs_api_key:
+        log_event(
+            logger,
+            logging.ERROR,
+            "llm_test_failed",
+            "OpenCode API key missing",
+            provider=info.get("provider"),
+            model=info.get("model"),
+            api_key_present=False,
+            hint="Add OPENCODE_API_KEY to .env (never commit .env)",
+        )
+        typer.echo(
+            "❌ OPENCODE_API_KEY is not set. Add it to .env or pass --api-key / --env-var-name.",
+            err=True,
+        )
+        raise typer.Exit(1)
+
+    started = time.perf_counter()
+    try:
+        reply = client.complete(
+            system="You are a connectivity probe. Reply with exactly: pong",
+            user="ping",
+        )
+    except Exception as exc:
+        elapsed = time.perf_counter() - started
+        hint = llm_error_hint(exc, timeout)
+        log_event(
+            logger,
+            logging.ERROR,
+            "llm_test_failed",
+            "LLM connectivity test failed",
+            provider=info.get("provider"),
+            model=info.get("model"),
+            api_base=info.get("api_base"),
+            latency_ms=round(elapsed * 1000.0, 2),
+            error_type=type(exc).__name__,
+            cause_type=type(exc.__cause__).__name__ if exc.__cause__ is not None else None,
+            error=str(exc)[:500],
+            hint=hint or None,
+        )
+        typer.echo(f"❌ LLM connectivity test failed: {exc}", err=True)
+        if hint:
+            typer.echo(f"   {hint}", err=True)
+        raise typer.Exit(1) from None
+
+    elapsed = time.perf_counter() - started
+    log_event(
+        logger,
+        logging.INFO,
+        "llm_test_passed",
+        "LLM connectivity test passed",
+        provider=info.get("provider"),
+        model=info.get("model"),
+        api_base=info.get("api_base"),
+        latency_ms=round(elapsed * 1000.0, 2),
+        reply_chars=len(reply),
+        reply_preview=reply[:80],
+    )
+    typer.echo(
+        f"✓ LLM connectivity OK — provider={info.get('provider')} "
+        f"model={info.get('model')} base={info.get('api_base')} "
+        f"latency={elapsed:.2f}s reply={reply[:40]!r}"
+    )
 
 
 @app.command()
@@ -824,11 +1102,20 @@ def quick_apply(
     enhance_bullets: bool = typer.Option(False, help="Enhance bullet points for impact"),
     cover_letter: bool = typer.Option(False, help="Also generate a cover letter"),
     gap_report: bool = typer.Option(False, help="Generate gap analysis report"),
+    optimize: bool = typer.Option(False, "--optimize", help="Run adversarial optimization"),
     verbose: bool = typer.Option(
         False, "--verbose", "-v", help="Show detailed progress and LLM call logs"
     ),
     quiet: bool = typer.Option(
         False, "--quiet", "-q", help="Suppress all progress output except errors"
+    ),
+    log_format: str = typer.Option(
+        "text", "--log-format", help="Structured log format: text (key=value) or json (JSON Lines)"
+    ),
+    log_level: str | None = typer.Option(
+        None,
+        "--log-level",
+        help="Log level: DEBUG, INFO, WARNING, ERROR (default INFO; WARNING with --quiet)",
     ),
 ) -> None:
     """Quick-apply: generate a tailored CV from a job description.
@@ -841,13 +1128,37 @@ def quick_apply(
         cv-typist quick-apply --jd-file job.txt
         cv-typist quick-apply --jd-file job.txt --output-dir ./my-cvs
     """
-    _configure_logging(verbose)
+    _configure_logging(verbose, log_format=log_format, log_level=log_level, quiet=quiet)
+    log_event(
+        logger,
+        logging.INFO,
+        "request_received",
+        "Quick-apply requested",
+        command="quick_apply",
+        master_path=str(master),
+        config_path=str(config),
+        jd_path=str(jd_file) if jd_file is not None else "stdin",
+        output_dir=str(output_dir),
+        model=model,
+        provider=provider or "auto",
+        api_base=api_base,
+        timeout_s=timeout,
+        generate_summary=generate_summary,
+        enhance_bullets=enhance_bullets,
+        cover_letter=cover_letter,
+        gap_report=gap_report,
+        optimize=optimize,
+        log_format=log_format,
+        log_level=log_level
+        or ("DEBUG" if verbose else "WARNING" if quiet else "INFO"),
+    )
     from datetime import datetime
 
     # Read JD from file or stdin
     if jd_file is not None:
         job_description = jd_file.read_text(encoding="utf-8").strip()
         jd_source = jd_file.name
+        _log_job_description_loaded(job_description, jd_file)
     else:
         if sys.stdin.isatty():
             typer.echo(
@@ -856,6 +1167,7 @@ def quick_apply(
             raise typer.Exit(1)
         job_description = sys.stdin.read().strip()
         jd_source = "stdin"
+        _log_job_description_loaded(job_description, None)
 
     if not job_description:
         typer.echo("❌ Empty job description", err=True)
@@ -876,6 +1188,8 @@ def quick_apply(
         config_data = config_data.model_copy(update={"generate_cover_letter": True})
     if gap_report:
         config_data = config_data.model_copy(update={"gap_report": True})
+    if optimize:
+        config_data = config_data.model_copy(update={"optimization_level": "optimize"})
 
     # Generate output filename from timestamp
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -887,7 +1201,7 @@ def quick_apply(
     renderer = _build_renderer(templates_dir, template_name, config_data)
     verifier = PdfVerifier()
 
-    tracker = PhaseTracker(verbose=verbose, quiet=quiet, model_name=model)
+    tracker = PhaseTracker(verbose=verbose, quiet=quiet or log_format == "json", model_name=model)
 
     cover_letter_pdf_bytes: bytes | None = None
     # Try AI path if possible, fall back to non-AI
@@ -961,6 +1275,10 @@ def quick_apply(
             bullet_enhancer=bullet_enhancer_agent,
             section_orderer=section_orderer,
             progress_tracker=tracker,
+            optimizer=None,
+        )
+        pipeline.attach_agents(
+            optimizer=_build_optimizer(pipeline.instrumented_llm, renderer, PdfVerifier())
         )
 
         with tempfile.TemporaryDirectory() as tmp:
@@ -970,7 +1288,7 @@ def quick_apply(
         page_count = artifact.final_page_count
         if artifact.warnings:
             for w in artifact.warnings:
-                typer.echo(f"⚠ {w}", err=True)
+                _emit_human(f"⚠ {w}", log_format)
 
         # Render cover letter if requested (generated + reviewed inside the pipeline)
         if cover_letter and artifact.cover_letter is not None:
@@ -999,7 +1317,23 @@ def quick_apply(
 
     except Exception as exc:
         # Fall back to non-AI path
-        typer.echo(f"⚠ LLM not available ({exc}), using non-AI path", err=True)
+        hint = llm_error_hint(exc, timeout)
+        detail = f" {hint}" if hint else ""
+        log_event(
+            logger,
+            logging.WARNING,
+            "llm_path_failed",
+            "LLM path unavailable; using non-AI fallback",
+            command="quick_apply",
+            error_type=type(exc).__name__,
+            error=str(exc)[:500],
+            hint=hint or None,
+            fallback="non-ai",
+        )
+        _emit_human(
+            f"⚠ LLM not available ({exc}).{detail} Using non-AI path",
+            log_format,
+        )
         from ..application.loop import HeuristicLoop
 
         sorted_experiences = sorted(master_data.experiences, key=lambda e: e.priority, reverse=True)
@@ -1032,11 +1366,27 @@ def quick_apply(
         page_count = artifact.final_page_count
         if artifact.warnings:
             for w in artifact.warnings:
-                typer.echo(f"⚠ {w}", err=True)
+                _emit_human(f"⚠ {w}", log_format)
 
     tracker.summary()
     output_dir.mkdir(parents=True, exist_ok=True)
     output_file.write_bytes(pdf_bytes)
+    log_event(
+        logger,
+        logging.INFO,
+        "generation_completed",
+        "Quick-apply output written",
+        command="quick_apply",
+        output_path=str(output_file),
+        pages=page_count,
+        pdf_bytes=len(pdf_bytes),
+        warnings=len(artifact.warnings),
+        cover_letter=artifact.cover_letter is not None,
+        gap_report=artifact.gap_report is not None,
+        verification_passed=(
+            artifact.verification.passed if artifact.verification is not None else None
+        ),
+    )
     typer.echo(f"✓ Written {page_count}-page PDF to {output_file}")
 
     # CVT-24: persist a timestamped run package through the shared writer.
@@ -1046,6 +1396,7 @@ def quick_apply(
         job_description=job_description,
         artifact=artifact,
         cover_letter_pdf_bytes=cover_letter_pdf_bytes,
+        err_output=log_format != "json",
     )
 
 
@@ -1084,6 +1435,7 @@ def generate(
         help="Custom API base URL (e.g., http://localhost:1234/v1 for LM Studio)",
     ),
     agentic: bool = typer.Option(False, help="Use AI-guided agentic loop"),
+    optimize: bool = typer.Option(False, "--optimize", help="Run adversarial optimization"),
     auto_template: bool = typer.Option(False, help="Auto-select template based on JD"),
     generate_summary: bool = typer.Option(False, help="Generate professional summary"),
     enhance_bullets: bool = typer.Option(False, help="Enhance bullet points for impact"),
@@ -1131,6 +1483,14 @@ def generate(
     quiet: bool = typer.Option(
         False, "--quiet", "-q", help="Suppress all progress output except errors"
     ),
+    log_format: str = typer.Option(
+        "text", "--log-format", help="Structured log format: text (key=value) or json (JSON Lines)"
+    ),
+    log_level: str | None = typer.Option(
+        None,
+        "--log-level",
+        help="Log level: DEBUG, INFO, WARNING, ERROR (default INFO; WARNING with --quiet)",
+    ),
 ) -> None:
     """Generate a PDF from a master experience list and config.
 
@@ -1140,7 +1500,39 @@ def generate(
     With --style-check: runs deterministic writing-style validation; combined with
     --verify-only against a text document it validates the file directly.
     """
-    _configure_logging(verbose)
+    _configure_logging(verbose, log_format=log_format, log_level=log_level, quiet=quiet)
+    log_event(
+        logger,
+        logging.INFO,
+        "request_received",
+        "Generation requested",
+        command="generate",
+        master_path=str(master),
+        config_path=str(config),
+        jd_path=str(jd) if jd is not None else None,
+        output_path=str(output),
+        templates_dir=str(templates_dir),
+        template_name=template_name,
+        model=model,
+        provider=provider or "auto",
+        api_base=api_base,
+        timeout_s=timeout,
+        agentic=agentic,
+        optimize=optimize,
+        auto_template=auto_template,
+        generate_summary=generate_summary,
+        enhance_bullets=enhance_bullets,
+        cover_letter=cover_letter,
+        cover_letter_only=cover_letter_only,
+        gap_report=gap_report,
+        review=review,
+        evaluate=evaluate,
+        verify_only=verify_only,
+        style_check=style_check,
+        log_format=log_format,
+        log_level=log_level
+        or ("DEBUG" if verbose else "WARNING" if quiet else "INFO"),
+    )
 
     if (
         verify_only
@@ -1168,6 +1560,8 @@ def generate(
         config_data = config_data.model_copy(update={"generate_cover_letter": True})
     if gap_report:
         config_data = config_data.model_copy(update={"gap_report": True})
+    if optimize:
+        config_data = config_data.model_copy(update={"optimization_level": "optimize"})
 
     if verify_only:
         _run_verify_only(
@@ -1204,11 +1598,11 @@ def generate(
         return
 
     if review and jd is None:
-        typer.echo("⚠ --review requires --jd; review will be skipped", err=True)
+        _emit_human("⚠ --review requires --jd; review will be skipped", log_format)
 
     tracker = PhaseTracker(
         verbose=verbose or agentic,
-        quiet=quiet,
+        quiet=quiet or log_format == "json",
         model_name=model,
     )
     cover_letter_pdf_bytes: bytes | None = None
@@ -1218,6 +1612,7 @@ def generate(
     if jd is not None:
         # AI path: use full Pipeline
         job_description = jd.read_text(encoding="utf-8").strip()
+        _log_job_description_loaded(job_description, jd)
 
         if evaluate:
             evaluation = _run_evaluation(
@@ -1237,7 +1632,7 @@ def generate(
             )
             _print_evaluation(evaluation)
             if not evaluation.eligibility.eligible:
-                typer.echo("\n❌ Eligibility gate FAILED — generation blocked.", err=True)
+                _emit_human("\n❌ Eligibility gate FAILED — generation blocked.", log_format)
                 raise typer.Exit(1)
 
         from ..application.pipeline import Pipeline
@@ -1345,6 +1740,7 @@ def generate(
             section_orderer=section_orderer,
             reviewer=reviewer_agent,
             consolidated_drafter=consolidated_drafter,
+            optimizer=_build_optimizer(illm, renderer, verifier),
         )
 
         # Auto-select template if requested
@@ -1371,7 +1767,23 @@ def generate(
         except Exception as exc:
             # AC #7 (CVT-20): LLM failure → deterministic non-AI fallback with
             # an explicit degraded warning (recorded in the run manifest).
-            typer.echo(f"⚠ LLM path failed ({exc}), using non-AI fallback", err=True)
+            hint = llm_error_hint(exc, timeout)
+            detail = f" {hint}" if hint else ""
+            log_event(
+                logger,
+                logging.WARNING,
+                "llm_path_failed",
+                "LLM generation path failed; using non-AI fallback",
+                command="generate",
+                error_type=type(exc).__name__,
+                error=str(exc)[:500],
+                hint=hint or None,
+                fallback="non-ai",
+            )
+            _emit_human(
+                f"⚠ LLM path failed ({exc}).{detail} Using non-AI fallback",
+                log_format,
+            )
             from ..application.loop import HeuristicLoop
 
             sorted_experiences = sorted(
@@ -1405,7 +1817,7 @@ def generate(
         page_count = artifact.final_page_count
         if artifact.warnings:
             for w in artifact.warnings:
-                typer.echo(f"⚠ {w}", err=True)
+                _emit_human(f"⚠ {w}", log_format)
 
         # Render cover letter if requested (generated + reviewed inside the pipeline)
         if cover_letter and artifact.cover_letter is not None:
@@ -1456,11 +1868,27 @@ def generate(
         page_count = artifact.final_page_count
         if artifact.warnings:
             for w in artifact.warnings:
-                typer.echo(f"⚠ {w}", err=True)
+                _emit_human(f"⚠ {w}", log_format)
 
     tracker.summary()
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_bytes(pdf_bytes)
+    log_event(
+        logger,
+        logging.INFO,
+        "generation_completed",
+        "Generation output written",
+        command="generate",
+        output_path=str(output),
+        pages=page_count,
+        pdf_bytes=len(pdf_bytes),
+        warnings=len(artifact.warnings),
+        cover_letter=artifact.cover_letter is not None,
+        gap_report=artifact.gap_report is not None,
+        verification_passed=(
+            artifact.verification.passed if artifact.verification is not None else None
+        ),
+    )
     typer.echo(f"✓ Written {page_count}-page PDF to {output}")
 
     # CVT-24: every CLI generation also persists a timestamped run package
@@ -1471,14 +1899,15 @@ def generate(
         job_description=job_description if jd is not None else None,
         artifact=artifact,
         cover_letter_pdf_bytes=cover_letter_pdf_bytes,
+        err_output=log_format != "json",
     )
 
     if artifact.review_feedback is not None:
-        _print_review_summary(artifact.review_feedback)
+        _print_review_summary(artifact.review_feedback, err_warnings=log_format != "json")
     if artifact.verification is not None:
-        _print_verification(artifact.verification)
+        _print_verification(artifact.verification, err_warnings=log_format != "json")
     if style_check and artifact.verification is not None and not artifact.verification.style_passed:
-        typer.echo("❌ Style check FAILED — fix writing before submitting.", err=True)
+        _emit_human("❌ Style check FAILED — fix writing before submitting.", log_format)
         raise typer.Exit(1)
 
 
@@ -1504,6 +1933,7 @@ def ingest(
     timeout: float = typer.Option(
         30.0, "--timeout", help="LLM call timeout in seconds (increase for slow local models)"
     ),
+    quiet: bool = typer.Option(False, "--quiet", "-q", help="Suppress progress output"),
 ) -> None:
     """Ingest a PDF or text file and generate a master experience YAML.
 
@@ -1512,16 +1942,16 @@ def ingest(
     from ..infra.ingestion import IngestionAgent, extract_text_from_pdf
     from ..infra.llm import LiteLLMClient
 
-    # Extract text
-    suffix = input_file.suffix.lower()
-    if suffix == ".pdf":
-        typer.echo(f"📄 Extracting text from PDF: {input_file}")
-        text = extract_text_from_pdf(str(input_file))
-    elif suffix in (".txt", ".md", ".text"):
-        text = input_file.read_text(encoding="utf-8")
-    else:
-        typer.echo(f"⚠ Unknown format {suffix}, treating as plain text", err=True)
-        text = input_file.read_text(encoding="utf-8")
+    tracker = PhaseTracker(quiet=quiet, model_name=model)
+    with tracker.phase("Extracting resume text"):
+        suffix = input_file.suffix.lower()
+        if suffix == ".pdf":
+            text = extract_text_from_pdf(str(input_file))
+        elif suffix in (".txt", ".md", ".text"):
+            text = input_file.read_text(encoding="utf-8")
+        else:
+            typer.echo(f"⚠ Unknown format {suffix}, treating as plain text", err=True)
+            text = input_file.read_text(encoding="utf-8")
 
     if not text.strip():
         typer.echo("❌ No text extracted from input file", err=True)
@@ -1535,15 +1965,24 @@ def ingest(
         env_var_name=env_var_name,
         api_base=api_base,
         timeout=timeout,
+        progress_tracker=tracker,
     )
     agent = IngestionAgent(llm=llm)
-    master = agent.ingest(text)
+    try:
+        with tracker.phase("Parsing candidate profile"):
+            master = agent.ingest(text)
+    except Exception as exc:
+        hint = llm_error_hint(exc, timeout)
+        typer.echo(f"❌ Ingestion failed: {hint or exc}", err=True)
+        raise typer.Exit(1) from exc
 
     # Write YAML envelope with document_ingest provenance
     from ..infra.master_yaml import build_ingest_envelope, save_master_envelope
 
-    envelope = build_ingest_envelope(master)
-    save_master_envelope(envelope, output)
+    with tracker.phase("Writing master profile"):
+        envelope = build_ingest_envelope(master)
+        save_master_envelope(envelope, output)
+    tracker.summary()
 
     typer.echo(
         f"✓ Generated master experience YAML ({len(master.experiences)} experiences, "
@@ -2122,6 +2561,96 @@ setup_app = typer.Typer(
     no_args_is_help=True,
 )
 
+feedback_app = typer.Typer(
+    name="feedback",
+    help="Record candidate feedback against a generation run.",
+    invoke_without_command=True,
+)
+
+
+def _feedback_service(feedback_dir: Path, runs_dir: Path, master: Path):
+    from ..domain.services.master_profile_service import MasterProfileService
+    from ..evals.feedback import FeedbackService
+    from ..evals.storage import JsonlFeedbackStore
+
+    return FeedbackService(
+        store=JsonlFeedbackStore(feedback_dir=feedback_dir, runs_dir=runs_dir),
+        master_path=master,
+        profile_service=MasterProfileService(),
+    )
+
+
+@feedback_app.callback()
+def feedback_record(
+    ctx: typer.Context,
+    run_id: Annotated[str | None, typer.Option("--run-id")] = None,
+    outcome: Annotated[str | None, typer.Option("--outcome")] = None,
+    rating: Annotated[int | None, typer.Option("--rating", min=1, max=5)] = None,
+    note: Annotated[str, typer.Option("--note")] = "",
+    feedback_dir: Annotated[Path, typer.Option("--feedback-dir")] = Path("output/feedback"),
+    runs_dir: Annotated[Path, typer.Option("--runs-dir")] = Path("output/runs"),
+    master: Annotated[Path, typer.Option("--master")] = Path("data/master.yaml"),
+) -> None:
+    if ctx.invoked_subcommand is not None:
+        return
+    if run_id is None or outcome is None:
+        typer.echo("❌ --run-id and --outcome are required", err=True)
+        raise typer.Exit(2)
+
+    from ..domain.feedback import FeedbackEvent, FeedbackOutcome, FeedbackSource
+
+    normalized = "reported_error" if outcome == "error" else outcome
+    selected = FeedbackOutcome(normalized)
+    event = FeedbackEvent(
+        run_id=run_id,
+        outcome=selected,
+        rating=rating,
+        note=note,
+        source=FeedbackSource.CLI,
+        actor="candidate",
+    )
+    _feedback_service(feedback_dir, runs_dir, master).record_event(event)
+    typer.echo(f"✓ Recorded {selected.value} feedback for run {run_id}")
+
+
+@feedback_app.command("correct")
+def feedback_correct(
+    run_id: Annotated[str, typer.Option("--run-id")],
+    fact_path: Annotated[str, typer.Option("--fact-path")],
+    current_value: Annotated[str, typer.Option("--current")],
+    proposed_value: Annotated[str, typer.Option("--proposed")],
+    evidence: Annotated[str, typer.Option("--evidence")],
+    yes: Annotated[bool, typer.Option("--yes", help="Confirm the displayed correction")] = False,
+    feedback_dir: Annotated[Path, typer.Option("--feedback-dir")] = Path("output/feedback"),
+    runs_dir: Annotated[Path, typer.Option("--runs-dir")] = Path("output/runs"),
+    master: Annotated[Path, typer.Option("--master")] = Path("data/master.yaml"),
+) -> None:
+    from ..domain.feedback import CandidateCorrection, FeedbackSource
+    from ..evals.feedback import CorrectionDecision
+
+    service = _feedback_service(feedback_dir, runs_dir, master)
+    preview = service.preview_correction(
+        CandidateCorrection(
+            fact_path=fact_path,
+            current_value=current_value,
+            proposed_value=proposed_value,
+            evidence=evidence,
+        )
+    )
+    typer.echo("Correction preview:")
+    typer.echo(f"  Before: {preview.rendered_before}")
+    typer.echo(f"  After:  {preview.rendered_after}")
+    confirmed = yes or typer.confirm("Apply this correction to the master profile?")
+    decision = CorrectionDecision.CONFIRM if confirmed else CorrectionDecision.REJECT
+    service.record_correction(
+        run_id=run_id,
+        preview=preview,
+        decision=decision,
+        source=FeedbackSource.CLI,
+        actor="candidate",
+    )
+    typer.echo("✓ Correction applied" if confirmed else "✓ Correction rejected; master unchanged")
+
 
 @setup_app.command("calibration")
 def setup_calibration(
@@ -2183,7 +2712,24 @@ def _today() -> date:
 
 app.add_typer(outcome_app)
 app.add_typer(setup_app)
+app.add_typer(feedback_app)
+
+
+def main() -> None:
+    """CLI entry point: load ``.env`` once, record non-secret diagnostics, run Typer."""
+    global _ENV_BOOTSTRAP_INFO
+    from dotenv import find_dotenv, load_dotenv
+
+    env_path = find_dotenv(usecwd=True)
+    loaded = load_dotenv()
+    _ENV_BOOTSTRAP_INFO = {
+        "path": env_path or None,
+        "found": bool(env_path),
+        "loaded": bool(loaded),
+        "keys_present": [key for key in _TRACKED_ENV_KEYS if os.environ.get(key)],
+    }
+    app()
 
 
 if __name__ == "__main__":
-    app()
+    main()

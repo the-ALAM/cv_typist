@@ -21,12 +21,11 @@ targeted.
 ### Typst (for PDF compilation)
 
 Most compile paths use `typst-py` (bundled as a Python dependency):
-- CV → compiled in-process; no separate binary needed for the default path.
-
-Two workflows still shell out to a binary:
-- `typst compile` runs when you register a template with `add-template` using the
-  default Typst compile command. Install the [Typst CLI](https://github.com/typst/typst)
-  (`brew install typst` on macOS) if you plan to register templates.
+- CV and cover-letter rendering compile in-process; no separate binary needed.
+- Template registration/test compile also uses the bundled binding for the
+  default `typst compile {file}` command (`run_compile` routes that exact default
+  command through the Python binding). Custom `--compile-cmd` values still run
+  as subprocesses and may need their own engine installed.
 - **ATS text-layer checks** prefer [`pdftotext`](https://poppler.freedesktop.org/) — install
   poppler: `brew install poppler` (macOS), `apt install poppler-utils`
   (Debian/Ubuntu), `choco install poppler` (Windows). If `pdftotext` is missing,
@@ -56,8 +55,32 @@ from the model name prefix.
 | **Together AI** | `TOGETHER_API_KEY` | `together_ai/meta-llama/Llama-3.1-70B-Instruct-Turbo` | Free tier |
 | **DeepInfra** | `DEEPINFRA_API_KEY` | `deepinfra/meta-llama/Llama-3.1-70B-Instruct` | Free tier |
 | **NVIDIA NIM** | `NVIDIA_API_KEY` | `nvidia_nim/nemotron-3-ultra` | Nemotron models, free tier |
+| **OpenCode Go** | `OPENCODE_API_KEY` | `deepseek-v4.1-flash` | Provider `opencode_go`; base URL `https://opencode.ai/zen/go/v1`; requires session header (auto-generated) |
+| **OpenCode Zen** | `OPENCODE_API_KEY` | `deepseek-v4.1-flash` | Provider `opencode_zen`; base URL `https://opencode.ai/zen/v1` |
 | **Local (Ollama)** | (none) | `ollama/llama3.1:70b` | Run locally, no API key |
 | **Local (LM Studio)** | (none) | `openai/your-model` | OpenAI-compatible local server |
+
+**OpenCode Go (verified):**
+```bash
+# .env: OPENCODE_API_KEY=...   (optional OPENCODE_SESSION_ID=stable-session-id)
+uv run python -m src.entrypoints.cli test-llm \
+  --provider opencode_go --model deepseek-v4.1-flash --log-format json
+uv run python -m src.entrypoints.cli generate \
+  --master data/master_example.yaml --config data/config_example.yaml \
+  --jd data/job_description.txt --output output/resume.pdf \
+  --provider opencode_go --model deepseek-v4.1-flash --timeout 120 \
+  --generate-summary --cover-letter --gap-report
+```
+
+OpenCode requests automatically send `x-opencode-session` and a
+`cv-typist/<version>` User-Agent; set `OPENCODE_SESSION_ID` to reuse a stable
+session id across runs. `.env` is loaded automatically by the CLI.
+
+**Structured terminal logs:** every CLI command supports `--log-format text|json`
+and `--log-level`; JSON mode emits pure JSON Lines on stderr for ingestion
+(including file-load hashes, LLM request/response metadata, and run-package
+events) and moves human output to stdout. API keys and prompt/profile contents
+are never logged. Use `test-llm` to validate key presence and connectivity.
 
 **Quick start with Groq (recommended for speed):**
 ```bash
@@ -104,6 +127,12 @@ cp data/master_example.yaml data/master.yaml
 # Edit data/master.yaml with your own experiences, projects, skills, and education.
 # Never commit data/master.yaml.
 ```
+
+The tracked example reflects Mohammad Alam's profile from the reference CV
+(three roles, eight skill categories, six projects, engineering education) and
+the default template matches its 2-page LaTeX-style layout. Replace private
+details in your own `data/master.yaml`; all automated tests use synthetic
+`example.com` fixtures and never read the private file.
 
 The interactive editor is:
 
@@ -220,6 +249,53 @@ Writes `documents/applications/<company>_<role>/` with `cv.pdf`,
   read by the user before execution; `tools/security_guards.py` flags undeclared
   network calls, file writes, and eval/exec to make violations loud.
 
+## 8. Upstream Updates
+
+CV Typist can be maintained as a personal fork without mixing framework releases
+with private customization. The intended workflow is:
+
+1. Fork the framework repository and clone your fork.
+2. Personalize your profile, writing rules, configuration, and templates.
+3. Preview an upstream tagged release with `check_upstream_updates.py`.
+4. Apply safe framework changes, review personalized conflicts, then commit the
+   resulting working-tree changes yourself.
+
+The script fetches tags from `origin` by default. If no tag is supplied, it lists
+the available tags and asks you to choose one. It never accepts a branch name.
+
+```bash
+# Fetch and list tagged releases, then choose one for a preview
+uv run python tools/check_upstream_updates.py --dry-run
+
+# Preview a specific tagged release from another configured remote
+uv run python tools/check_upstream_updates.py --upstream upstream --tag v2.0.0 --dry-run
+
+# Apply framework files and review each personalized conflict interactively
+uv run python tools/check_upstream_updates.py --upstream upstream --tag v2.0.0 --apply
+
+# Non-interactive apply: update framework files and keep local conflict versions
+uv run python tools/check_upstream_updates.py --upstream upstream --tag v2.0.0 --apply --yes
+```
+
+Personalized paths are `CLAUDE.md`, `skills/01-candidate-profile.md`,
+`skills/02-behavioral-profile.md`, `skills/03-writing-style.md`,
+`data/master.yaml`, `data/config.yaml` (a private copy of the tracked
+`data/config_example.yaml`), `documents/`, `templates/`, `output/`, and `.env`.
+All of `templates/` is protected for safety. Other paths, including `src/`,
+`tests/`, `tools/`, core `skills/*.md`, `docs/`, `pyproject.toml`, and `run.py`,
+are framework files and can be updated automatically.
+
+Safety guarantees:
+
+- Preview is the default and writes nothing.
+- Apply requires a clean working tree.
+- Only annotated or lightweight tags are accepted, never branches.
+- Personalized files are never overwritten automatically. Taking the upstream
+  version requires an explicit interactive choice; `--yes` keeps local versions.
+- Manual merge writes a sibling `.rej` diff and leaves the local file unchanged.
+- The script never commits, pushes, rebases, checks out a branch, or rewrites
+  history. Inspect the result and create the commit yourself.
+
 ## Troubleshooting
 
 ### `pdftotext` not installed
@@ -229,9 +305,11 @@ extracted text, with a warning and `text_layer` marked skipped. Install poppler
 to enable the preferred extractor and full `text_layer` pass.
 
 ### `typst` not found when running `add-template`
-The default `typst compile` command needs the Typst CLI. Install it, or pass
-`--compile-cmd` for a different engine. (CV rendering itself needs no binary —
-`typst-py` compiles in-process.)
+The default `typst compile {file}` command is handled by the bundled Python
+`typst` binding, so no separate binary is required. If you pass a custom
+`--compile-cmd` (for example LaTeX or a custom Typst CLI invocation), install
+that engine or adjust the command. CV rendering itself needs no binary —
+`typst-py` compiles in-process.
 
 ### No LLM API key / LLM calls failing
 AI features (JD scoring, evaluation, reviewer, cover letter) need a provider key

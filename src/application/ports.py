@@ -25,6 +25,14 @@ from ..domain.models import (
     ResolvedContent,
     TailoredConfig,
 )
+from ..domain.optimization import (
+    DerivedFacts,
+    JDContext,
+    OptimizationEvidence,
+    OptimizerBudgets,
+    OptimizerOutcome,
+    StandardDraftPackage,
+)
 from ..domain.review import ReviewFeedback
 from ..domain.run import GenerationRun, RunPackage
 from ..domain.verification import VerificationResult
@@ -281,6 +289,22 @@ class ReviewerPort(Protocol):
             SelectionError: on LLM failure. Implementations may degrade to
             ReviewFeedback(degraded=True) instead of raising.
         """
+        ...
+
+
+@runtime_checkable
+class ApplicationOptimizerPort(Protocol):
+    """Safely improves a completed standard application draft."""
+
+    def optimize(
+        self,
+        standard_draft_package: StandardDraftPackage,
+        jd_context: JDContext,
+        derived_facts: DerivedFacts,
+        evidence: OptimizationEvidence,
+        budgets: OptimizerBudgets,
+    ) -> OptimizerOutcome:
+        """Return the best verified draft, or the unchanged standard draft."""
         ...
 
 

@@ -20,6 +20,7 @@ from ..domain.exceptions import RenderError, TemplateNotFoundError
 from ..domain.models import LayoutParams, ResolvedContent
 from ..domain.template import TemplateManifest
 from ..domain.verification import VerificationResult
+from .telemetry import log_event, log_file_loaded
 from .template_registry import run_compile
 from .verifier import verify_pdf_output
 
@@ -69,6 +70,7 @@ class Renderer:
         self._template_name = template_name
         self._templates_dir = templates_dir
         self._manifest = manifest
+        self._template_logged = False
         self._env = Environment(
             loader=FileSystemLoader(str(templates_dir)),
             undefined=StrictUndefined,
@@ -94,9 +96,22 @@ class Renderer:
         typ_source = self._render_template(content, layout)
         if self._manifest is not None:
             pdf_bytes = self._compile_via_manifest(typ_source, tmp_dir)
+            compiler = f"manifest:{self._manifest.compile_cmd}"
         else:
             pdf_bytes = self._compile_typst(typ_source, tmp_dir)
+            compiler = "typst-binding"
         page_count = self._count_pages(pdf_bytes)
+        log_event(
+            logger,
+            logging.INFO,
+            "render_completed",
+            "Resume PDF rendered",
+            template=self._template_name,
+            compiler=compiler,
+            pages=page_count,
+            pdf_bytes=len(pdf_bytes),
+            source_chars=len(typ_source),
+        )
         return pdf_bytes, page_count
 
     def _render_template(self, content: ResolvedContent, layout: LayoutParams) -> str:
@@ -107,6 +122,18 @@ class Renderer:
             raise TemplateNotFoundError(
                 f"Template {self._template_name!r} not found in {self._templates_dir}"
             ) from exc
+        if not self._template_logged:
+            template_path = Path(
+                getattr(template, "filename", None)
+                or (Path(self._templates_dir) / self._template_name)
+            )
+            log_file_loaded(
+                logger,
+                "template",
+                template_path,
+                template_name=self._template_name,
+            )
+            self._template_logged = True
         try:
             personal = content.personal.model_dump() if content.personal is not None else None
             projects = (

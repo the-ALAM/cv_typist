@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 import re
+from datetime import UTC, datetime
 from typing import Any
 
+from ..feedback import AuditMetadata, CandidateCorrection
 from ..models import (
     EditOperation,
     EducationItem,
     ExperienceItem,
+    MasterEnvelope,
+    MasterEnvelopeMeta,
     MasterExperience,
     PersonalInfo,
     ProjectItem,
@@ -78,6 +82,86 @@ class MasterProfileService:
                 raise ValueError(f"Unknown target: {op.target}")
 
         return updated
+
+    def apply_candidate_correction(
+        self,
+        envelope: MasterEnvelope,
+        correction: CandidateCorrection,
+        *,
+        actor: str,
+        audit: AuditMetadata,
+    ) -> MasterEnvelope:
+        """Return a validated envelope with one confirmed fact correction applied.
+
+        ``actor`` and ``audit`` are required so callers cannot bypass the audit
+        contract. Their durable record is the linked immutable feedback event.
+        """
+        if not actor.strip() or not audit.get("feedback_event_id"):
+            raise ValueError("Candidate correction requires actor and feedback event audit data")
+        master = envelope.master_experience.model_copy(deep=True)
+        current = self._read_fact(master, correction.fact_path)
+        if current != correction.current_value:
+            raise ValueError(
+                f"Correction current value mismatch at {correction.fact_path!r}: {current!r}"
+            )
+        updated_master = self._write_fact(master, correction)
+        provenance = dict(envelope.provenance)
+        provenance[self._provenance_path(correction.fact_path)] = "user_confirmed"
+        metadata = envelope.metadata.model_copy(
+            update={"updated": datetime.now(UTC).isoformat(timespec="seconds")}
+        )
+        return envelope.model_copy(
+            update={
+                "master_experience": MasterExperience.model_validate(updated_master.model_dump()),
+                "metadata": MasterEnvelopeMeta.model_validate(metadata.model_dump()),
+                "provenance": provenance,
+            },
+            deep=True,
+        )
+
+    @staticmethod
+    def _read_fact(master: MasterExperience, fact_path: str) -> Any:
+        parts = fact_path.split(".")
+        if len(parts) == 2 and parts[0] in {"identity", "personal"} and master.personal is not None:
+            return getattr(master.personal, parts[1])
+        if len(parts) == 3 and parts[0] == "experience":
+            experience = next((item for item in master.experiences if item.id == parts[1]), None)
+            if experience is not None:
+                return getattr(experience, parts[2])
+        if len(parts) == 4 and parts[0] == "experience" and parts[2] == "bullets":
+            experience = next((item for item in master.experiences if item.id == parts[1]), None)
+            if experience is not None:
+                return experience.bullets[int(parts[3])]
+        raise ValueError(f"Unsupported or missing candidate fact path: {fact_path!r}")
+
+    @classmethod
+    def _write_fact(
+        cls, master: MasterExperience, correction: CandidateCorrection
+    ) -> MasterExperience:
+        parts = correction.fact_path.split(".")
+        if len(parts) == 2 and parts[0] in {"identity", "personal"} and master.personal is not None:
+            setattr(master.personal, parts[1], correction.proposed_value)
+            return master
+        if len(parts) == 3 and parts[0] == "experience":
+            experience = next((item for item in master.experiences if item.id == parts[1]), None)
+            if experience is not None:
+                setattr(experience, parts[2], correction.proposed_value)
+                return master
+        if len(parts) == 4 and parts[0] == "experience" and parts[2] == "bullets":
+            experience = next((item for item in master.experiences if item.id == parts[1]), None)
+            if experience is not None:
+                experience.bullets[int(parts[3])] = str(correction.proposed_value)
+                return master
+        raise ValueError(f"Unsupported or missing candidate fact path: {correction.fact_path!r}")
+
+    @staticmethod
+    def _provenance_path(fact_path: str) -> str:
+        parts = fact_path.split(".")
+        if len(parts) == 2 and parts[0] in {"identity", "personal"}:
+            return f"identity:{parts[1]}"
+        if len(parts) == 4 and parts[0] == "experience" and parts[2] == "bullets":
+            return f"experience:{parts[1]}:bullet:{parts[3]}"
+        return ":".join(parts)
 
     def _apply_experience_operation(
         self, master: MasterExperience, op: EditOperation

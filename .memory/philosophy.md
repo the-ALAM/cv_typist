@@ -3,8 +3,8 @@ name: philosophy
 description: Core design principles for cv_typist — read before any architectural decision
 metadata:
   type: project
-  updated: 2026-07-19
-  commit: initial
+  updated: 2026-12-23
+  commit: fc58e1e
 ---
 
 # Philosophy
@@ -28,6 +28,10 @@ metadata:
 8. **Audit trail by design.** Every adjustment to page layout emits a frozen action dataclass appended to `GenerationState.actions`. The full decision history is available in the `GenerationArtifact.action_log`.
 
 9. **No speculative abstractions.** Ports were added when a real second implementation existed. The cache layer exists because Phase 4 needed it. No interfaces for hypothetical future requirements.
+
+10. **Learning is controlled, auditable, reversible — never self-modifying.** The eval flywheel (CVT-22) may propose prompt/skill/config improvements, but proposals never self-promote: promotion requires hard gates + aggregate W/L/T gain + protected-scenario tolerance + an explicit human approval token, every step lands in append-only audit logs, and rollback is a first-class operation. Candidate corrections from user feedback are the only automated write path into `data/master.yaml`, and only through `MasterProfileService` with provenance after an explicit confirmation. Same model may never be sole generator and judge.
+
+11. **Optimizer is an optional enhancement, never a replacement.** The critic/defender/reviser pass (CVT-25) runs only AFTER the standard draft+review completes, must beat the standard draft through the same hard gates to be kept, and any failure/timeout/invalid output preserves the standard draft verbatim with degradation recorded. The default workflow must work identically with the optimizer absent.
 
 ## When to break the rules
 

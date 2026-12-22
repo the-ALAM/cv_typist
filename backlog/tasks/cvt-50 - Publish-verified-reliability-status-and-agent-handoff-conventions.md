@@ -4,10 +4,10 @@ title: Publish verified reliability status and agent handoff conventions
 status: Done
 assignee: []
 created_date: '2026-12-19T00:37:47Z'
-updated_date: '2026-12-22T18:46:41Z'
+updated_date: '2026-12-22T19:16:52Z'
 field_updated_at:
   status: '2026-12-22T18:46:41.896Z'
-  content: '2026-12-22T18:46:41.896Z'
+  content: '2026-12-22T19:16:52.980Z'
 labels:
   - documentation
   - handoff
@@ -28,6 +28,10 @@ modified_files:
   - .memory/index.md
   - >-
     backlog/docs/plans/reliable-cv-generation/Verified-Reliability-Status-and-Agent-Handoff.md
+  - .memory/agent-playbook.md
+  - >-
+    backlog/docs/plans/reliable-cv-generation/doc-10 -
+    Verified-Reliability-Status-and-Agent-Handoff.md
 priority: high
 type: docs
 ordinal: 56000
@@ -57,6 +61,8 @@ Multiple project documents currently report stale test totals or pre-unification
 
 <!-- SECTION:NOTES:BEGIN -->
 Published verified reliability status in Backlog-managed doc-8, refreshed README/SETUP/docs/STATUS and .memory bundle to match landed CVT-40/43-51 behavior and measured gates. Doc-8 records verified behavior, exact offline/live commands, operational quickstart, layer/security/Backlog conventions, and remaining optional limitations.
+
+Follow-up after merging feat/eval-flywheel (2026-12-22): backlog doctor --fix retained eval doc-8 and renamed this reliability handoff to doc-10 (backlog/docs/plans/reliable-cv-generation/doc-10 - Verified-Reliability-Status-and-Agent-Handoff.md). doc-10 content refreshed for merged-tree status/counts (24 evalgate, 936 CI-selected, 993 full), eval flywheel/optimizer/SSE/upstream inventory, and agent-centred entry points (.memory/agent-playbook.md, CLAUDE.md, docs/STATUS.md).
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary

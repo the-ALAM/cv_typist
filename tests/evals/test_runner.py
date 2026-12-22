@@ -34,7 +34,7 @@ class TestRunnerGates:
         that expect failures)."""
         report = runner.run_corpus(corpus())
         assert report["all_green"], json.dumps(report["failures"], indent=2)
-        assert report["total"] == 21
+        assert report["total"] == 29
 
     def test_baseline_passes_all_its_gates(self, runner: EvalRunner) -> None:
         results = runner.run_scenario(corpus()[0])
@@ -138,7 +138,7 @@ class TestReports:
         md_path.write_text(md, encoding="utf-8")
 
         loaded = json.loads(json_path.read_text(encoding="utf-8"))
-        assert loaded["total"] == 21
+        assert loaded["total"] == 29
         assert "ALL GREEN" in md or "FAILURES" in md
         assert "# Evaluation Corpus Report" in md
         assert "baseline-clean" in md

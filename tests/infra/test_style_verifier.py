@@ -299,3 +299,43 @@ class TestPdfVerifierIntegration:
         assert result.style_passed is True
         # style checks are advisory: they do not fail the ATS gate
         assert result.passed is True
+
+
+class TestReferenceCvStyleFalsePositives:
+    def test_resume_with_first_person_summary_is_not_cover_letter(self, tmp_path) -> None:
+        resume = (
+            "Mohammad Alam\n"
+            "Summary\n"
+            "I build ETL/ELT pipelines and data platforms.\n"
+            "Work Experience\n"
+            "• Spearheaded the design of a data warehouse\n"
+            "• Enabled data-driven decision making\n"
+            "• Ensured data quality through contracts\n"
+        )
+        checks = _verify(resume, tmp_path)
+        structure = next(c for c in checks if c.name == "style_cover_letter_structure")
+        bullets = next(c for c in checks if c.name == "style_bullets")
+        assert structure.status == CheckStatus.SKIPPED
+        assert bullets.status == CheckStatus.PASSED
+
+    def test_spearheaded_enabled_ensured_are_action_verbs(self, tmp_path) -> None:
+        text = (
+            "• Spearheaded the design of a data warehouse\n"
+            "• Enabled data-driven decision making\n"
+            "• Ensured data quality through contracts\n"
+        )
+        checks = _verify(text, tmp_path)
+        bullets = next(c for c in checks if c.name == "style_bullets")
+        assert bullets.status == CheckStatus.PASSED
+
+
+class TestLeadingAdverbBullets:
+    def test_leading_ly_adverb_before_action_verb_passes(self, tmp_path) -> None:
+        text = (
+            "• Significantly improved client onboarding\n"
+            "• Seamlessly integrated probabilistic record linkage\n"
+            "• Rapidly drove minimal viable solutions\n"
+        )
+        checks = _verify(text, tmp_path)
+        bullets = next(c for c in checks if c.name == "style_bullets")
+        assert bullets.status == CheckStatus.PASSED

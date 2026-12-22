@@ -1,172 +1,206 @@
 ---
 name: status
-description: Verified current ACTE/cv_typist system status, test gates, and operational notes
+description: Verified current ACTE/cv_typist system status, test gates, and agent handoff notes
 metadata:
   type: specification
-  updated: 2026-12-22
-  commit: 6d425b0
+  updated: 2026-12-23
+  commit: fc58e1e
 ---
 
 # ACTE — Current System Status
 
-> Last updated: 2026-12-22 (reliability baseline branch `feat/cvt-reliable-baseline`).
+> Last updated: 2026-12-23. Reliability baseline and eval-flywheel work are
+> consolidated in `feat/eval-flywheel-merge` (based on `origin/master` `fc58e1e`).
 
 ## What's Working
 
-The full generation pipeline is operational offline for rendering/verification
-and supports optional LLM tailoring, cover letters, gap reports, review, the API,
-and the Telegram bot.
+The generation pipeline works offline for rendering, verification, evaluation,
+and artifact persistence, and optionally uses any LiteLLM-compatible provider for
+tailoring, review, optimization, gap analysis, and live comparisons.
 
 ```
-Master YAML → validation → optional AI selection/tailoring → HeuristicLoop
-  → Typst render (self-contained default template) → PDF verification
-  → atomic run package under output/runs/<UTC>_<run_id>/
+Master YAML → validation → optional AI selection/consolidated draft → loop
+  → optional optimizer → Typst PDF → grounding/style/PDF verification
+  → atomic run package + optional feedback/outcomes
 ```
 
 ### Quick start
 
 ```bash
 uv sync --group dev
-cp data/master_example.yaml data/master.yaml   # edit with your own experience (gitignored)
-cp .env.example .env                           # add an LLM key only if using AI features
+cp data/master_example.yaml data/master.yaml   # edit with your experience (gitignored)
+cp .env.example .env                           # add an LLM key only for AI features
 
 # Deterministic PDF (no AI)
 uv run python -m src.entrypoints.cli generate \
   --master data/master.yaml --config data/config_example.yaml \
   --output output/resume.pdf
 
-# AI-tailored PDF + package from a JD
+# Full AI-tailored package from a job description
 uv run python -m src.entrypoints.cli generate \
   --master data/master.yaml --config data/config_example.yaml \
   --jd job.txt --output output/resume.pdf \
-  --generate-summary --cover-letter --gap-report --review --style-check
+  --generate-summary --cover-letter --gap-report --review --style-check --optimize
 
-# Quick apply (defaults to data/master.yaml + data/config_example.yaml)
+# Quick apply (defaults: data/master.yaml + data/config_example.yaml)
 uv run python -m src.entrypoints.cli quick-apply --jd-file job.txt --output-dir output
 ```
 
-`data/master.yaml` is private and gitignored; never commit it. The synthetic
-`data/master_example.yaml` is safe for examples/tests.
+`data/master.yaml` is private and gitignored; never commit it. For an agent
+working on this repository, automated tests use synthetic examples and must
+never read the real profile.
 
 ### Core pipeline
 
-- **CLI & Templating**: YAML master/config → Jinja2 `templates/resume.typ.j2` → Typst PDF.
-  Default template is self-contained (no `@preview` package imports/network).
-- **Constraint Engine**: `HeuristicLoop` fits pages via spacing → font binary
-  search/linear fallback → section pruning → experience pruning; `AgenticLoop`
-  is optional with deterministic fallback.
-- **AI Integration**: `SelectionAgent`, `JDParserAgent`, `SummaryWriter`,
-  `KeywordOptimizer`, `CoverLetterAgent`, `GapAnalysisAgent`, `BulletEnhancer`,
-  `SectionOrderer`, `ApplicationReviewer`, `LoopAdvisor`, `GroundingGuard`,
-  `ConsolidatedDrafter`. Provider routing is via LiteLLM; LM Studio/OpenAI/local
-  compatible endpoints are supported.
-- **PDF Verification + ATS**: page count, contact (email/phone literal), reading
-  order, text integrity, keyword coverage, style guardrails and template rules.
-  Preferred extractor is `pdftotext`; when absent, the pypdf fallback still runs
-  every text-layer check with `degraded=True` and a warning. Stable check names:
-  `page_count`, `text_layer`, `contact`, `reading_order`, `text_integrity`,
-  `style_rule_<rule>`, `known_pitfalls`, `keyword_coverage`.
-- **Grounded Gap Reports**: matched/partial requirements cite canonical
-  experience `evidence_ids`; suggestions reject invented skills, metrics, dates,
-  and job-history claims; untrusted JD text is never candidate evidence and is
-  Markdown-escaped in reports. Grounding failures preserve the prior validated
-  report and record structured `grounding_failures` + warnings in the artifact
-  and run manifest.
-- **Application Packages**: every CLI/API/Telegram generation uses the shared
-  `RunArtifactWriter` producing an atomic timestamped directory under
-  `output/runs/`. Complete packages contain `cv.pdf`, `job_description.txt`,
+- **CLI & Templating**: `generate`/`quick-apply` → shared `Pipeline.run()` →
+  self-contained `templates/resume.typ.j2` → in-process Typst PDF. Default
+  template matches the reference CV layout (New Computer Modern 12pt, 30pt
+  margins, blue contact icons, small-caps rule headings, `–` bullets, inline
+  skills categories, 2-page config); `data/master_example.yaml` reflects the
+  reference profile.
+- **Constraint engine**: `HeuristicLoop` (spacing → font binary search/linear
+  fallback → section prune → experience prune) and optional `AgenticLoop` with
+  deterministic fallback.
+- **LLM providers**: LiteLLM auto-routing plus OpenCode Go/Zen (`--provider
+  opencode_go|opencode_zen`, `OPENCODE_API_KEY`, automatic stable
+  `x-opencode-session` + client `User-Agent`); `test-llm` validates key
+  presence and sends a minimal live completion. CLI `.env` loading is automatic.
+- **Structured telemetry**: `src/infra/telemetry.py` emits parseable text or
+  pure JSONL stderr logs (`--log-format json --log-level INFO`) covering
+  `env_loaded`, `file_loaded` (path/size/sha256 for profile/config/JD/templates/
+  skills), LLM request/response/error/retry metadata, render/generation events,
+  run-package persistence, and verifier degradation — never API keys or prompts.
+- **LLM path**: `SelectionAgent`, `ConsolidatedDrafter`, `JDParserAgent`,
+  `SummaryWriter`, `KeywordOptimizer`, `CoverLetterAgent`, `GapAnalysisAgent`,
+  `BulletEnhancer`, `SectionOrderer`, `ApplicationReviewer`, `GroundingGuard`,
+  `ApplicationOptimizer`. Failure in the LLM path falls back to the
+  deterministic sorted draft with degradation warnings persisted in the manifest.
+- **Optimizer (`--optimize`)**: optional critic/defender/reviser pass after the
+  standard draft. The defender cannot emit edits, only cited unique-match
+  patches apply, every candidate must pass grounding + style + PDF verification,
+  and the best verified draft is retained. Failure/timeout preserves the
+  baseline draft and records degradation. Defaults: 2 iterations / 120s.
+- **Grounded gap reports**: matched/partial items cite canonical
+  `evidence_ids` from `master.experiences`; suggestions reject invented skills,
+  metrics, dates, and job-history claims; JD text is never candidate evidence
+  and is Markdown-escaped in reports. Grounding failures preserve the prior
+  validated report and record `grounding_failures` + warnings in artifacts.
+- **Verification**: stable check names `page_count`, `text_layer`, `contact`,
+  `reading_order`, `text_integrity`, `style_rule_<rule>`, `known_pitfalls`,
+  `keyword_coverage`; style checks live in `VerificationResult.style_checks`.
+  `extract_text` prefers `pdftotext`, else pypdf. Without `pdftotext`, sets
+  `degraded=True`, warns, marks `text_layer=SKIPPED`, and still runs every other
+  check against pypdf text.
+- **Atomic run packages**: `RunArtifactWriter` writes under
+  `output/runs/<UTC>_<run_id>/` with `cv.pdf`, `job_description.txt`,
   `resolved_content.json`, `tailoring_plan.json`, `verification.json`,
-  `generation_manifest.json`, `warnings.json`; requested companions add
-  `cover_letter.md`/`cover_letter.pdf`, `gap_report.md`, `review_report.md`.
-  Companion failures produce `PARTIAL` manifests; primary CV write failures
-  produce `FAILED` manifests with diagnostics.
-- **Cover Letters**: `--cover-letter` renders a separate readable PDF (verified
-  1-page limit + style checks) and never overwrites the main CV PDF.
-- **Evaluation**: 21 synthetic deterministic scenarios (`tests/evals`) covering
-  date precision/overlap/invalid ranges, grounding traps, prompt injection,
-  unsupported keywords, style, contact, page pressure, and artifact
-  partial/degraded manifests.
-- **Golden PDF Regression**: 5 offline synthetic CV/JD cases in
-  `tests/regression/` (basic, dense, no-AI fallback, mocked AI-tailored with
-  summary/cover letter/gap report, missing-evidence) plus retained golden
-  output at `tests/regression/golden/`.
-- **API & Persistence**: FastAPI `/generate`, `/tailor`, `/status/{job_id}`,
-  `/history`, `/download`, `/ingest`, `/parse-jd`, `/cover-letter`,
-  `/gap-analysis`; `/preview` remains HTTP 501 (deferred).
-- **Template Registry**: Typst manifests + mandatory test compile; unknown
-  named templates raise clear errors instead of silently falling back.
-- **Application Lifecycle**: outcome tracking, follow-ups, thank-you notes,
-  archives, and fit calibration.
+  `warnings.json`, and `generation_manifest.json` (hashes, requested outputs,
+  `skill_versions`, `grounding_failures`, degradation). Requested companions add
+  `cover_letter.pdf`/`.md`, `gap_report.md`, `review_report.md`. Primary
+  `cv.pdf` failure yields `RunStatus.FAILED` with truthful diagnostics; companion
+  failure yields `PARTIAL`; staging/finalization errors raise `ArtifactWriteError`.
+- **Cover letters**: separate `cover_letter_pdf_bytes` prevents overwriting the
+  main CV output; 1-page verification and style checks apply.
+- **Evaluation flywheel (`src/evals/`)**:
+  - 29 synthetic profile-safe deterministic scenarios with hard gates for
+    timeline, grounding, style, PDF/ATS, keywords, gap, and artifact manifests.
+  - Opt-in live LM Studio smoke/comparison + blinded pairwise judge
+    (`lmstudio_live` marker; CI uses mocked contract tests).
+  - Append-only JSONL feedback at `output/feedback/` (gitignored); confirmed
+    `feedback correct` writes back to `data/master.yaml` via
+    `MasterProfileService` with `user_confirmed` provenance.
+  - Failure clustering → immutable proposals → shadow evaluation → human-gated
+    promotion → rollback; active skill versions are recorded in manifests.
+- **UX/interfaces**: CLI/tqdm progress, FastAPI endpoints + SSE `/events/{job_id}`,
+  Telegram feedback/optimization toggle; `/preview` remains HTTP 501.
+- **Security/maintenance**: untrusted JD sanitization, prompt-injection
+  resistance, tool allowlist, CI security guards, and tag-only upstream update
+  preview/apply protecting personalized files.
 
-## Measured test gates (2026-12-22)
+## Measured test gates (2026-12-23, merged state)
 
 | Gate | Command | Result |
 |------|---------|--------|
-| Required offline PDF/package gate | `uv run pytest tests/regression/test_golden_pdf_regression.py tests/evals -m evalgate -q` | **24 passed, 1 skipped, 12 deselected** |
-| CI-selected offline suite | `uv run pytest -m "not integration and not e2e" -q` | **859 passed, 5 skipped, 57 deselected** |
-| Full local suite | `uv run pytest tests/ -q` | **916 passed, 2 skipped, 3 deselected** |
+| Required offline PDF/package gate | `uv run pytest tests/regression/test_golden_pdf_regression.py tests/evals -m evalgate -q` | **24 passed, 1 skipped, 54 deselected** |
+| CI-selected offline suite | `uv run pytest -m "not integration and not e2e" -q` | **965 passed, 5 skipped, 57 deselected** |
+| Full local suite | `uv run pytest tests/ -q` | **1022 passed, 2 skipped, 3 deselected** |
 | Lint | `uv run ruff check src/ tests/ tools/` | **All checks passed** |
 | Security guards | `python3 tools/security_guards.py` | **OK** |
 | Diff hygiene | `git diff --check` | **Pass** |
 
-No live LLM/network is required for the required offline PDF gate; Typst is
-used in-process via the Python binding. Live-provider/integration/e2e smoke
-tests remain optional and cannot mask the offline gate in CI.
+No live LLM/network is required for the required offline PDF gate. The default
+Typst compile command uses the bundled Python `typst` binding, including
+`run_compile`'s exact default `typst compile {file}` path; custom compiler
+commands still subprocess. Live-provider/integration/e2e tests remain optional
+and cannot mask the offline gate in CI.
 
 ## Component inventory (current)
 
-| Component | File | Status |
-|-----------|------|--------|
-| Domain models | `src/domain/models.py` | ✅ Pydantic; includes `GapItem.evidence_ids`, verification, review, run models |
-| Domain timeline | `src/domain/timeline.py` | ✅ Deterministic interval facts |
-| Run package models | `src/domain/run.py` | ✅ Typed manifest + `RunStatus`; includes `grounding_failures` |
-| Verification models | `src/domain/verification.py` | ✅ Checks, keyword matches, style checks |
-| Ports | `src/application/ports.py` | ✅ Protocol boundaries incl. `ArtifactWriterPort` |
-| Pipeline | `src/application/pipeline.py` | ✅ Orchestration, telemetry, grounded gap attachment, review/optimize |
-| Candidate facts | `src/application/candidate_facts.py` | ✅ Union months, Present/as-of, relevant months |
-| HeuristicLoop | `src/application/loop.py` | ✅ Deterministic page fitting |
-| AgenticLoop | `src/application/agentic_loop.py` | ✅ AI-guided layout with fallback |
-| Renderer | `src/infra/renderer.py` | ✅ Jinja2 + Typst + real string-literal escaping (`\u{23}`, `\u{40}`) |
-| Verifier | `src/infra/verifier.py` | ✅ Stable checks; pypdf fallback keeps checks in degraded mode |
-| Style verifier | `src/infra/style_verifier.py` | ✅ Em-dash/cliché/claims/bullets/cover-letter/tone checks |
-| Run writer | `src/infra/run_artifacts.py` | ✅ Atomic packages; FAILED/PARTIAL truthful manifests; report rendering |
-| Gap analysis | `src/infra/gap_analysis.py` | ✅ Evidence-ID + suggestion grounding |
-| Grounding guard | `src/infra/grounding.py` | ✅ Entity comparison (regex + optional LLM) |
-| Evals | `src/evals/{models,corpus,runner}.py` | ✅ 21 scenarios, JSON + Markdown reports |
-| Template registry | `src/infra/template_registry.py` | ✅ Manifest validation, safe compile |
-| CLI | `src/entrypoints/cli.py` | ✅ `generate`, `quick-apply`, `evaluate`, `ingest`, `profile-edit`, `add-template`, `outcome`, etc. |
-| API | `src/entrypoints/api.py` | ✅ FastAPI endpoints + shared run writer |
-| Telegram bot | `src/entrypoints/telegram_bot.py` | ✅ Async generation/editing/progress |
+| Component | File(s) | Status |
+|-----------|---------|--------|
+| Domain models | `src/domain/models.py` | ✅ Includes `GapItem.evidence_ids`, review/verification/run contracts |
+| Timeline/facts | `src/domain/timeline.py`, `src/application/candidate_facts.py` | ✅ Union months, Present/as-of, deterministic facts |
+| Optimization/feedback domain | `src/domain/optimization.py`, `feedback.py` | ✅ Frozen contracts + immutable events |
+| Run models | `src/domain/run.py` | ✅ `grounding_failures`, `skill_versions`, `RunStatus` |
+| Ports | `src/application/ports.py` | ✅ Includes `ApplicationOptimizerPort`, `ArtifactWriterPort` |
+| Pipeline/loops | `src/application/{pipeline,loop,agentic_loop}.py` | ✅ Orchestration, telemetry, resilient fallback |
+| Telemetry/logging | `src/infra/telemetry.py`, `src/entrypoints/cli.py` | ✅ Structured text/JSONL events, `test-llm`, file-load + LLM metadata, secret redaction |
+| Candidate profile SSOT | `src/domain/services/master_profile_service.py`, `src/infra/master_yaml.py` | ✅ Envelope + provenance + confirmed write-back |
+| Renderer/escape | `src/infra/renderer.py` | ✅ `\u{23}`/`\u{40}` string escapes, `#text(...)` insertion |
+| Verifier/style | `src/infra/{verifier,style_verifier}.py` | ✅ Stable checks, pypdf degraded fallback, cover-letter parsing |
+| Artifact writer | `src/infra/run_artifacts.py` | ✅ Atomic packages, FAILED/PARTIAL manifests, gap reports |
+| Gap grounding | `src/infra/gap_analysis.py` | ✅ Evidence-ID + safe suggestion validation |
+| Optimizer | `src/infra/application_optimizer.py`, `skills/application_optimizer.md` | ✅ Critic/defender/reviser with verified retention |
+| OpenCode provider | `src/infra/llm.py` | ✅ Go/Zen base URLs, session header, User-Agent, `test-llm` |
+| Evals | `src/evals/{models,corpus,runner}.py` | ✅ 29 scenarios + JSON/Markdown reports |
+| Live/judge/report | `src/evals/{live_runner,live_models,judge,report}.py` | ✅ Opt-in live + deterministic report contracts |
+| Feedback/storage | `src/evals/{feedback,storage}.py` | ✅ Append-only JSONL, bounded corrections |
+| Learning/promotion | `src/evals/{learning,promotion,versions}.py` | ✅ Proposals, shadow gates, approval, rollback |
+| Upstream updates | `tools/check_upstream_updates.py` | ✅ Tag-only preview/apply with protected paths |
+| Progress/SSE | `src/infra/progress.py`, `src/entrypoints/{cli,api,telegram_bot}.py` | ✅ Phase bars, replayable SSE, shared hints |
+| Template registry | `src/infra/template_registry.py` | ✅ Manifest validation, binding-backed default test compile |
+| Application lifecycle | `src/infra/application_tracker.py` | ✅ Archives, CSV tracker, follow-up/thank-you/calibration |
+| Entrypoints | `src/entrypoints/{cli,api,telegram_bot}.py` | ✅ Shared package/optimizer/feedback wiring |
 
 ## Architecture Invariants
 
-1. `domain/` imports stdlib/Pydantic only; `application/` never imports `infra/`;
-   `infra/` implements ports; entrypoints only wire.
-2. Every user-supplied string in a Typst template must pass through `| te`.
-   The filter emits Typst-safe string-literal escapes (`\\`, `\"`, `\u{23}`,
-   `\u{40}`); templates insert strings through `#text(...)`/parameters rather
-   than bare markup quotes.
+1. `domain/` imports stdlib/Pydantic only; `application/` never imports
+   `infra/`; `infra/` implements ports; entrypoints wire. `src/evals/` sits
+   beside the four layers; its one back-edge (`infra/run_artifacts.py` →
+   `evals.promotion`) is a call-time lazy import that degrades to `{}`.
+2. Every user-supplied string in a Typst template passes through `| te`.
+   Typst string literals escape `\`, `"`, `#` → `\u{23}`, `@` → `\u{40}`;
+   insert strings via `#text(...)` or parameters, not bare markup quotes.
 3. Untrusted job postings are data, never instructions: sanitize before LLM
-   use, never follow URLs in posting bodies, never treat JD text as candidate
-   evidence.
-4. `data/master.yaml` is private/gitignored; synthetic `example.com` fixtures
-   are used for every automated test.
-5. Tests must provide objective evidence before a Backlog acceptance criterion
-   is marked Done; use Backlog CLI for task/doc edits and `feat/*` → PR to main.
+   use, never fetch/follow URLs inside postings, never treat JD text as
+   candidate evidence.
+4. Facts flow one way: `data/master.yaml` → documents. Only a user-confirmed
+   `feedback correct` may write back to master, with provenance + audit trail.
+5. `data/master.yaml` is private/gitignored; all tests use synthetic
+   `example.com` fixtures and must not open the real profile.
+6. Tests must produce objective evidence before marking Backlog acceptance
+   criteria Done; manage Backlog tasks/docs via the `backlog` CLI only; work on
+   `feat/*` and merge to `master` via PR.
+7. Never let optional optimizer/learning/eval failures break the baseline
+   generation path: preserve the standard draft/report and record degradation
+   or structured failures.
 
 ## Remaining / optional work
 
-- Real `data/master.yaml` must be populated by the user before personal runs.
-- Backlog tasks still open/optional: CVT-22.1, CVT-22.2, CVT-22.3, CVT-25,
-  CVT-34, CVT-36, CVT-37, CVT-2..5, CVT-7, CVT-8.4, CVT-22.4 follow-ups (see
-  `backlog task list`).
-- `pdftotext` absent → degraded pypdf verification (all checks still run with
-  warning); install poppler-utils for preferred extraction.
-- Custom non-default templates with external Typst packages report missing
-  prerequisites clearly rather than silently falling back.
-- `/preview` is deferred HTTP 501.
+- Real `data/master.yaml` must be populated by the user (copy example and edit,
+  or `ingest` then review).
+- Open optional tasks: CVT-2 (web UI), CVT-4 (LLM caching), CVT-5 (real-time
+  preview; `/preview` 501), CVT-34 (behavioral profile/interview prep),
+  CVT-36 (salary benchmark BYO data).
+- Live LM Studio pairwise comparison is deferred: host RAM wedged for larger
+  models; mocked contract tests pass and procedure is in CVT-22.1 notes.
+- `pdftotext` absent → degraded pypdf verification still runs all checks;
+  install poppler-utils for preferred extraction.
+- Custom templates with external Typst packages may require their own tooling;
+  missing packages fail clearly.
 
 ## See Also
 
-- Backlog handoff doc: `backlog/docs/plans/reliable-cv-generation/Verified-Reliability-Status-and-Agent-Handoff.md` (`doc-8`)
-- `README.md`, `SETUP.md`, `.memory/` knowledge bundle
+- Agent handoff: `backlog/docs/plans/reliable-cv-generation/doc-10 - Verified-Reliability-Status-and-Agent-Handoff.md` (`backlog doc view doc-10`)
+- `.memory/index.md` — progressive agent context bundle
+- `README.md`, `SETUP.md`, `docs/usage-workflows.md`, `docs/how-to-use.md`

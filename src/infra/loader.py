@@ -24,6 +24,7 @@ import yaml
 from ..domain.exceptions import ConfigError
 from ..domain.models import MasterExperience, TailoredConfig
 from . import master_yaml, profile_loader
+from .telemetry import log_event, log_file_loaded
 
 logger = logging.getLogger(__name__)
 
@@ -61,34 +62,63 @@ def load_master(path: Path) -> MasterExperience:
         ConfigError: if the file cannot be parsed or fails schema validation.
     """
     suffix = path.suffix.lower()
+    master: MasterExperience
 
-    # Envelope YAML (primary path)
-    if suffix in (".yaml", ".yml", ".json"):
-        try:
-            envelope = master_yaml.load_master_envelope(path)
-            return envelope.master_experience
-        except ConfigError as envelope_exc:
-            # If it's not an envelope, try bare MasterExperience (legacy fixtures)
+    try:
+        # Envelope YAML (primary path)
+        if suffix in (".yaml", ".yml", ".json"):
             try:
-                data = _read_file(path)
-                return MasterExperience.model_validate(data)
-            except Exception:
-                # Re-raise the original envelope error (not the bare-YAML fallback error)
-                raise envelope_exc from envelope_exc
+                envelope = master_yaml.load_master_envelope(path)
+                master = envelope.master_experience
+            except ConfigError as envelope_exc:
+                # If it's not an envelope, try bare MasterExperience (legacy fixtures)
+                try:
+                    data = _read_file(path)
+                    master = MasterExperience.model_validate(data)
+                except Exception:
+                    # Re-raise the original envelope error (not the bare-YAML fallback error)
+                    raise envelope_exc from envelope_exc
 
-    # Deprecated markdown path
-    if suffix == ".md":
-        warnings.warn(
-            f"Loading candidate facts from {path} (Markdown) is deprecated. "
-            "Migrate to data/master.yaml. The markdown profile is now a "
-            "generated read-only view, not the source of truth.",
-            DeprecationWarning,
-            stacklevel=2,
+        # Deprecated markdown path
+        elif suffix == ".md":
+            warnings.warn(
+                f"Loading candidate facts from {path} (Markdown) is deprecated. "
+                "Migrate to data/master.yaml. The markdown profile is now a "
+                "generated read-only view, not the source of truth.",
+                DeprecationWarning,
+                stacklevel=2,
+            )
+            logger.info("Deprecated: loading master from markdown %s", path)
+            master = profile_loader.load_profile(path).master
+        else:
+            raise ConfigError(
+                f"Unsupported file format: {suffix!r} (expected .yaml, .json, or .md)"
+            )
+    except Exception as exc:
+        log_event(
+            logger,
+            logging.WARNING,
+            "file_load_failed",
+            "Failed to load master profile",
+            kind="master_profile",
+            path=str(path),
+            error_type=type(exc).__name__,
+            error=str(exc)[:500],
         )
-        logger.info("Deprecated: loading master from markdown %s", path)
-        return profile_loader.load_profile(path).master
+        raise
 
-    raise ConfigError(f"Unsupported file format: {suffix!r} (expected .yaml, .json, or .md)")
+    log_file_loaded(
+        logger,
+        "master_profile",
+        path,
+        format=suffix,
+        experiences=len(master.experiences),
+        skills_categories=len(master.skills or {}),
+        projects=len(master.projects or []),
+        education=len(master.education or []),
+        personal_present=master.personal is not None,
+    )
+    return master
 
 
 def load_config(path: Path) -> TailoredConfig:
@@ -99,9 +129,33 @@ def load_config(path: Path) -> TailoredConfig:
     """
     try:
         data = _read_file(path)
-        return TailoredConfig.model_validate(data)
+        config = TailoredConfig.model_validate(data)
     except Exception as exc:
+        log_event(
+            logger,
+            logging.WARNING,
+            "file_load_failed",
+            "Failed to load config",
+            kind="config",
+            path=str(path),
+            error_type=type(exc).__name__,
+            error=str(exc)[:500],
+        )
         raise ConfigError(f"Failed to load config from {path}: {exc}") from exc
+
+    log_file_loaded(
+        logger,
+        "config",
+        path,
+        max_pages=config.max_pages,
+        active_template=config.active_template,
+        generate_summary=config.generate_summary,
+        generate_cover_letter=config.generate_cover_letter,
+        gap_report=config.gap_report,
+        allow_rephrasing=config.allow_rephrasing,
+        consolidated_drafting=config.consolidated_drafting,
+    )
+    return config
 
 
 def save_master(master: MasterExperience, path: Path) -> None:

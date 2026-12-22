@@ -1,166 +1,237 @@
+# Example master profile reconstructed from the candidate's reference CV.
+# Replace or extend with new experiences as they happen; new roles are added
+# under `experiences` and new projects under `projects`.
 education:
-- date: 2017 – 2019
-  degree: M.Sc. Computer Science
-  institution: Technical University of Munich
-  location: Munich, Germany
-- date: 2013 – 2017
-  degree: B.Sc. Computer Science
-  institution: University of Warsaw
-  location: Warsaw, Poland
+- date: 2016 - 2021
+  degree: Bachelor of Engineering (BEng) in Computer Engineering
+  institution: Alexandria Higher Institute of Engineering and Technology
+  location: ""
 experiences:
 - bullets:
-  - Designed and shipped a Python/FastAPI microservice handling 50k req/day
-  - Led migration from monolith to event-driven architecture (Kafka)
-  - Mentored 3 junior engineers; introduced team-wide ADR practice
-  company: Acme Corp
-  date: 2022-01 – 2024-03
+  - Cut client data onboarding time by over 90% (from days to hours) by architecting an
+    automated Schema Discovery and Mapping System, significantly improving the company's
+    GTM posture and accelerating time-to-value for new clients.
+  - Led cross-functional data initiatives resulting in SME empowerment that fundamentally
+    accelerated client onboarding and R&D cycles.
+  - Architected terabyte-scale multi-modal data pipelines that fueled production AI
+    applications with billions of records and supported end users with advanced hybrid
+    search capabilities.
+  - Mitigated "tribal knowledge" and ensured audit-ready integrity by leading architectural
+    development of a medical ontologies lakehouse, consolidating data assets and establishing
+    our SSOT with an accompanying Data Governance framework.
+  company: Mendel.AI (Acquired by Ensemble Health Partners)
+  date: December 2024 - Present
   id: exp-001
   keywords:
+  - Data Engineering
+  - ETL
+  - Data Pipelines
+  - Schema Discovery
+  - Data Mapping
+  - Data Governance
+  - Lakehouse
+  - Medical Ontologies
+  - Hybrid Search
   - Python
-  - FastAPI
-  - Kafka
-  - PostgreSQL
-  - Docker
-  - AWS
+  - SQL
+  - Azure
   match_score: null
-  priority: 0.95
-  role: Senior Software Engineer
+  priority: 1.0
+  role: Data Engineer
 - bullets:
-  - Built REST APIs in Django serving 200+ enterprise clients
-  - Reduced CI pipeline duration by 40% via parallel test sharding
-  company: Beta Startup
-  date: 2019-06 – 2021-12
+  - Developed scalable systems in an Agile environment for Zeustra, a commercial real
+    estate platform.
+  - Rapidly drove minimal viable solutions to maximally valuable systems.
+  - Owned all Machine Learning, Computer Vision, Data Science and Data Engineering
+    Services.
+  - Enhanced services' scalability through Dockerization, deploying on cloud providers like
+    AWS, Runpod, and Heroku.
+  company: nWeave
+  date: December 2022 - December 2024
   id: exp-002
   keywords:
   - Python
-  - Django
-  - REST
-  - CI/CD
-  - GitHub Actions
+  - Machine Learning
+  - Computer Vision
+  - Data Science
+  - Data Engineering
+  - Docker
+  - AWS
+  - Runpod
+  - Heroku
+  - Agile
   match_score: null
   priority: 0.75
   role: Software Engineer
 - bullets:
-  - Maintained PHP/WordPress sites for 15 client accounts
-  - Introduced Git-flow branching to a team previously using FTP deploys
-  company: Small Agency
-  date: 2017-09 – 2019-05
+  - Designed and fabricated CubeSats with robust onboard subsystems and IR observational
+    payloads.
+  company: Egyptian Space Agency
+  date: October 2020 - July 2021
   id: exp-003
   keywords:
-  - PHP
-  - WordPress
-  - Git
-  - MySQL
+  - Embedded C
+  - CubeSats
+  - Onboard Subsystems
+  - IR Payloads
   match_score: null
-  priority: 0.3
-  role: Junior Developer
-- bullets:
-  - Built ETL pipeline processing 2M+ records/day with a 99.5% SLA
-  - 'Designed a dashboard using Grafana with #custom queries for metrics'
-  - Reduced storage cost by 35% via partitioning strategy on "hot" tables
-  company: O"Brien & Partners
-  date: 2021-01 – 2022-06
-  id: exp-004
-  keywords:
-  - Python
-  - Spark
-  - Airflow
-  - Grafana
-  - PostgreSQL
-  match_score: null
-  priority: 0.6
-  role: Data Engineer
-- bullets:
-  - Automated infrastructure provisioning with Terraform \ Ansible
-  - 'Managed Kubernetes clusters serving #production workloads at scale'
-  - Implemented zero-downtime deployment strategy across 12 microservices
-  company: CloudScale Inc
-  date: 2020-03 – 2021-06
-  id: exp-005
-  keywords:
-  - Terraform
-  - Ansible
-  - Kubernetes
-  - AWS
-  - Docker
-  - CI/CD
-  match_score: null
-  priority: 0.85
-  role: DevOps Engineer
-- bullets:
-  - Published paper on NLP topic modelling with 23 citations
-  - Trained BERT model achieving F1=0.92 on custom NER dataset
-  company: University Lab
-  date: 2016-06 – 2017-08
-  id: exp-006
-  keywords:
-  - Python
-  - NLP
-  - BERT
-  - scikit-learn
-  - PyTorch
-  match_score: null
-  priority: 0.2
-  role: Research Intern
-- bullets: []
-  company: Google
-  date: 2022 - 2024
-  id: google
-  keywords: []
-  match_score: null
-  priority: 0.5
+  priority: 0.4
   role: Software Engineer
 personal:
-  email: jordan.lee@example.com
-  github: github.com/jordanlee
-  linkedin: linkedin.com/in/jordanlee
-  location: Berlin, Germany
-  name: Jordan Lee
-  phone: +49 30 1234 5678
-  portfolio: jordanlee.dev
+  email: dev.alameldeen@gmail.com
+  github: github.com/the-ALAM
+  linkedin: linkedin.com/in/the-ALAM
+  name: Mohammad Alam
+  phone: +(20)1092176625
 projects:
 - bullets:
-  - Built a streaming ingestion service handling 1.2M events/min
-  - Designed ClickHouse schemas that reduced query latency by 60%
-  - Implemented alerting rules and SLO dashboards for 15 services
-  date: 2023-04 – 2024-02
-  name: Realtime Observability Platform
-  tech_used: Go, Kafka, ClickHouse, Grafana
-  url: https://github.com/jordanlee/observability-platform
+  - Spearheaded the design and implementation of our **data warehouse and transformation**
+    project using DBT, creating a robust data lifecycle from ingestion to decision making
+    and ML models.
+  - Streamlined data organization, discoverability, and operational efficiency by empowering
+    users with business knowledge through self-service analytics and visuals.
+  - Integrated proto-semantic modeling layer with metadata management into our data
+    infrastructure.
+  - Enabled data-driven decision making by constructing audit-ready BI and analytics
+    dashboards and **in-depth data profiling**.
+  - Ensured data quality through data contracts and tests, improving reliability of
+    downstream processes.
+  date: ""
+  name: Zeustra Data Warehouse
+  tech_used: null
+  url: null
 - bullets:
-  - Created a resume generator with configurable templates and theming
-  - Added YAML validation and safe template escaping for user inputs
-  date: 2022-08 – 2023-01
-  name: CV Tailoring CLI
-  tech_used: Python, Jinja2, Typst
-  url: https://jordanlee.dev/projects/cv-typist
+  - Spearheaded development of our medical ontologies lakehouse, establishing the SSOT for
+    Mendel's terminology data and backfilling domain-specific ontologies into a unified
+    relational data model.
+  - Mitigated organizational "tribal knowledge" by translating SMEs' business logic and
+    building a Data Governance framework around it, with audit-ready lineage and automated
+    Data Quality checks.
+  - Enabled SMEs with hybrid search functionality and enhanced data discoverability by
+    engineering advanced Hybrid Search capabilities and inline pgvector integration and
+    Hugging Face models.
+  date: ""
+  name: Mendel Data Platform (RESONATE)
+  tech_used: null
+  url: null
+- bullets:
+  - Significantly improved the company's Go-To-Market (GTM) posture and reduced
+    time-to-value by introducing an Automated Schema Discovery and Mapping System to
+    streamline data ingestion and profiling and accelerate client onboarding from days to
+    hours.
+  date: ""
+  name: Automated Schema Mapping and Integration (MATRIX)
+  tech_used: null
+  url: null
+- bullets:
+  - Empowered non-technical users with a self-serve Data Transformation Engine to define
+    and execute governed data cleaning tasks.
+  - Cut down R&D turnaround time for the AI/SRE teams while ensuring high data quality.
+  date: ""
+  name: Self-serve Transformation Engine (TRAX)
+  tech_used: null
+  url: null
+- bullets:
+  - Seamlessly integrated and deduplicated records from multiple sources by implementing
+    inline probabilistic record linkage and entity resolution, elevating overall data
+    quality and completeness.
+  - Added the competitive edge of multiple opinions from different data sources to the
+    SSOT.
+  date: ""
+  name: Record Aggregation and Resolution Engine (RARE)
+  tech_used: null
+  url: null
+- bullets:
+  - Designed and deployed an automated system integrated with Salesforce to fetch street
+    view images, preprocess and remove objects, and improve the visual impact by upscaling
+    low-resolution images and enhancing colors.
+  - Eliminated the need for two costly third-party subscriptions, resulting in 95% cost
+    savings.
+  - Enhanced the visual appeal of property listings, boosting marketing and sales efforts
+    and leading to a higher prospecting success rate.
+  - Efficiently handled up to 1,000 images per hour in stream or batch process.
+  date: ""
+  name: Automated Image Enhancement Service (EYES)
+  tech_used: null
+  url: null
 skills:
-  Cloud:
-  - AWS
-  - Kubernetes
-  - Terraform
-  - Docker
-  - GitHub Actions
-  Data:
-  - PostgreSQL
-  - Redis
-  - Kafka
-  - Spark
-  - Airflow
-  Frameworks:
-  - FastAPI
-  - Django
-  - React
-  - Node.js
-  - gRPC
+  CS Fields:
+  - Software Engineering
+  - Machine Learning
+  - Computer Vision
+  - Data Engineering
+  - Data Science
+  - Statistics
+  - Knowledge Engineering
+  Machine Learning:
+  - Entity Resolution
+  - NLP
+  - CV
+  - Recommender Systems
+  - Record Linkage
+  - LLMs
+  - Clustering
+  - Classification
+  - Regression
+  Computer Vision:
+  - NERF
+  - GaSp
+  - Object Recognition
+  - Depth Estimation
+  - Image Segmentation
+  - Image Enhancement and Restoration
+  - Upscaling
+  - Inpainting
   Languages:
   - Python
-  - TypeScript
-  - Go
+  - BASH
   - SQL
-  - Bash
-  Testing:
-  - Pytest
-  - Playwright
-  - Jest
-  - Locust
+  - JavaScript
+  - Embedded C
+  - C#
+  Databases:
+  - PostgreSQL
+  - DuckDB
+  - SurrealDB
+  - Weaviate
+  - Redis
+  - MySQL
+  - MSSQL
+  Tools and Frameworks:
+  - Git
+  - Docker
+  - DBT
+  - Airflow
+  - Spark
+  - PySpark
+  - Kafka
+  - Power BI
+  - Superset
+  - SpLink
+  - Spacy
+  - OpenCV
+  - Grafana
+  - NestJS
+  - FastAPI
+  - Streamlit
+  - GraphQL
+  Cloud:
+  - AWS
+  - GCP
+  - Azure
+  - Runpod
+  - Heroku
+  - Salesforce
+  Data:
+  - ETL/ELT
+  - Data Warehousing
+  - Data Lakes
+  - Data Integration
+  - Preprocessing
+  - Data Pipeline
+  - Data Modeling
+  - Governance
+  - Analytics
+  - Visualization
+  - Data Quality Assurance
+  - Data Mining

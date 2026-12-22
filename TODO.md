@@ -11,3 +11,4 @@ and also make it directly edit the template to remove or rephrase content instea
 2026-07-19 Application Tracker Agent - Track which JDs have been applied to, with which CV variant, and outcomes
 2026-07-21 use NarayaRouter 1 million tokens per day
 2026-08-03 expose it as an mcp server with tools and workflows to be added to any client
+2026-09-02 tech debt review, archeticture and modularity

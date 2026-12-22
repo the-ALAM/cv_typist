@@ -104,11 +104,11 @@ class TestRendererConstruction:
         typ_source = renderer._render_template(content, LayoutParams())
 
         assert "@preview/" not in typ_source
-        assert "#section([Summary])" in typ_source
-        assert "#section([Technical Skills])" in typ_source
-        assert "#section([Experience])" in typ_source
+        assert "#section([Summary]" in typ_source
+        assert "#section([Skills])" in typ_source
+        assert "#section([Work Experience])" in typ_source
         assert "#section([Projects])" in typ_source
-        assert "#section([Education])" in typ_source
+        assert "#section([Education]" in typ_source
         assert '\\"' in typ_source
         assert "\\u{23}" in typ_source
         assert "\\u{40}" in typ_source
@@ -166,9 +166,9 @@ class TestRendererRender:
         assert 'Jane "Q" # Doe' in text
         assert "Summary" in text
         assert 'Built a "safe" #system' in text
-        assert "Technical Skills" in text
+        assert "Skills" in text
         assert "C#" in text
-        assert "Experience" in text
+        assert "Work Experience" in text
         assert "Engineer #1" in text
         assert 'Acme "Labs"' in text
         assert "Projects" in text
@@ -183,9 +183,9 @@ class TestRendererRender:
         renderer = Renderer(templates_dir=Path("templates"))
         typ_source = renderer._render_template(sample_resolved, LayoutParams())
         assert '@preview/' not in typ_source
-        assert "#section([Experience])" in typ_source
+        assert "#section([Work Experience])" in typ_source
         assert "#experience_block(" in typ_source
-        assert "10.5pt" in typ_source  # default font_size_pt
+        assert "12.0pt" in typ_source  # default font_size_pt
 
     def test_manifest_missing_package_reports_clearly_without_fallback(
         self, sample_resolved, tmp_path

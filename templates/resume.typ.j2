@@ -1,4 +1,4 @@
-// ---- ACTE Generated ATS-Friendly Resume ----
+// ---- ACTE Generated LaTeX-style Resume ----
 // Self-contained template: no Typst preview-package imports.
 
 #set page(
@@ -8,88 +8,134 @@
 
 #set text(
   size: {{ layout.font_size_pt }}pt,
-  font: ("Times New Roman", "Liberation Serif", "Georgia"),
+  font: ("New Computer Modern", "Libertinus Serif", "DejaVu Serif"),
+  lang: "en",
 )
 
 #set par(
   leading: {{ layout.item_spacing_pt }}pt,
+  spacing: {{ layout.item_spacing_pt }}pt,
+  justify: true,
+  first-line-indent: 0pt,
 )
 
-#let section(title) = {
-  block(above: {{ layout.gutter_pt }}pt, below: {{ layout.gutter_pt }}pt)[
-    #text(size: {{ layout.font_size_pt + 1.5 }}pt, weight: "bold")[#title]
-    #line(length: 100%, stroke: 0.5pt)
-  ]
+#let accent = rgb("#003399")
+#let body-size = {{ layout.font_size_pt }}pt
+
+#let rich(value) = {
+  let parts = value.split("**")
+  for (i, part) in parts.enumerate() {
+    if calc.odd(i) { strong(part) } else { part }
+  }
 }
+
+#let company_markup(company) = {
+  let parts = company.split(" (")
+  if parts.len() > 1 {
+    [#strong(parts.at(0)) #("(" + parts.slice(1).join(" ("))]
+  } else {
+    strong(company)
+  }
+}
+
+#let section(title, above: 20.2pt, below: 12.1pt) = block(
+  above: above,
+  below: below,
+  width: 100%,
+  sticky: true,
+)[
+  #text(size: {{ (layout.font_size_pt * 1.435) | round(2) }}pt)[#smallcaps(title)]
+  #v(0.5pt)
+  #line(length: 100%, stroke: 0.4pt)
+]
 
 #let experience_block(role, company, date, bullets) = {
-  block(breakable: false, below: {{ layout.gutter_pt }}pt)[
+  block(breakable: false, above: 0pt, below: 0pt)[
     #grid(
       columns: (1fr, auto),
-      [*#role*  #text(style: "italic")[#company]],
-      [#text(style: "italic")[#date]],
+      align: (left + bottom, right + bottom),
+      [#strong(role) | #company_markup(company)],
+      [#text(date)],
     )
-    #for b in bullets [
-      - #b
-    ]
+    #for b in bullets {
+      block(above: 9.8pt, below: 0pt, breakable: false)[
+        #grid(
+          columns: ({{ (layout.font_size_pt * 0.975) | round(1) }}pt, 1fr),
+          column-gutter: 0pt,
+          [–],
+          par(justify: true, leading: {{ layout.item_spacing_pt }}pt)[#rich(b)],
+        )
+      ]
+    }
   ]
 }
 
-#let project_block(name, date, tech, bullets) = {
-  block(breakable: false, below: {{ layout.gutter_pt }}pt)[
-    #grid(
-      columns: (1fr, auto),
-      [*#name*  #text(style: "italic")[#tech]],
-      [#text(style: "italic")[#date]],
-    )
-    #for b in bullets [
-      - #b
-    ]
+#let project_block(name, bullets) = {
+  block(breakable: false, above: 0pt, below: 0pt)[
+    #strong(name)
+    #for b in bullets {
+      block(above: 10.1pt, below: 0pt, breakable: false)[
+        #grid(
+          columns: ({{ (layout.font_size_pt * 0.975) | round(1) }}pt, 1fr),
+          column-gutter: 0pt,
+          [•],
+          par(justify: true, leading: {{ layout.item_spacing_pt }}pt)[#rich(b)],
+        )
+      ]
+    }
   ]
 }
 
-#let education_block(institution, degree, location, date) = {
-  block(breakable: false, below: {{ layout.gutter_pt }}pt)[
-    #grid(
-      columns: (1fr, auto),
-      [*#institution*  #text(style: "italic")[#degree]],
-      [#text(style: "italic")[#location]],
-    )
-    #grid(
-      columns: (1fr, auto),
-      [],
-      [#text(style: "italic")[#date]],
-    )
+#let education_block(institution, degree, date) = {
+  block(breakable: false, above: 0pt, below: 0pt)[
+    #strong(degree)
+    #linebreak()
+    #h({{ (layout.font_size_pt * 1.0) | round(1) }}pt)#text(institution) | #text(date)
   ]
 }
 
 {% if personal %}
+#v(4pt)
 #align(center)[
-  #text(size: {{ (layout.font_size_pt * 2) | round(1) }}pt, weight: "bold", "{{ personal.name | te }}")
+  #text(size: {{ (layout.font_size_pt * 2.066) | round(2) }}pt, "{{ personal.name | te }}")
 ]
+#v(7pt)
 #align(center)[
-{% if personal.location %}#text("{{ personal.location | te }}"){% if personal.email or personal.phone or personal.linkedin or personal.github or personal.portfolio %}  ·  {% endif %}{% endif %}
-{% if personal.email %}#text("{{ personal.email | te }}"){% if personal.phone or personal.linkedin or personal.github or personal.portfolio %}  ·  {% endif %}{% endif %}
-{% if personal.phone %}#text("{{ personal.phone | te }}"){% if personal.linkedin or personal.github or personal.portfolio %}  ·  {% endif %}{% endif %}
-{% if personal.linkedin %}#text("{{ personal.linkedin | te }}"){% if personal.github or personal.portfolio %}  ·  {% endif %}{% endif %}
-{% if personal.github %}#text("{{ personal.github | te }}"){% if personal.portfolio %}  ·  {% endif %}{% endif %}
-{% if personal.portfolio %}#text("{{ personal.portfolio | te }}"){% endif %}
+  #text(size: {{ layout.font_size_pt }}pt)[
+{% if personal.email %}#text(fill: accent)[✉]#h(2pt)#text("{{ personal.email | te }}"){% endif %}
+{% if personal.email and (personal.phone or personal.linkedin or personal.github or personal.portfolio) %}#h(4pt)|#h(4pt){% endif %}
+{% if personal.phone %}#text(fill: accent)[☎]#h(2pt)#text("{{ personal.phone | te }}"){% endif %}
+{% if personal.phone and (personal.linkedin or personal.github or personal.portfolio) %}#h(4pt)|#h(4pt){% endif %}
+{% if personal.linkedin %}#text(fill: accent)[in]#h(2pt)#text("{{ personal.linkedin.rstrip('/').split('/')[-1] | te }}"){% endif %}
+{% if personal.linkedin and (personal.github or personal.portfolio) %}#h(4pt)|#h(4pt){% endif %}
+{% if personal.github %}#text(fill: accent, size: 0.8em)[gh]#h(2pt)#text("{{ personal.github.rstrip('/').split('/')[-1] | te }}"){% endif %}
+{% if personal.github and personal.portfolio %}#h(4pt)|#h(4pt){% endif %}
+{% if personal.portfolio %}#text(fill: accent)[↗]#h(2pt)#text("{{ personal.portfolio | te }}"){% endif %}
+  ]
 ]
 {% endif %}
 
 {% macro render_summary() %}
 {% if summary is defined and summary %}
-#section([Summary])
-#text("{{ summary | te }}")
+#section([Summary], above: 18.9pt, below: 10.3pt)
+#par(justify: true, leading: {{ layout.item_spacing_pt }}pt)[#rich("{{ summary | te }}")]
 
 {% endif %}
 {% endmacro %}
 
 {% macro render_skills() %}
 {% if skills is defined and skills %}
-#section([Technical Skills])
+#section([Skills])
 {% for category, items in skills.items() %}
-- #text("{{ category | te }}"): {% for item in items %}#text("{{ item | te }}"){% if not loop.last %}, {% endif %}{% endfor %}
+#grid(
+  columns: ({{ (layout.font_size_pt * 12) | round(1) }}pt, 1fr),
+  column-gutter: 0pt,
+  [#strong("{{ category | te }}")],
+  [
+    {% for item in items %}#text("{{ item | te }}"){% if not loop.last %}, {% endif %}{% endfor %}
+  ],
+)
+{% if not loop.last %}#v(4.5pt){% endif %}
 {% endfor %}
 
 {% endif %}
@@ -97,9 +143,10 @@
 
 {% macro render_experience() %}
 {% if experiences %}
-#section([Experience])
+#section([Work Experience])
 
 {% for exp in experiences %}
+{% if not loop.first %}#v(6.3pt){% endif %}
 #experience_block(
   "{{ exp.role | te }}",
   "{{ exp.company | te }}",
@@ -111,6 +158,7 @@
   )
 )
 {% endfor %}
+#v(3.7pt)
 {% endif %}
 {% endmacro %}
 
@@ -119,50 +167,45 @@
 #section([Projects])
 
 {% for proj in projects %}
+{% if not loop.first %}#v(20.6pt){% endif %}
 #project_block(
   "{{ proj.name | te }}",
-  "{{ proj.date | te }}",
-  "{{ proj.tech_used | te if proj.tech_used else '' }}",
   (
     {% for bullet in proj.bullets %}
     "{{ bullet | te }}",
     {% endfor %}
   )
 )
-{% if proj.get("url") %}
-#text("{{ proj.url | te }}")
-{% endif %}
 {% endfor %}
 {% endif %}
 {% endmacro %}
 
 {% macro render_education() %}
 {% if education is defined and education %}
-#section([Education])
+#section([Education], above: 30.2pt, below: 10.9pt)
 
 {% for edu in education %}
 #education_block(
   "{{ edu.institution | te }}",
   "{{ edu.degree | te }}",
-  "{{ edu.location | te }}",
   "{{ edu.date | te }}",
 )
 {% endfor %}
 {% endif %}
 {% endmacro %}
 
+{# Always lead with the tailored summary, matching the reference CV layout. #}
+{{ render_summary() }}
 {% if section_order is defined and section_order %}
 {% for section_name in section_order %}
-{% if section_name == "summary" %}{{ render_summary() }}{% endif %}
 {% if section_name == "skills" %}{{ render_skills() }}{% endif %}
 {% if section_name == "experience" %}{{ render_experience() }}{% endif %}
 {% if section_name == "projects" %}{{ render_projects() }}{% endif %}
 {% if section_name == "education" %}{{ render_education() }}{% endif %}
 {% endfor %}
 {% else %}
-{{ render_summary() }}
-{{ render_skills() }}
 {{ render_experience() }}
+{{ render_skills() }}
 {{ render_projects() }}
 {{ render_education() }}
 {% endif %}

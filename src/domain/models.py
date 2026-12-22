@@ -53,6 +53,7 @@ class EducationItem(BaseModel):
 
 class MasterExperience(BaseModel):
     experiences: list[ExperienceItem]
+    summary: str | None = None
     personal: PersonalInfo | None = None
     skills: dict[str, list[str]] | None = None
     projects: list[ProjectItem] | None = None

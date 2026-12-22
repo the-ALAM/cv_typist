@@ -53,6 +53,21 @@ class TestOfflinePdfGateInCI:
                 assert not step.get("continue-on-error")
                 assert step.get("if") in (None, "")
 
+    def test_ci_runs_offline_e2e_suite(self) -> None:
+        workflow = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
+        e2e_jobs = [
+            (name, job)
+            for name, job in (workflow.get("jobs") or {}).items()
+            if any("pytest tests/e2e" in str(step.get("run") or "") for step in (job.get("steps") or []))
+        ]
+        assert e2e_jobs, "CI must run tests/e2e"
+        for name, job in e2e_jobs:
+            assert name == "e2e"
+            assert not job.get("continue-on-error")
+            for step in job.get("steps") or []:
+                assert step.get("if") in (None, "")
+                assert not str(step.get("uses") or "").startswith("actions/setup-uv")
+
     def test_gate_requires_no_live_provider_or_real_profile(self) -> None:
         workflow_text = WORKFLOW.read_text(encoding="utf-8")
         # The required gate job must not depend on live provider secrets or the

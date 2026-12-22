@@ -1,0 +1,80 @@
+Mohammad Alam
+/envel⌢pedev.alameldeen@gmail.com| ♂¶obile+(20)1092176625| /linkedinthe-ALAM| /githubthe-ALAM
+Summary
+Experienced Software Engineer with diverse backgrounds, adept at leveraging expertise to reach high-
+impact solutions across a wide range of domains.
+Work Experience
+Data Engineer|Mendel.AI(Acquired byEnsemble Health Partners) Present - December 2024
+– Cut client data onboarding time by over 90% (from days to hours) by architecting an automated Schema
+Discovery and Mapping System, significantly improving the company’s GTM posture and accelerating
+time-to-value for new clients.
+– Led cross-functional data initiatives reesulting in SMEs empowerments that fundamentally accelerated
+client onboarding and R&D cycles.
+– Architected Terabyte-scale multi-modal data pipelines that fueled production AI applications with
+Billions of records and supported end users with advanced hybrid search capabilities.
+– Mitigated ”tribal knowledge” and ensure audit-ready integrity by leading the architectural development
+of a medical ontologies lakehouse, to consolidate our data assets and establish our SSOT with an
+accompanying Data Governance framework.
+Software Engineer|nWeaveDecember 2022 - December 2024
+– Developed scalable systems in anAgileenvironment for Zeustra, a commercial real estate platform.
+– Rapidly drove minimal viable solution to maximally valuable systems.
+– Responsible for all Machine Learning, Computer Vision, Data Science and Data Engineering Services.
+– Enhanced services’scalabilitythrough Dockerization, deploying on cloud providers like AWS, Runpod,
+and Heroku.
+Software Engineer|Egyptian Space AgencyOctober 2020 - July 2021
+– Designed and fabricated CubeSats with robust onboard subsystems and IR observational payloads.
+Skills
+CS FieldsSoftware Engineering, Machine Learning, Computer Vision, Data Engineer-
+ing, Data Science, Statistics, Knowledge Engineering
+Machine LearningEntity Resolution, NLP, CV, Recommender Systems, Record Linkage, LLMs,
+Clustering, Classification, Regression
+Computer VisionNERF, GaSp, Object Recognition, Depth Estimation, Image segmentation,
+Image Enhancement and Restoration, Upscaling, Inpainting
+LanguagesPython, BASH, SQL, JavaScript, Embedded C, C#
+DatabasesPostgreSQL, DuckDB, SurrealDB, Weaviate, Redis, MySQL, MSSS
+Tools and FrameworksGit, Docker, DBT, Airflow, Spark, Pyspark, Kafka, PowerBI, Superset,
+SpLink, Spacy, OpenCV, Grafana, NestJS, FastAPI, Streamlit, GraphQL
+CloudAWS, GCP, Azure, Runpod, Heroku, Salesforce
+DataETL/ELT, Data Warehousing, Data Lakes, Data Integration, preprocessing,
+Data Pipeline, Data Modeling, Governance, Analytics, Visualization, Data
+Quality Assurance, Data Mining
+Projects
+Zeustra Data Warehouse
+•Spearheaded the design and implementation of ourdata warehouse and transformationproject
+using DBT, creating a robust data lifecycle from ingestion to decision making and ML models.
+•Streamlined data organization, discoverability, and operational efficiency by empowering users with
+business knowledge with self-service analytics and visuals.
+•Integrated proto-semantic modeling layer with metadata management into our data infrastructure.
+•Enabled data-driven decision making by constructed audit-ready BI and analytics dashboards and in-
+depthdata profiling.
+•Ensured data quality through data contracts and tests, improving the reliability of downstream processes.
+Mendel Data platform (RESONATE)
+•Spearheaded the development of our medical ontologies lakehouse, establishing the SSOT for Mendel’s
+terminology data and backfilling domain-specific ontologies into a unified relational data model.
+•mitigated organizational ”tribal knowledge” by translating the SMEs’ business logic, and building a
+Data Governance framework around it, with audit-ready lineage, and automated Data Quality checks.
+•enabled SMEs with hybrid search functionality and enhanced data discoverability, by engineering ad-
+vanced Hybrid Search capabilities and inline pg vector integration and hugging face models.
+Automated Schema Mapping and Integration (MATRIX)
+•Significantly improved the company’s Go-To-Market (GTM) posture and reduced time-to-value by in-
+troducing an Automated Schema Discovery and Mapping System to streamline data ingestion, profiling
+and accelerate client onboarding to hours from days.
+Self-serve Transformation Engine (TRAX)
+•Empowered non-technical users with a self-serve Data Transformation Engine to define and execute
+governed data cleaning tasks
+– Cut down R&D turnover time for the AI/SRE teams all while ensuring high data quality.
+Record Aggregation and Resolution Engine (RARE)
+•Seamlesslyintegrate and deduplicaterecords from multiple sources by implementing inlineproba-
+bilistic record linkageandentity resolutionelevating the overall data quality and completeness.
+•Added the competitive edge ofmultiple opinionsofdifferent data sourcesto theSSOT.
+Automated Image Enhancement Service (EYES)
+•Designed and deployed an automated system integrated withSalesforceto fetch street view images,
+preprocessandremove objectsand significantly improving thevisual impactbyupscalinglow-res
+images and enhance it’s colors.
+•eliminated the need for two costly third-party subscriptions, resulting in 95%cost savings.
+•Significantly enhanced thevisual appealof property listings,boosting marketingand sales efforts,
+that led to a higher prospecting success rate.
+•Efficiently handling up to1,000 Images per hourin astream or batch process.
+Education
+Bachelor of Engineering (BEng) in Computer Engineering
+Alexandria Higher Institute of Engineering and Technology|2016 - 2021

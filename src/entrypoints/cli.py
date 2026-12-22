@@ -125,15 +125,19 @@ def _emit_human(message: str, log_format: str) -> None:
     typer.echo(message, err=log_format != "json")
 
 
-def _content_from_master(master: MasterExperience) -> ResolvedContent:
+def _content_from_master(
+    master: MasterExperience, section_order: list[str] | None = None
+) -> ResolvedContent:
     """Build ResolvedContent from a master profile, sorted by priority (no AI)."""
     sorted_experiences = sorted(master.experiences, key=lambda e: e.priority, reverse=True)
     return ResolvedContent(
+        summary=master.summary,
         experiences=sorted_experiences,
         personal=master.personal,
         skills=master.skills,
         projects=master.projects,
         education=master.education,
+        section_order=section_order,
     )
 
 
@@ -169,9 +173,14 @@ def _read_review_profile_sources(master: Path) -> dict[str, str]:
 
 
 def _fallback_artifact_update(
-    master_data, content: ResolvedContent, artifact: GenerationArtifact, warning: str
+    master_data,
+    content: ResolvedContent,
+    artifact: GenerationArtifact,
+    warning: str = "",
+    *,
+    source: str = "priority-sort-fallback",
 ) -> dict:
-    """Artifact fields to attach on deterministic fallback paths."""
+    """Artifact fields to attach on deterministic non-AI paths."""
     from ..application.candidate_facts import derive_experience_fact
 
     fact = derive_experience_fact(master_data, date.today())
@@ -181,13 +190,13 @@ def _fallback_artifact_update(
         "section_order": content.section_order,
         "has_summary": content.summary is not None,
         "experience_fact_line": fact.summary_line(),
-        "source": "priority-sort-fallback",
+        "source": source,
         "unknown_selected_ids": [],
         "requirement_evidence": {},
         "draft_warnings": [],
     }
     return {
-        "warnings": artifact.warnings + [warning],
+        "warnings": artifact.warnings + ([warning] if warning else []),
         "resolved_content": content,
         "tailoring_plan": plan,
     }
@@ -1790,11 +1799,13 @@ def generate(
                 master_data.experiences, key=lambda e: e.priority, reverse=True
             )
             content = ResolvedContent(
+                summary=master_data.summary,
                 experiences=sorted_experiences,
                 personal=master_data.personal,
                 skills=master_data.skills,
                 projects=master_data.projects,
                 education=master_data.education,
+                section_order=config_data.section_order,
             )
             loop = HeuristicLoop(
                 renderer=renderer, verifier=verifier, progress_tracker=tracker if not quiet else None
@@ -1853,7 +1864,7 @@ def generate(
         # Non-AI path: sort by priority, render with heuristic loop
         from ..application.loop import HeuristicLoop
 
-        content = _content_from_master(master_data)
+        content = _content_from_master(master_data, config_data.section_order)
         loop = HeuristicLoop(
             renderer=renderer,
             progress_tracker=tracker if not quiet else None,
@@ -1864,6 +1875,11 @@ def generate(
             tempfile.TemporaryDirectory() as tmp,
         ):
             artifact = loop.run(content, config_data, Path(tmp))
+        artifact = artifact.model_copy(
+            update=_fallback_artifact_update(
+                master_data, content, artifact, source="priority-sort"
+            )
+        )
         pdf_bytes = artifact.pdf_bytes
         page_count = artifact.final_page_count
         if artifact.warnings:

@@ -20,13 +20,13 @@ cp .env.example .env
 ## Tests
 
 ```bash
-# Full local suite (2026-12-23: 1022 passed, 2 skipped, 3 deselected)
+# Full local suite (2026-12-23: 1028 passed, 2 skipped, 3 deselected)
 uv run pytest tests/ -q
 
-# Required offline PDF/package gate (24 passed, 1 skipped, 54 deselected; measured 2026-12-23)
-uv run pytest tests/regression/test_golden_pdf_regression.py tests/evals -m evalgate -q
+# Required offline PDF/package gate (25 passed, 1 skipped, 54 deselected; measured 2026-12-23)
+uv run pytest tests/regression/test_golden_pdf_regression.py tests/regression/test_reference_cv_parity.py tests/evals -m evalgate -q
 
-# CI-selected offline suite (965 passed, 5 skipped, 57 deselected)
+# CI-selected offline suite (971 passed, 5 skipped, 57 deselected)
 uv run pytest -m "not integration and not e2e" -q
 
 # Run by layer

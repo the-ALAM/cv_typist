@@ -14,14 +14,29 @@ from .grounding import GroundingGuard
 from .skill_loader import load_skill_prompt_or_default
 
 logger = logging.getLogger(__name__)
+MAX_SUMMARY_CHARS = 170
+
+
+def clamp_summary(text: str, max_chars: int = MAX_SUMMARY_CHARS) -> str:
+    """Clamp a summary to at most two rendered CV lines (~170 chars)."""
+    cleaned = " ".join(text.strip().strip('"').strip("'").split())
+    if len(cleaned) <= max_chars:
+        return cleaned
+    cut = cleaned[:max_chars].rsplit(" ", 1)[0].rstrip(" ,;:-")
+    if cut and cut[-1] not in ".!?":
+        cut += "."
+    return cut
+
 
 _FALLBACK_SUMMARY_PROMPT = (
     "You are a professional CV summary writer. You will receive a candidate's "
     "experiences and optionally a job description.\n"
-    "Write a compelling professional summary in 2-3 sentences (50-80 words).\n\n"
+    "Write a concise professional summary of at most 2 sentences and 2 rendered "
+    "lines (20-30 words, at most 170 characters total).\n\n"
     "Rules:\n"
     "1. Highlight the candidate's strongest qualifications relevant to the role.\n"
-    "2. Mention years of experience and key technical strengths.\n"
+    "2. When quoting years of experience, use the rounded-up whole-year number "
+    "from the experience fact line (never decimals like 4.9).\n"
     "3. Do NOT invent facts, metrics, or skills not present in the provided data.\n"
     "4. Use active, confident tone without first-person pronouns.\n"
     "5. Return ONLY the summary text. No explanation, no quotes, no markdown."
@@ -86,7 +101,7 @@ class SummaryWriter:
                 system=SUMMARY_SYSTEM_PROMPT,
                 user=user_msg,
             )
-            summary = response.strip().strip('"').strip("'")
+            summary = clamp_summary(response)
             if not summary:
                 raise SelectionError("LLM returned empty summary")
 

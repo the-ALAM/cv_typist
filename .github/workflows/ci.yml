@@ -65,6 +65,17 @@ jobs:
       - run: uv sync --group dev
       - run: uv run pytest -m "not integration and not e2e"
 
+  e2e:
+    name: E2E suite (offline)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - uses: astral-sh/setup-uv@caf0cab7a618c569241d31dcd442f54681755d39 # v3.2.4
+        with:
+          python-version: "3.12"
+      - run: uv sync --group dev
+      - run: uv run pytest tests/e2e -m "not lmstudio_live" -q
+
   pdf-quality-gate:
     name: Required offline PDF/package quality gates
     runs-on: ubuntu-latest
@@ -80,4 +91,4 @@ jobs:
       # private candidate profile.
       # This step intentionally has no continue-on-error and no skip condition.
       - name: Offline PDF smoke gate (must fail CI on broken PDF output)
-        run: uv run pytest tests/regression/test_golden_pdf_regression.py tests/evals -m evalgate -q
+        run: uv run pytest tests/regression/test_golden_pdf_regression.py tests/regression/test_reference_cv_parity.py tests/evals -m evalgate -q

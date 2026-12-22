@@ -57,7 +57,8 @@ never read the real profile.
   template matches the reference CV layout (New Computer Modern 12pt, 30pt
   margins, blue contact icons, small-caps rule headings, `–` bullets, inline
   skills categories, 2-page config); `data/master_example.yaml` reflects the
-  reference profile.
+  reference profile, including its 2-line default `summary`. Worker experience
+  facts round up to whole years via `ceil()` for prompts/summaries (never 4.9).
 - **Constraint engine**: `HeuristicLoop` (spacing → font binary search/linear
   fallback → section prune → experience prune) and optional `AgenticLoop` with
   deterministic fallback.
@@ -121,9 +122,11 @@ never read the real profile.
 
 | Gate | Command | Result |
 |------|---------|--------|
-| Required offline PDF/package gate | `uv run pytest tests/regression/test_golden_pdf_regression.py tests/evals -m evalgate -q` | **24 passed, 1 skipped, 54 deselected** |
-| CI-selected offline suite | `uv run pytest -m "not integration and not e2e" -q` | **965 passed, 5 skipped, 57 deselected** |
-| Full local suite | `uv run pytest tests/ -q` | **1022 passed, 2 skipped, 3 deselected** |
+| Reference CV parity scenario | `uv run pytest tests/regression/test_reference_cv_parity.py -m evalgate -q` | **1 passed** (default profile output vs tracked reference ground truth: 2 pages, facts, summary, token recall) |
+| E2E suite (CI job) | `uv run pytest tests/e2e -m "not lmstudio_live" -q` | **84 passed** |
+| Required offline PDF/package gate | `uv run pytest tests/regression/test_golden_pdf_regression.py tests/regression/test_reference_cv_parity.py tests/evals -m evalgate -q` | **25 passed, 1 skipped, 54 deselected** |
+| CI-selected offline suite | `uv run pytest -m "not integration and not e2e" -q` | **971 passed, 5 skipped, 57 deselected** |
+| Full local suite | `uv run pytest tests/ -q` | **1028 passed, 2 skipped, 3 deselected** |
 | Lint | `uv run ruff check src/ tests/ tools/` | **All checks passed** |
 | Security guards | `python3 tools/security_guards.py` | **OK** |
 | Diff hygiene | `git diff --check` | **Pass** |

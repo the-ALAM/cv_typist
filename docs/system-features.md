@@ -17,7 +17,7 @@ Complete inventory of all features in CV Typist (ACTE), organized by category.
 | **YAML Profile → PDF** | `infra/loader.py` → `infra/renderer.py` | Load master YAML, validate with Pydantic, render via Jinja2 + Typst |
 | **Heuristic Loop** | `application/loop.py` | Deterministic A→B→C→D page fitting: spacing → font → prune sections → prune experiences |
 | **Agentic Loop** | `application/agentic_loop.py` | LLM-guided layout: LoopAdvisor suggests adjustments per iteration (max 15) |
-| **Reference CV Template** | `templates/resume.typ.j2` | LaTeX-style 2-page layout matching reference: New Computer Modern 12pt, 30pt margins, blue contact icons, small-caps rule headings, `–` bullets, inline skill categories |
+| **Reference CV Template** | `templates/resume.typ.j2`, `tests/regression/test_reference_cv_parity.py` | LaTeX-style 2-page layout matching reference: New Computer Modern 12pt, 30pt margins, blue contact icons, small-caps rule headings, `–` bullets, inline skill categories; tracked ground-truth parity scenario |
 | **Structured Telemetry** | `src/infra/telemetry.py` | Text or pure JSONL stderr logging of file loads (with sha256), LLM request/response/errors, render/run persistence, and degraded verification; no secrets/prompts |
 | **OpenCode Go/Zen** | `src/infra/llm.py` | `OPENCODE_API_KEY` routing via `opencode_go`/`opencode_zen`, automatic `x-opencode-session` + client `User-Agent`; `test-llm` connectivity check |
 | **ResolvedContent Boundary** | `domain/models.py` | Hard AI↔Layout boundary — `ResolvedContent` contains all AI decisions |
@@ -32,7 +32,7 @@ Complete inventory of all features in CV Typist (ACTE), organized by category.
 | **JDParserAgent** | `infra/jd_parser.py` | `jd_parser.md` | Parse raw JD → structured `ParsedJD` (skills, language, contact) |
 | **SelectionAgent** | `infra/selection.py` | `selection.md` | Score experiences against JD (match_score + priority) |
 | **GroundingGuard** | `infra/grounding.py` | `grounding.md` | Hallucination detection — verify LLM claims against profile |
-| **SummaryWriter** | `infra/summary_writer.py` | `summary_writer.md` | Generate tailored professional summary |
+| **SummaryWriter** | `infra/summary_writer.py` | `summary_writer.md` | Tailored summary capped at 2 rendered lines / 170 chars; master summary default; whole-year ceil experience |
 | **KeywordOptimizer** | `infra/keyword_optimizer.py` | `keyword_optimizer.md` | ATS keyword audit + injection |
 | **TemplateSelector** | `infra/template_selector.py` | `template_selector.md` | Auto-select template by JD signals (registry-driven) |
 | **CoverLetterAgent** | `infra/cover_letter.py` | `cover_letter.md` | Generate structured cover letter (JSON → Typst) |
@@ -292,7 +292,7 @@ API keys are never persisted.
 |--------|----------|---------|
 | **Master Profile (SSOT)** | `data/master.yaml` (gitignored, PII) | YAML envelope with metadata + provenance + MasterExperience |
 | **Generated Markdown View** | `skills/01-candidate-profile.md` | Read-only projection from `data/master.yaml` via `profile-view` |
-| **Job Description** | `data/job_description.txt` / `--jd-file` | Raw text or URL |
+| **Job Description** | `data/job_description.txt` / `--jd-file` | Reference-profile target sample (replaces legacy Medica sample) or user JD/URL |
 | **Parsed JD** | `domain/models.ParsedJD` | Structured: skills, language, contact, requirements |
 | **Evaluation** | `skills/job_evaluation.md` + `domain/evaluation.py` | EligibilityResult, EvaluationDimension, EvaluationResult |
 | **Template Manifest** | `templates/*/manifest.toml` | Typst/LaTeX compile config, style rules, pitfalls |
@@ -325,7 +325,7 @@ API keys are never persisted.
 | **Templating** | Jinja2 with `| te` (Typst escape) filter |
 | **LLM** | LiteLLM (OpenAI, Anthropic, OpenCode Go/Zen, OpenRouter, local/LM Studio) |
 | **Validation** | Pydantic v2 |
-| **Testing** | pytest; 1022 passed / 2 skipped (full), 965 passed / 5 skipped (CI-selected), 24 passed / 1 skipped (required offline PDF gate) |
+| **Testing** | pytest; reference-CV parity scenario; e2e CI job; 1028 passed / 2 skipped (full), 971 passed / 5 skipped (CI-selected), 25 passed / 1 skipped (required offline PDF gate) |
 | **Linting** | ruff |
 | **Type Checking** | mypy (implicit via Pydantic) |
 | **CI** | GitHub Actions (ruff, pytest, security_guards) |

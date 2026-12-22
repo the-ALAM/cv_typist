@@ -2,14 +2,14 @@
 id: doc-10
 title: Verified Reliability and Eval Flywheel Status — Agent Handoff
 created_date: '2026-12-22T18:32:48Z'
-updated_date: '2026-12-22T22:04:23Z'
+updated_date: '2026-12-22T23:55:45Z'
 labels:
   - reliability
   - handoff
 ---
 # Verified Reliability and Eval Flywheel Status — Agent Handoff
 
-Updated: 2026-12-23. Branch `feat/eval-flywheel-merge` consolidates `origin/feat/eval-flywheel` onto reliability master `fc58e1e`; measured gates below are for that merged tree.
+Updated: 2026-12-23. `feat/eval-flywheel-merge` is merged on `master` (PR #3, merge commit `48b55cf`); current follow-up branch is `feat/reference-cv-parity`. Measured gates below are for the current tree.
 
 ## Agent entry points
 
@@ -19,7 +19,7 @@ Updated: 2026-12-23. Branch `feat/eval-flywheel-merge` consolidates `origin/feat
 
 ## Verified operational behavior
 
-- **Reference CV template & profile**: `templates/resume.typ.j2` matches the reference outdated-CV layout (New Computer Modern 12pt, 30pt margins, blue contact icons, small-caps headed sections with rules, en-dash bullets, 2 pages). Headings are `Summary`, `Skills`, `Work Experience`, `Projects`, `Education`; `data/config_example.yaml` uses `max_pages: 2` and `section_order: [experience, skills, projects, education]`. `data/master_example.yaml` contains the sanitized reference profile (Mohammad Alam) with three experiences, eight skill categories, six projects, and education. `LayoutParams` defaults: margin 30pt, font 12pt, item_spacing 6.25pt, gutter 6pt. `src/application/pipeline.py` honors explicit `config.section_order` before LLM ordering.
+- **Reference CV template & profile**: `templates/resume.typ.j2` matches the reference outdated-CV layout (New Computer Modern 12pt, 30pt margins, blue contact icons, small-caps headed sections with rules, en-dash bullets, 2 pages). Headings are `Summary`, `Skills`, `Work Experience`, `Projects`, `Education`; `data/config_example.yaml` uses `max_pages: 2` and `section_order: [experience, skills, projects, education]`. `data/master_example.yaml` contains the sanitized reference profile (Mohammad Alam) with three experiences, eight skill categories, six projects, education, and the 2-line reference `summary` default. Generated summaries clamp to at most 2 rendered lines / 170 chars; experience totals round up to whole years via `ceil()` (for example 59 months -> 5 years, never 4.9). `data/job_description.txt` targets this reference profile (replacing the legacy Medica sample). `tests/regression/test_reference_cv_parity.py` is the offline ground-truth scenario comparing the deterministic no-JD output to `tests/regression/golden/reference_cv_ground_truth.txt` (2 pages, required facts, default summary, token recall/precision >= 0.85). `LayoutParams` defaults: margin 30pt, font 12pt, item_spacing 6.25pt, gutter 6pt. `src/application/pipeline.py` honors explicit `config.section_order` before LLM ordering.
 - **OpenCode Go / Zen provider**: `--provider opencode_go|opencode_zen` routes via LiteLLM `openai/<model>` to OpenCode base URLs. Requests include a stable `x-opencode-session` header (`OPENCODE_SESSION_ID` or generated) and `User-Agent: cv-typist/0.1.0`, fixing the `Request is missing x-opencode-session` error. `.env` is loaded by the CLI entrypoint; `test-llm` validates key presence and sends a minimal live probe. Verified live: `opencode_go`/`deepseek-v4.1-flash` completed a 37-call full generation.
 - **Structured telemetry**: `src/infra/telemetry.py` provides `StructuredFormatter`, `configure_logging`, `log_event`, `log_context`, `log_file_loaded`, `fingerprint`, and `fingerprint_file`. Default text lines are `timestamp LEVEL logger event=... msg="..." key=value`; `--log-format json` emits pure JSON Lines on stderr (tqdm/phase output suppressed, human warnings routed to stdout) for ingestion. `--log-level`/`--verbose`/`--quiet` are supported. Events include `env_loaded`, `request_received`, `file_loaded`, `llm_client_configured`, `llm_api_key_check`, `llm_request`, `llm_response`, `llm_error`, `llm_retry`, `render_completed`, `generation_completed`, `run_package_saved`, and `verification_degraded`. No API keys, raw prompts, or private profile contents are logged.
 - **Offline default rendering**: `templates/resume.typ.j2` and `templates/cover_letter/main.typ` are self-contained (no `@preview` package fetch). User strings are inserted via `#text(...)`/typed parameters; cover-letter markup escaping handles `@`, `<`, `>`, `*`, `_`, backtick as well as `\`, `#`, `$`. Default CV/cover-letter rendering compiles in-process through bundled `typst-py`; custom compile commands run subprocesses. CI needs no external `typst` binary; missing custom packages fail clearly with `RenderError`.
@@ -34,22 +34,26 @@ Updated: 2026-12-23. Branch `feat/eval-flywheel-merge` consolidates `origin/feat
   - Learning: 10-category failure clustering → immutable proposals → isolated shadow evaluation → human-gated promotion (hard gates + aggregate gain + protected tolerance + approval token + distinct generator/judge; durable intents; interrupted detection) → idempotent rollback. Active skill versions recorded in manifests via lazy safe import.
   - Optimizer (`--optimize` / `optimization_level=optimize` / Telegram toggle): optional critic/defender/reviser after standard draft; defender cannot emit edits; unique-match cited patches only; every candidate must pass grounding/style/PDF gates; best verified draft retained; failure/timeout preserves baseline + records degradation.
 - **Progress/SSE/upstream**: CLI phase progress (`--quiet` suppresses), replayable `GET /events/{job_id}` SSE with heartbeats/terminal closure, shared timeout/rate-limit hints; tag-only `tools/check_upstream_updates.py` preview/apply protects personalized paths (`CLAUDE.md`, candidate skills, `data/master.yaml`, `data/config.yaml`, templates/, documents/, output/, .env).
-- **CI required gate**: `.github/workflows/ci.yml` job `pdf-quality-gate` runs offline `tests/regression` golden suite + `tests/evals -m evalgate`; no continue-on-error/skip/secrets/private profile references and fails CI on broken PDF expectations. `tests/regression/test_ci_gate_contract.py` proves contract. `tests/regression/golden/` retains basic golden PDF/txt/manifest for manual review.
+- **CI required gate + e2e**: `.github/workflows/ci.yml` job `pdf-quality-gate` runs offline golden suite + reference-CV parity scenario + `tests/evals -m evalgate`; a separate offline `e2e` job runs `tests/e2e -m "not lmstudio_live"`. No continue-on-error/skip/secrets/private profile references and fails CI on broken PDF expectations. `tests/regression/test_ci_gate_contract.py` proves contract. `tests/regression/golden/` retains basic golden PDF/txt/manifest and reference-CV ground-truth text for manual review.
 
 ## Measured gates (merged tree, 2026-12-23)
 
 ```bash
 # Required offline PDF/package gate (no provider/network/real profile)
-uv run pytest tests/regression/test_golden_pdf_regression.py tests/evals -m evalgate -q
-# 24 passed, 1 skipped, 54 deselected
+uv run pytest tests/regression/test_golden_pdf_regression.py tests/regression/test_reference_cv_parity.py tests/evals -m evalgate -q
+# 25 passed, 1 skipped, 54 deselected
 
 # CI-selected offline suite (bundled Typst binding)
 uv run pytest -m "not integration and not e2e" -q
-# 965 passed, 5 skipped, 57 deselected
+# 971 passed, 5 skipped, 57 deselected
 
 # Full local suite
 uv run pytest tests/ -q
-# 1022 passed, 2 skipped, 3 deselected
+# 1028 passed, 2 skipped, 3 deselected
+
+# Offline E2E job
+uv run pytest tests/e2e -m "not lmstudio_live" -q
+# 84 passed
 
 # Static/security gates
 uv run ruff check src/ tests/ tools/

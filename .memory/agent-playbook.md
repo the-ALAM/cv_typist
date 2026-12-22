@@ -103,9 +103,9 @@ entrypoints/ Thin CLI/FastAPI/Telegram wiring; may import all layers
 
 | Purpose | Command | Expected |
 |---------|---------|----------|
-| Required offline PDF/package gate (CI required) | `uv run pytest tests/regression/test_golden_pdf_regression.py tests/evals -m evalgate -q` | 24 passed, 1 skipped, 54 deselected |
-| CI-selected offline suite | `uv run pytest -m "not integration and not e2e" -q` | 965 passed, 5 skipped, 57 deselected |
-| Full local suite | `uv run pytest tests/ -q` | 1022 passed, 2 skipped, 3 deselected |
+| Required offline PDF/package gate (CI required) | `uv run pytest tests/regression/test_golden_pdf_regression.py tests/regression/test_reference_cv_parity.py tests/evals -m evalgate -q` | 25 passed, 1 skipped, 54 deselected |
+| CI-selected offline suite | `uv run pytest -m "not integration and not e2e" -q` | 971 passed, 5 skipped, 57 deselected |
+| Full local suite | `uv run pytest tests/ -q` | 1028 passed, 2 skipped, 3 deselected |
 | Lint | `uv run ruff check src/ tests/ tools/` | All checks passed |
 | Security guards | `python3 tools/security_guards.py` | OK |
 | Diff hygiene | `git diff --check` | no output |
@@ -118,6 +118,12 @@ entrypoints/ Thin CLI/FastAPI/Telegram wiring; may import all layers
   and update README/STATUS/memory counts together.
 - `evalgate` marker covers offline hard-gate tests; `lmstudio_live` tests are
   opt-in and deferred (host memory). Do not let live tests weaken CI.
+- Reference-CV parity: `tests/regression/test_reference_cv_parity.py` compares
+  the deterministic no-JD output from `data/master_example.yaml` against the
+  committed `tests/regression/golden/reference_cv_ground_truth.txt` (2 pages,
+  required facts, default summary, token recall/precision >= 0.85); it runs in
+  the required CI PDF gate. `data/job_description.txt` targets that profile.
+- CI also runs an offline `e2e` job (`tests/e2e -m "not lmstudio_live"`).
 
 ## 5. Editing recipes
 

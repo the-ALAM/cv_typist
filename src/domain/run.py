@@ -120,6 +120,7 @@ class GenerationRun(BaseModel):
     experience_fact: dict[str, Any] | None = None
     verification_summary: dict[str, Any] | None = None
     grounding_failures: list[GroundingFailure] = Field(default_factory=list)
+    skill_versions: dict[str, str] = Field(default_factory=dict)
     warnings: list[str] = Field(default_factory=list)
     errors: list[str] = Field(default_factory=list)
     degradation: list[str] = Field(default_factory=list)

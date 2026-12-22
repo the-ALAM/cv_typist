@@ -44,3 +44,5 @@ documents/job_search_tracker.csv
 .codegraph/*
 .codegraph/daemon.pid
 output/*
+output/feedback/
+.omo/

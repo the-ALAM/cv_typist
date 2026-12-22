@@ -55,6 +55,18 @@ _ACTION_VERBS = frozenset(
     {
         "accelerated",
         "added",
+        "applied",
+        "completed",
+        "documented",
+        "eliminated",
+        "empowered",
+        "enabled",
+        "ensured",
+        "facilitated",
+        "mitigated",
+        "orchestrated",
+        "partnered",
+        "spearheaded",
         "analyzed",
         "architected",
         "automated",
@@ -238,7 +250,9 @@ def _check_company_claims(
 
 
 def _check_bullets(text: str) -> VerificationCheck:
-    bullet_lines = [line for line in text.splitlines() if re.match(r"^\s*[-•*·]\s+", line)]
+    bullet_lines = [
+        line for line in text.splitlines() if re.match(r"^\s*[-–•*·]\s+", line)
+    ]
     if not bullet_lines:
         return VerificationCheck(
             name="style_bullets",
@@ -247,9 +261,18 @@ def _check_bullets(text: str) -> VerificationCheck:
         )
     weak: list[str] = []
     for line in bullet_lines:
-        body = re.sub(r"^\s*[-•*·]\s+", "", line).strip()
-        first_word = _normalise(body).split(" ", 1)[0]
+        body = re.sub(r"^\s*[-–•*·]\s+", "", line).strip()
+        words = _normalise(body).split()
+        first_word = words[0] if words else ""
         has_verb = first_word in _ACTION_VERBS
+        if (
+            not has_verb
+            and len(words) > 1
+            and first_word.endswith("ly")
+            and words[1] in _ACTION_VERBS
+        ):
+            # Allow a leading -ly adverb ("Significantly improved ...").
+            has_verb = True
         has_specifics = re.search(r"\d|%|\*\*|→|:", body) is not None
         if not (has_verb or has_specifics):
             weak.append(body[:80])
@@ -282,6 +305,23 @@ def _split_paragraphs(text: str) -> list[str]:
 def _looks_like_cover_letter(text: str) -> bool:
     if re.search(r"\bDear\b", text):
         return True
+    lowered = _normalise(text)
+    # A resume can contain first-person summary phrases ("I build ..."); do
+    # not misclassify it as a cover letter just because it has no salutation.
+    resume_sections = sum(
+        1
+        for heading in (
+            "summary",
+            "work experience",
+            "technical skills",
+            "skills",
+            "projects",
+            "education",
+        )
+        if re.search(rf"\b{re.escape(heading)}\b", lowered)
+    )
+    if resume_sections >= 2:
+        return False
     paragraphs = _split_paragraphs(text)
     has_first_person = re.search(r"\b(I|my|me|we)\b", text) is not None
     return len(paragraphs) >= 2 and has_first_person and len(text) > 120

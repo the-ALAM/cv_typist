@@ -164,6 +164,29 @@ def render_cover_letter_md(artifact: GenerationArtifact) -> str:
     return "\n".join(lines)
 
 
+def render_summary_md(summary: str) -> str:
+    """Deterministically render the generated professional summary as Markdown."""
+    return f"# Summary\n\n{_md_escape(summary.strip())}\n"
+
+
+def _active_skill_versions() -> dict[str, str]:
+    """Active skill/prompt/config/code versions from the eval registry.
+
+    Lazy import: ``src.evals`` modules import this module, so the dependency
+    is resolved at call time. Failures (missing registry file, unreadable
+    data) degrade to an empty map — generation must never break on eval
+    bookkeeping.
+    """
+    try:
+        from ..evals.promotion import PromotionManager
+        from ..evals.versions import VersionRegistry
+
+        registry = VersionRegistry()
+        return PromotionManager(registry).current_active_versions()
+    except Exception:  # noqa: BLE001 — bookkeeping only; never block generation
+        return {}
+
+
 class RunArtifactWriter:
     """Shared artifact writer used by every generation entrypoint.
 
@@ -306,6 +329,26 @@ class RunArtifactWriter:
                 except OSError as exc:
                     errors.append(f"review_report write failed: {exc}")
 
+            if req.summary:
+                summary = (
+                    package.resolved_content.summary
+                    if package.resolved_content is not None
+                    else None
+                )
+                if summary and summary.strip():
+                    try:
+                        outputs.append(
+                            self._write_file(
+                                tmp_dir,
+                                "summary.md",
+                                render_summary_md(summary).encode("utf-8"),
+                            )
+                        )
+                    except OSError as exc:
+                        errors.append(f"summary write failed: {exc}")
+                else:
+                    errors.append("summary requested but not present on artifact")
+
             # 5. Manifest (always, written last inside the temp dir).
             requested_missing = self._missing_requested(package, outputs, errors)
             if primary_failed:
@@ -337,6 +380,7 @@ class RunArtifactWriter:
                 if package.artifact.verification is not None
                 else None,
                 grounding_failures=list(package.artifact.grounding_failures),
+                skill_versions=_active_skill_versions(),
                 warnings=warnings,
                 errors=errors,
                 degradation=[
@@ -392,6 +436,12 @@ class RunArtifactWriter:
             missing.append("gap_report.md")
         if req.review_report and "review_report.md" not in written:
             missing.append("review_report.md")
+        if (
+            req.summary
+            and "summary.md" not in written
+            and not any("summary" in e for e in errors)
+        ):
+            missing.append("summary.md")
         return missing
 
 

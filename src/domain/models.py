@@ -67,10 +67,10 @@ class MasterExperience(BaseModel):
 
 
 class LayoutParams(BaseModel):
-    margin_pt: float = Field(default=56.0, ge=20.0, le=80.0)
+    margin_pt: float = Field(default=30.0, ge=20.0, le=80.0)
     gutter_pt: float = Field(default=6.0, ge=2.0, le=16.0)
-    font_size_pt: float = Field(default=10.5, ge=7.0, le=14.0)
-    item_spacing_pt: float = Field(default=4.0, ge=1.0, le=10.0)
+    font_size_pt: float = Field(default=12.0, ge=7.0, le=14.0)
+    item_spacing_pt: float = Field(default=6.25, ge=1.0, le=10.0)
 
 
 class TailoredConfig(BaseModel):

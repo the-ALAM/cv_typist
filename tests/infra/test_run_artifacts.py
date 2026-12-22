@@ -116,6 +116,33 @@ class TestCompleteRun:
         names = {p.name for p in Path(run.run_dir).iterdir()}
         assert {"cover_letter.md", "cover_letter.pdf", "gap_report.md", "review_report.md"} <= names
 
+    def test_summary_written_when_requested(self, tmp_path: Path) -> None:
+        from src.domain.models import ResolvedContent
+
+        content = ResolvedContent(experiences=[], summary="Engineer summary text")
+        writer = RunArtifactWriter(tmp_path / "runs")
+        run = writer.write(
+            _package(
+                resolved_content=content,
+                requested_outputs=RequestedOutputs(summary=True),
+            )
+        )
+
+        assert run.status is RunStatus.COMPLETE
+        summary_path = Path(run.run_dir) / "summary.md"
+        assert summary_path.is_file()
+        assert "Engineer summary text" in summary_path.read_text(encoding="utf-8")
+        assert "summary.md" in {o.path for o in run.outputs}
+        assert run.requested.summary is True
+
+    def test_missing_summary_downgrades_to_partial(self, tmp_path: Path) -> None:
+        writer = RunArtifactWriter(tmp_path / "runs")
+        run = writer.write(
+            _package(requested_outputs=RequestedOutputs(summary=True))
+        )
+        assert run.status is RunStatus.PARTIAL
+        assert "summary" in " ".join(run.errors)
+
 
 class TestPartialAndFailedRuns:
     def test_missing_companion_downgrades_to_partial(self, tmp_path: Path) -> None:

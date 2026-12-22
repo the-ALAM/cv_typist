@@ -122,7 +122,7 @@ class TestRendererTemplateIsolation:
         typ_source = renderer._render_template(sample_resolved, LayoutParams())
         assert isinstance(typ_source, str)
         assert "@preview/" not in typ_source
-        assert "#section([Experience])" in typ_source
+        assert "#section([Work Experience])" in typ_source
         assert "#experience_block(" in typ_source
         assert "Software Engineer" in typ_source
 

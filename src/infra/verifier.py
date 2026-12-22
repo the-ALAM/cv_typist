@@ -47,6 +47,7 @@ from ..domain.verification import (
     VerificationResult,
 )
 from .style_verifier import verify_style
+from .telemetry import log_event
 
 logger = logging.getLogger(__name__)
 
@@ -57,8 +58,8 @@ _EXTRACT_TIMEOUT_S = 30.0
 # Templates may override via template_manifest["section_headings"].
 DEFAULT_SECTION_HEADINGS: dict[str, str] = {
     "summary": "Summary",
-    "skills": "Technical Skills",
-    "experience": "Experience",
+    "skills": "Skills",
+    "experience": "Work Experience",
     "projects": "Projects",
     "education": "Education",
 }
@@ -472,7 +473,15 @@ def verify_pdf_output(
         warnings.append(
             "pdftotext unavailable; using pypdf fallback for text-layer verification"
         )
-        logger.warning("pdftotext unavailable; using pypdf fallback for verification")
+        log_event(
+            logger,
+            logging.WARNING,
+            "verification_degraded",
+            "pdftotext unavailable; using pypdf fallback for verification",
+            extractor="pypdf",
+            preferred_extractor="pdftotext",
+            fallback=True,
+        )
         checks.append(
             VerificationCheck(
                 name="text_layer",

@@ -33,6 +33,7 @@ from .company_researcher import CompanyResearcher, CompanyResearchReport
 from .grounding import GroundingGuard
 from .renderer import _typst_escape
 from .skill_loader import load_skill_prompt_or_default
+from .telemetry import log_event, log_file_loaded
 from .template_registry import run_compile
 from .verifier import verify_pdf_output
 
@@ -45,6 +46,12 @@ _TYPST_PARAGRAPH_ESCAPE: dict[str, str] = {
     "\\": "\\\\",
     "#": "\\#",
     "$": "\\$",
+    "@": "\\@",
+    "<": "\\<",
+    ">": "\\>",
+    "*": "\\*",
+    "_": "\\_",
+    "`": "\\`",
 }
 
 
@@ -522,6 +529,7 @@ class CoverLetterRenderer:
     ) -> None:
         self._templates_dir = Path(templates_dir)
         self._manifest = manifest or self._load_manifest()
+        self._template_logged = False
         self._env = Environment(
             loader=FileSystemLoader(str(self._templates_dir)),
             undefined=StrictUndefined,
@@ -533,7 +541,15 @@ class CoverLetterRenderer:
     def _load_manifest(self) -> TemplateManifest:
         manifest_path = self._templates_dir / "cover_letter" / "manifest.toml"
         try:
-            return load_template_manifest(manifest_path)
+            manifest = load_template_manifest(manifest_path)
+            log_file_loaded(
+                logger,
+                "cover_letter_manifest",
+                manifest_path,
+                template_name=manifest.name,
+                compile_cmd=manifest.compile_cmd,
+            )
+            return manifest
         except Exception as exc:
             logger.warning("Cover letter manifest unavailable (%s); using defaults", exc)
             return _DEFAULT_COVER_LETTER_MANIFEST
@@ -561,7 +577,19 @@ class CoverLetterRenderer:
         except Exception as exc:
             raise RenderError(f"Cover letter compile failed: {exc}") from exc
         pdf_bytes = pdf_path.read_bytes()
-        return pdf_bytes, _count_pdf_pages(pdf_bytes)
+        page_count = _count_pdf_pages(pdf_bytes)
+        log_event(
+            logger,
+            logging.INFO,
+            "render_completed",
+            "Cover letter PDF rendered",
+            template="cover_letter/main.typ",
+            compiler=f"manifest:{self._manifest.compile_cmd}",
+            pages=page_count,
+            pdf_bytes=len(pdf_bytes),
+            source_chars=len(typ_source),
+        )
+        return pdf_bytes, page_count
 
     def _render_template(self, content: CoverLetterContent) -> str:
         """Return the rendered .typ string. Independently testable without Typst."""
@@ -571,6 +599,18 @@ class CoverLetterRenderer:
             raise TemplateNotFoundError(
                 f"Template 'cover_letter/main.typ' not found in {self._templates_dir}"
             ) from exc
+        if not self._template_logged:
+            template_path = Path(
+                getattr(template, "filename", None)
+                or (self._templates_dir / "cover_letter" / "main.typ")
+            )
+            log_file_loaded(
+                logger,
+                "cover_letter_template",
+                template_path,
+                template_name="cover_letter/main.typ",
+            )
+            self._template_logged = True
         paragraphs = [p.strip() for p in content.body.split("\n\n") if p.strip()]
         if not paragraphs and content.body.strip():
             paragraphs = [content.body.strip()]

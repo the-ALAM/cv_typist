@@ -128,6 +128,9 @@ class TestParagraphEscape:
 
     def test_does_not_escape_quote(self) -> None:
         assert _escape_paragraph('say "hi"') == 'say "hi"'
+        assert _escape_paragraph("email dev@example.com") == "email dev\\@example.com"
+        assert _escape_paragraph("<dev@example.com>") == "\\<dev\\@example.com\\>"
+        assert _escape_paragraph("*bold* _em_ `code`") == "\\*bold\\* \\_em\\_ \\`code\\`"
 
 
 class TestCoverLetterAgent:

@@ -9,9 +9,15 @@
 # and human review of workflow/settings diffs remain the real backstop.
 # Actions are pinned to commit SHAs; the token is read-only.
 #
-# The test job runs the fast suite only (no integration, no e2e): integration
-# tests require external tools (Typst binary, LLM key) and e2e tests hit real
-# LLM providers — both stay local, on-demand steps.
+# The general test job runs the fast suite (no integration, no e2e):
+# integration tests require external tools (Typst binary, LLM key) and e2e
+# tests hit real LLM providers — both stay local/on-demand.
+#
+# The dedicated offline PDF quality-gate job is REQUIRED and cannot be
+# weakened by optional live-provider smoke tests: it runs deterministic
+# synthetic CV/JD generation through the real default renderer, verifier,
+# and atomic run writer with no live LLM, no external Typst packages, and no
+# real candidate data.
 
 name: CI
 
@@ -56,3 +62,20 @@ jobs:
           python-version: "3.12"
       - run: uv sync --group dev
       - run: uv run pytest -m "not integration and not e2e"
+
+  pdf-quality-gate:
+    name: Required offline PDF/package quality gates
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - uses: astral-sh/setup-uv@caf0cab7a618c569241d31dcd442f54681755d39 # v3.2.4
+        with:
+          python-version: "3.12"
+      - run: uv sync --group dev
+      # Deterministic synthetic CV/JD generation through the real default
+      # Typst renderer, verifier, grounding checks, and atomic run manifest.
+      # No live LLM, no network, no external Typst packages, and never the
+      # private candidate profile.
+      # This step intentionally has no continue-on-error and no skip condition.
+      - name: Offline PDF smoke gate (must fail CI on broken PDF output)
+        run: uv run pytest tests/regression/test_golden_pdf_regression.py tests/evals -m evalgate -q
